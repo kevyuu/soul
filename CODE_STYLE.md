@@ -1,6 +1,6 @@
 # Soul code style and best practices
 
-This guide covers the engine, RenderLab, Khaos, samples, and tests. The build and formatter
+This guide covers the engine, RenderLab, samples, and tests. The build and formatter
 settings below come from the repository. The other conventions are defaults for new code.
 When a module differs, follow its surrounding API and leave unrelated code alone.
 
@@ -90,8 +90,7 @@ count fits in `u32`.
 
 Views borrow their storage. Reacquire them after a reallocation. A `StringView` can end in
 the middle of a string. For an API that needs a null terminator, keep a [`String`](soul/src/core/string.h)
-alive and pass its `c_str()`. In [Khaos](khaos/textgen_backend.cpp), the JSON reader uses
-`String::From` to keep the response text alive after the JSON document goes out of scope.
+alive and pass its `c_str()`.
 
 ### Moves, copies, and allocation
 

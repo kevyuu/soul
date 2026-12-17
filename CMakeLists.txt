@@ -115,7 +115,6 @@ add_subdirectory(soul)
 add_subdirectory(sample)
 add_subdirectory(test)
 add_subdirectory(renderlab)
-add_subdirectory(khaos)
 
 if(IS_DIRECTORY "${CMAKE_CURRENT_LIST_DIR}/benchmark_sandbox")
   add_subdirectory(benchmark_sandbox)
