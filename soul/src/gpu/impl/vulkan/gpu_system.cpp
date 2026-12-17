@@ -3242,6 +3242,7 @@ namespace soul::gpu
         }
         _db.program_pool.destroy(program_id);
       }
+      garbages.programs.clear();
     }
 
     {
