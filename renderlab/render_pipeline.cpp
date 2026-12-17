@@ -36,7 +36,7 @@ namespace renderlab
 
     for (const auto& buffer_name : render_constant_.buffer_names)
     {
-      gpu_system_->destroy_texture(render_constant_.textures[buffer_name]);
+      gpu_system_->destroy_buffer(render_constant_.buffers[buffer_name]);
     }
   }
 
