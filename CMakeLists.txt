@@ -1,5 +1,8 @@
 cmake_minimum_required(VERSION 3.22)
 set(VCPKG_FEATURE_FLAGS "versions")
+if(IS_DIRECTORY "${CMAKE_CURRENT_LIST_DIR}/benchmark_sandbox")
+  list(APPEND VCPKG_MANIFEST_FEATURES benchmarks)
+endif()
 if(NOT EXISTS "${CMAKE_TOOLCHAIN_FILE}")
   set(CMAKE_TOOLCHAIN_FILE
       "${CMAKE_CURRENT_LIST_DIR}/dependencies/vcpkg/scripts/buildsystems/vcpkg.cmake")
