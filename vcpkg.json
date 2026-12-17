@@ -4,7 +4,6 @@
   "builtin-baseline": "b322364f06308bdd24823f9d8f03fe0cc86fd46f",
   "dependencies": [
     "argparse",
-    "benchmark",
     "cpp-httplib",
     "curl",
     {
@@ -21,5 +20,11 @@
     "vulkan-memory-allocator",
     "yyjson",
     "physfs"
-  ]
+  ],
+  "features": {
+    "benchmarks": {
+      "description": "Dependencies for the optional benchmark sandbox",
+      "dependencies": ["benchmark"]
+    }
+  }
 }
