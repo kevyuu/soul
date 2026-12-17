@@ -1194,6 +1194,7 @@ namespace soul::gpu
     vkDeviceWaitIdle(_db.device);
     for (auto& frame_context : _db.frame_contexts)
     {
+      frame_context.gpu_resource_initializer.reset();
       frame_context.command_pools.shutdown();
     }
 
