@@ -472,7 +472,14 @@ namespace soul
       this_type(std::move(other)).swap(*this);
     } else
     {
-      unreachable();
+      // The destination allocator cannot take ownership of the source buffer.
+      clear();
+      if (other.size_ > capacity_)
+      {
+        reserve(other.size_);
+      }
+      uninitialized_relocate_n(other.buffer_, other.size_, buffer_);
+      size_ = std::exchange(other.size_, 0);
     }
     return *this;
   }
