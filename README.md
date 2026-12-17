@@ -1,6 +1,8 @@
 # Soul
 Vulkan Rendering Engine
 
+[Code style and best practices](CODE_STYLE.md)
+
 Implemented feature:
 - RenderGraph: Automatic GPU-CPU and GPU-GPU synchronization. RenderGraph will track dependencies between render pass and insert the require memory and execution barrier.
 - Custom std library with rust philosophy in mind.
