@@ -38,7 +38,7 @@ struct VsOutput
 
   VsOutput output;
   output.position       = mul(scene.camera_data.proj_view_mat_no_jitter, vec4f32(world_pos, 1));
-  output.normal_matrix  = rotation_mat;
+  output.normal_matrix  = (mat3f32)rotation_mat;
   output.local_position = input.position;
   output.probe_index    = probe_index;
 
