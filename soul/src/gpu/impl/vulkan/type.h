@@ -100,18 +100,6 @@ namespace soul::gpu::impl
     u32 indices[3] = {};
   };
 
-  struct Swapchain
-  {
-    WSI* wsi                  = nullptr;
-    VkSwapchainKHR vk_handle  = VK_NULL_HANDLE;
-    VkSurfaceFormatKHR format = {};
-    VkExtent2D extent         = {};
-    u32 image_count           = 0;
-    SBOVector<TextureID> textures;
-    SBOVector<VkImage> images;
-    SBOVector<VkImageView> image_views;
-  };
-
   struct DescriptorSetLayoutBinding
   {
     VkDescriptorType descriptor_type;
@@ -400,6 +388,19 @@ namespace soul::gpu::impl
     {
       return !is_null();
     }
+  };
+
+  struct Swapchain
+  {
+    WSI* wsi                  = nullptr;
+    VkSwapchainKHR vk_handle  = VK_NULL_HANDLE;
+    VkSurfaceFormatKHR format = {};
+    VkExtent2D extent         = {};
+    u32 image_count           = 0;
+    SBOVector<TextureID> textures;
+    SBOVector<VkImage> images;
+    SBOVector<VkImageView> image_views;
+    SBOVector<BinarySemaphore> render_finished_semaphores;
   };
 
   struct TimelineSemaphore
@@ -693,7 +694,6 @@ namespace soul::gpu::impl
 
     TimelineSemaphore frame_end_semaphore = TimelineSemaphore::null();
     BinarySemaphore image_available_semaphore;
-    BinarySemaphore render_finished_semaphore;
 
     u32 swapchain_index = 0;
 
