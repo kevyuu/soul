@@ -93,7 +93,7 @@ vec3f32 compute_indirect_specular_lighting(
   const f32 metallic     = albedo_metallic.w;
   const vec3f32 n        = normal_roughness.xyz * 2.0 - 1.0;
   const f32 roughness    = normal_roughness.w;
-  const vec3f32 emissive = emissive_texture.Load(load_index);
+  const vec3f32 emissive = emissive_texture.Load(load_index).rgb;
 
   MaterialInstance material_instance;
   material_instance.albedo    = albedo;
