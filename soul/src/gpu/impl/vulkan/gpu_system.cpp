@@ -1026,6 +1026,11 @@ namespace soul::gpu
       vkGetSwapchainImagesKHR(
         db->device, db->swapchain.vk_handle, &db->swapchain.image_count, nullptr);
       db->swapchain.images.resize(db->swapchain.image_count);
+      db->swapchain.render_finished_semaphores.resize(db->swapchain.image_count);
+      for (auto& semaphore : db->swapchain.render_finished_semaphores)
+      {
+        semaphore = create_binary_semaphore();
+      }
       vkGetSwapchainImagesKHR(
         db->device,
         db->swapchain.vk_handle,
@@ -1180,7 +1185,6 @@ namespace soul::gpu
         frame_context.gpu_resource_finalizer.init();
         frame_context.frame_end_semaphore       = TimelineSemaphore::null();
         frame_context.image_available_semaphore = create_binary_semaphore();
-        frame_context.render_finished_semaphore = create_binary_semaphore();
       });
   }
 
@@ -1195,6 +1199,10 @@ namespace soul::gpu
     for (auto& frame_context : _db.frame_contexts)
     {
       frame_context.command_pools.shutdown();
+    }
+    for (const auto& semaphore : _db.swapchain.render_finished_semaphores)
+    {
+      vkDestroySemaphore(_db.device, semaphore.vk_handle, nullptr);
     }
 
     vkDestroyInstance(_db.instance, nullptr);
@@ -3345,6 +3353,8 @@ namespace soul::gpu
     FrameContext& frame_context = get_frame_context();
     const auto swapchain_index  = frame_context.swapchain_index;
 
+    // Reacquiring this image ensures presentation has consumed its previous wait.
+    auto& render_finished = _db.swapchain.render_finished_semaphores[swapchain_index];
     auto& swapchain_texture = texture_ref(_db.swapchain.textures[swapchain_index]);
     {
       SOUL_PROFILE_ZONE_WITH_NAME("GPU::System::LastSubmission");
@@ -3411,16 +3421,14 @@ namespace soul::gpu
       }
 
       const auto swapchain_owner = swapchain_texture.cache_state.queue_owner;
-      _db.queues[swapchain_owner].submit(cmd_buffer, &frame_context.render_finished_semaphore);
+      _db.queues[swapchain_owner].submit(cmd_buffer, &render_finished);
       swapchain_texture.layout = VK_IMAGE_LAYOUT_PRESENT_SRC_KHR;
     }
 
     {
       SOUL_PROFILE_ZONE_WITH_NAME("GPU::System::QueuePresent");
       _db.queues[QueueType::GRAPHIC].present(
-        _db.swapchain.vk_handle,
-        frame_context.swapchain_index,
-        &frame_context.render_finished_semaphore);
+        _db.swapchain.vk_handle, swapchain_index, &render_finished);
     }
 
     frame_context.frame_end_semaphore = _db.queues[QueueType::GRAPHIC].get_timeline_semaphore();
@@ -3468,6 +3476,16 @@ namespace soul::gpu
       _db.device, _db.swapchain.vk_handle, &_db.swapchain.image_count, nullptr);
     vkGetSwapchainImagesKHR(
       _db.device, _db.swapchain.vk_handle, &_db.swapchain.image_count, _db.swapchain.images.data());
+
+    for (const auto& semaphore : _db.swapchain.render_finished_semaphores)
+    {
+      destroy_binary_semaphore(semaphore);
+    }
+    _db.swapchain.render_finished_semaphores.resize(_db.swapchain.image_count);
+    for (auto& semaphore : _db.swapchain.render_finished_semaphores)
+    {
+      semaphore = create_binary_semaphore();
+    }
 
     for (VkImageView image_view : _db.swapchain.image_views)
     {
