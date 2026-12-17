@@ -526,9 +526,10 @@ namespace soul::app
       if (font_size == BASE_FONT_SIZE)
       {
         ImFontConfig icon_font_config;
-        icon_font_config.MergeMode         = true;
-        icon_font_config.GlyphOffset       = {0, 3};
-        icon_font_config.PixelSnapH        = true;
+        icon_font_config.FontDataOwnedByAtlas = false;
+        icon_font_config.MergeMode            = true;
+        icon_font_config.GlyphOffset          = {0, 3};
+        icon_font_config.PixelSnapH           = true;
         static const ImWchar icon_ranges[] = {ICON_MIN_MD, ICON_MAX_16_MD, 0};
         font.font                          = io.Fonts->AddFontFromMemoryTTF(
           (void*)g_MaterialIcons_Regular_ttf,

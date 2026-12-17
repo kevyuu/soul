@@ -47,6 +47,7 @@ namespace soul::app
 
   App::~App()
   {
+    get_default_allocator()->destroy<Gui>(gui_);
     gpu_system_.shutdown();
   }
 
