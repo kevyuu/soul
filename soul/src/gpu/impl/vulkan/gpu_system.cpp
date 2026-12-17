@@ -3475,6 +3475,7 @@ namespace soul::gpu
       "Fail to create vulkan swapchain!");
     vkGetSwapchainImagesKHR(
       _db.device, _db.swapchain.vk_handle, &_db.swapchain.image_count, nullptr);
+    _db.swapchain.images.resize(_db.swapchain.image_count);
     vkGetSwapchainImagesKHR(
       _db.device, _db.swapchain.vk_handle, &_db.swapchain.image_count, _db.swapchain.images.data());
 
@@ -3492,6 +3493,7 @@ namespace soul::gpu
     {
       swapchain_garbage.image_views.push_back(image_view);
     }
+    _db.swapchain.image_views.resize(_db.swapchain.image_count);
     std::ranges::transform(
       _db.swapchain.images,
       _db.swapchain.image_views.begin(),
@@ -3527,6 +3529,7 @@ namespace soul::gpu
     {
       _db.texture_pool.destroy(texture_id);
     }
+    _db.swapchain.textures.resize(_db.swapchain.image_count);
     std::ranges::transform(
       _db.swapchain.images,
       _db.swapchain.image_views,
