@@ -521,6 +521,7 @@ namespace soul::app
     {
       font.font_size = font_size;
       ImFontConfig font_config;
+      font_config.FontDataOwnedByAtlas = false;
       font.font = io.Fonts->AddFontFromMemoryTTF(
         (void*)g_RobotoRegular, sizeof(g_RobotoRegular), font_size, &font_config);
       if (font_size == BASE_FONT_SIZE)

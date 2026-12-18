@@ -12,7 +12,8 @@ namespace renderlab
     PicaPicaDemo(PicaPicaDemo&&)                         = default;
     auto operator=(const PicaPicaDemo&) -> PicaPicaDemo& = default;
     auto operator=(PicaPicaDemo&&) -> PicaPicaDemo&      = default;
-    void load_scene(NotNull<Scene*> scene) override;
+    auto asset_path() const -> Path override;
+    void configure_scene(NotNull<Scene*> scene) override;
 
   private:
     EntityId light_entity_id_ = EntityId::Null();

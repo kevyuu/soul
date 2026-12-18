@@ -182,7 +182,7 @@ namespace renderlab
 
     auto nodes      = Vector<VertexNode>::WithCapacity(mesh_desc_local.vertex_count);
     auto list_heads = Vector<u32>::FillN(mesh_desc_local.vertex_count, sentinel_node_index);
-    auto indices    = Vector<u32>::WithSize(mesh_desc_local.get_index_count() * 3);
+    auto indices    = Vector<u32>::WithSize(mesh_desc_local.get_index_count());
 
     for (u32 face = 0; face < mesh_desc_local.get_face_count(); face++)
     {

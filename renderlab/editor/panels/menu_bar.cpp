@@ -62,7 +62,7 @@ namespace renderlab
       if (browse_gltf_file)
       {
         auto result     = pfd::open_file("Select a file").result();
-        gltf_file_path_ = String::From(StringView{result[0].c_str(), result[0].size()});
+        if (!result.empty()) gltf_file_path_ = String::From(StringView{result[0].c_str(), result[0].size()});
       }
 
       if (gui->button("Ok"_str, vec2f32(120, 0)))
