@@ -3,7 +3,6 @@
 
 #include "core/compiler.h"
 #include "core/matrix.h"
-#include "importer/gltf_importer.h"
 #include "render_node.h"
 #include "render_nodes/ddgi/ddgi_node.h"
 #include "render_nodes/deferred_shading/deferred_shading_node.h"
@@ -14,6 +13,7 @@
 #include "render_nodes/shadow/shadow_node.h"
 #include "render_nodes/taa/taa_node.h"
 #include "render_nodes/tone_map/tone_map_node.h"
+#include <imgui/imgui.h>
 
 #include "camera_controller.h"
 #include "ecs.h"
@@ -41,10 +41,91 @@ namespace renderlab
   {
   }
 
-  void EditorStore::import(const Path& path)
+  void EditorStore::import(const Path& path, bool startup)
   {
-    GLTFImporter importer;
-    importer.import(path, scene_);
+    if (importer_)
+    {
+      return;
+    }
+    import_path_ = path.clone();
+    startup_     = startup;
+    retry_       = false;
+    message_.clear();
+    importer_ = std::make_unique<GLTFImporter>(import_path_, scene_, !ready_);
+  }
+
+  auto EditorStore::update_import() -> bool
+  {
+    if (!importer_ || !importer_->poll())
+    {
+      return false;
+    }
+    retry_ = importer_->error() != nullptr;
+    if (retry_)
+    {
+      message_ = importer_->error();
+    } else
+    {
+      ready_ = true;
+      if (importer_->warnings())
+      {
+        message_ = std::format(
+          "Used fallback images for {} missing or unreadable textures.", importer_->warnings());
+      }
+    }
+    importer_.reset();
+    return startup_ && !retry_;
+  }
+
+  void EditorStore::render_import()
+  {
+    if (!ImGui::IsPopupOpen("Scene import"))
+    {
+      if (!importer_ && message_.empty())
+      {
+        return;
+      }
+      ImGui::OpenPopup("Scene import");
+    }
+    ImGui::SetNextWindowPos(
+      ImGui::GetMainViewport()->GetCenter(), ImGuiCond_Appearing, {0.5f, 0.5f});
+    if (!ImGui::BeginPopupModal("Scene import", nullptr, ImGuiWindowFlags_AlwaysAutoResize))
+    {
+      return;
+    }
+    ImGui::PushTextWrapPos(440);
+    ImGui::TextUnformatted(import_path_.string().c_str());
+    if (importer_)
+    {
+      ImGui::TextUnformatted(importer_->status().c_str());
+      ImGui::ProgressBar(importer_->progress(), {430, 0});
+      if (!importer_->error() && ImGui::Button("Cancel"))
+      {
+        importer_->cancel();
+      }
+    } else if (message_.empty())
+    {
+      ImGui::ProgressBar(1.f, {430, 0});
+      ImGui::CloseCurrentPopup();
+    } else
+    {
+      ImGui::TextUnformatted(message_.c_str());
+      if (retry_)
+      {
+        if (ImGui::Button("Retry"))
+        {
+          import(import_path_, startup_);
+        }
+        ImGui::SameLine();
+      }
+      if (ImGui::Button("Dismiss"))
+      {
+        message_.clear();
+        ImGui::CloseCurrentPopup();
+      }
+    }
+    ImGui::PopTextWrapPos();
+    ImGui::EndPopup();
   }
 
   auto EditorStore::scene_ref() const -> const Scene&
@@ -89,22 +170,24 @@ namespace renderlab
 
   void EditorStore::create_entity()
   {
-    scene_->create_entity(EntityDesc{
-      .name            = "Entity"_str,
-      .local_transform = mat4f32::Identity(),
-      .parent_entity_id =
-        active_entity_id_.is_null() ? scene_->get_root_entity_id() : active_entity_id_,
-    });
+    scene_->create_entity(
+      EntityDesc{
+        .name            = "Entity"_str,
+        .local_transform = mat4f32::Identity(),
+        .parent_entity_id =
+          active_entity_id_.is_null() ? scene_->get_root_entity_id() : active_entity_id_,
+      });
   }
 
   void EditorStore::create_light_entity(LightRadiationType radiation_type)
   {
-    const auto entity_id       = scene_->create_entity(EntityDesc{
-            .name            = "Light"_str,
-            .local_transform = mat4f32::Identity(),
-            .parent_entity_id =
-        active_entity_id_.is_null() ? scene_->get_root_entity_id() : active_entity_id_,
-    });
+    const auto entity_id = scene_->create_entity(
+      EntityDesc{
+        .name            = "Light"_str,
+        .local_transform = mat4f32::Identity(),
+        .parent_entity_id =
+          active_entity_id_.is_null() ? scene_->get_root_entity_id() : active_entity_id_,
+      });
     const auto light_component = [&]()
     {
       switch (radiation_type)

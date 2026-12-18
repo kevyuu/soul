@@ -2,6 +2,7 @@
 
 #include "ecs.h"
 #include "gpu/render_graph.h"
+#include "importer/gltf_importer.h"
 
 #include "render_pipeline.h"
 #include "type.h"
@@ -26,11 +27,24 @@ namespace renderlab
     RenderPipeline render_pipeline_;
     EntityId active_entity_id_;
     EditorIcons icons_;
+    std::unique_ptr<GLTFImporter> importer_;
+    Path import_path_ = Path::From(""_str);
+    std::string message_;
+    bool ready_   = false;
+    bool retry_   = false;
+    bool startup_ = false;
 
   public:
     explicit EditorStore(NotNull<Scene*> scene);
 
-    void import(const Path& path);
+    void import(const Path& path, bool startup = false);
+    auto update_import() -> bool;
+    void render_import();
+
+    auto ready() const -> bool
+    {
+      return ready_;
+    }
 
     [[nodiscard]]
     auto scene_ref() const -> const Scene&;

@@ -1,25 +1,25 @@
 #include "sponza_demo.h"
 
-#include "importer/gltf_importer.h"
 #include "math/matrix.h"
 #include "math/quaternion.h"
 #include "type.h"
 
 namespace renderlab
 {
-  void SponzaDemo::load_scene(NotNull<Scene*> scene)
+  auto SponzaDemo::asset_path() const -> Path
   {
-    GLTFImporter importer;
-    const auto interior_path = Path::From("C:/Users/kevin/Dev/asset/AIUE_vol1_06.glb"_str);
-    const auto sponza_path   = Path::From("C:/Users/kevin/Dev/asset/sponza.glb"_str);
+    return Path::From("C:/Users/kevin/Dev/asset/AIUE_vol1_06.glb"_str);
+  }
 
-    importer.import(interior_path, scene);
-    light_entity_id_    = scene->create_entity(EntityDesc{
-         .name            = "Light"_str,
-         .local_transform = mat4f32::Identity(),
-         .parent_entity_id =
-        light_entity_id_.is_null() ? scene->get_root_entity_id() : light_entity_id_,
-    });
+  void SponzaDemo::configure_scene(NotNull<Scene*> scene)
+  {
+    light_entity_id_ = scene->create_entity(
+      EntityDesc{
+        .name            = "Light"_str,
+        .local_transform = mat4f32::Identity(),
+        .parent_entity_id =
+          light_entity_id_.is_null() ? scene->get_root_entity_id() : light_entity_id_,
+      });
     vec3f32 light_color = vec3f32(218.0 / 255.0f, 210.0f / 255.0f, 167.0f / 255.0f);
     scene->add_light_component(
       light_entity_id_, LightComponent::Directional({light_color}, 50.0_f32));

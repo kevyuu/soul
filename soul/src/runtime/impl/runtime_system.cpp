@@ -26,6 +26,18 @@ namespace soul::runtime
     finish_task(task);
   }
 
+  static thread_local TempAllocator* background_temp = nullptr;
+
+  void System::run_background(std::function<void()> job)
+  {
+    SOUL_ASSERT(0, db_.thread_count > 1);
+    {
+      std::lock_guard lock(db_.loop_mutex);
+      background_.push_back(std::move(job));
+    }
+    db_.loop_cond_var.notify_all();
+  }
+
   void System::loop(ThreadContext* thread_context)
   {
     Database::g_thread_context = thread_context;
@@ -37,6 +49,16 @@ namespace soul::runtime
       "runtime::System::loop"_str, 20 * ONE_MEGABYTE, get_context_allocator());
     TempAllocator temp_allocator(&linear_allocator, TempProxy::Config());
     thread_context->temp_allocator = &temp_allocator;
+    // One worker remains available for frame tasks when possible.
+    const bool accepts_jobs        = db_.thread_count == 2 || thread_context->thread_index > 1;
+    memory::LinearAllocator scratch(
+      "Background scratch"_str, ONE_MEGABYTE, get_context_allocator());
+    TempAllocator job_temp(&scratch, TempProxy::Config());
+    {
+      std::lock_guard lock(db_.loop_mutex);
+      ++ready_workers_;
+    }
+    db_.loop_cond_var.notify_all();
 
     while (true)
     {
@@ -46,9 +68,24 @@ namespace soul::runtime
 
         {
           std::unique_lock<std::mutex> lock(db_.loop_mutex);
-          while (db_.active_task_count == 0 && !db_.is_terminated.load(std::memory_order_relaxed))
+          db_.loop_cond_var.wait(
+            lock,
+            [&]
+            {
+              return db_.active_task_count || (accepts_jobs && !background_.empty()) ||
+                     db_.is_terminated.load();
+            });
+          if (!db_.active_task_count && accepts_jobs && !background_.empty())
           {
-            db_.loop_cond_var.wait(lock);
+            auto job = std::move(background_.front());
+            background_.pop_front();
+            lock.unlock();
+            background_temp = &job_temp;
+            job();
+            job = {};
+            job_temp.reset();
+            background_temp = nullptr;
+            continue;
           }
         }
 
@@ -99,6 +136,7 @@ namespace soul::runtime
 
   auto System::create_task(TaskID parent, TaskFunc func) -> TaskID
   {
+    SOUL_ASSERT(0, !background_temp);
     ThreadContext* thread_state = Database::g_thread_context;
 
     const auto thread_index = thread_state->thread_index;
@@ -136,6 +174,7 @@ namespace soul::runtime
   // Currently we only try to pop task from our thread local deque.
   void System::wait_task(TaskID task_id)
   {
+    SOUL_ASSERT(0, !background_temp);
     ThreadContext* thread_state = Database::g_thread_context;
     Task* task_to_wait          = get_task_ptr(task_id);
     while (!is_task_complete(task_to_wait))
@@ -177,7 +216,8 @@ namespace soul::runtime
 
     const auto thread_count = config.threadCount != 0
                                 ? config.threadCount
-                                : soul::cast<ThreadCount>(get_hardware_thread_count());
+                                : soul::cast<ThreadCount>(std::clamp<usize>(
+                                    get_hardware_thread_count(), 2, Constant::MAX_THREAD_COUNT));
 
     SOUL_ASSERT_FORMAT(
       0,
@@ -207,12 +247,22 @@ namespace soul::runtime
       thread_context.task_deque.init();
     }
 
+    ready_workers_        = 0;
+    db_.active_task_count = 0;
     db_.is_terminated.store(false, std::memory_order_relaxed);
     for (u16 i = 1; i < thread_count; ++i)
     {
       db_.threads[i] = std::thread(&System::loop, this, &db_.thread_contexts[i]);
     }
-    db_.active_task_count = 0;
+    {
+      std::unique_lock lock(db_.loop_mutex);
+      db_.loop_cond_var.wait(
+        lock,
+        [&]
+        {
+          return ready_workers_ + 1 == thread_count;
+        });
+    }
 
     get_thread_context().temp_allocator = config.mainThreadTempAllocator;
 
@@ -271,6 +321,7 @@ namespace soul::runtime
       db_.threads[i].join();
     }
     db_.thread_contexts.cleanup();
+    Database::g_thread_context = nullptr;
   }
 
   auto System::get_thread_count() const -> u16
@@ -321,6 +372,10 @@ namespace soul::runtime
 
   auto System::get_temp_allocator() -> TempAllocator*
   {
+    if (background_temp)
+    {
+      return background_temp;
+    }
     SOUL_ASSERT(0, get_thread_context().temp_allocator != nullptr);
     return get_thread_context().temp_allocator;
   }

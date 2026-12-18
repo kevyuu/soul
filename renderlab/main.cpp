@@ -24,6 +24,7 @@ namespace renderlab
   class RenderlabApp : public soul::app::App
   {
   private:
+    SponzaDemo demo_;
     Scene scene_;
     EditorStore editor_store_;
     EditorView editor_view_;
@@ -35,17 +36,24 @@ namespace renderlab
           editor_store_(&scene_),
           editor_view_(&editor_store_)
     {
-      SponzaDemo demo;
-      demo.load_scene(&scene_);
+      editor_store_.import(demo_.asset_path(), true);
     }
 
   private:
     void on_render_frame(NotNull<gpu::RenderGraph*> render_graph) override
     {
-      scene_.prepare_render_data(render_graph);
-      editor_store_.active_render_pipeline_ref().submit_passes(render_graph);
+      if (editor_store_.update_import())
+      {
+        demo_.configure_scene(&scene_);
+      }
+      if (editor_store_.ready())
+      {
+        scene_.prepare_render_data(render_graph);
+        editor_store_.active_render_pipeline_ref().submit_passes(render_graph);
+      }
       app::Gui& gui = gui_ref();
       editor_view_.render(&gui);
+      editor_store_.render_import();
     }
   };
 } // namespace renderlab

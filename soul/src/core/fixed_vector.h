@@ -167,10 +167,6 @@ namespace soul
   template <typename T, memory::allocator_type AllocatorT>
   FixedVector<T, AllocatorT>::~FixedVector()
   {
-    if (allocator_ == nullptr)
-    {
-      return;
-    }
     cleanup();
   }
 
@@ -218,9 +214,11 @@ namespace soul
   template <typename T, memory::allocator_type AllocatorT>
   auto FixedVector<T, AllocatorT>::cleanup() -> void
   {
+    if (buffer_ == nullptr) return;
     destroy_n(buffer_, size_);
     allocator_->deallocate(buffer_);
     buffer_ = nullptr;
+    size_ = 0;
   }
 
   template <typename T, memory::allocator_type AllocatorT>

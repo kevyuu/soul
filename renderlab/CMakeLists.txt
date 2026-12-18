@@ -1,5 +1,6 @@
 set(RENDERLAB_SOURCES
     main.cpp
+    asset/asset_system.cpp
     scene.cpp
     camera_controller.cpp
     mesh_preprocessor.cpp
@@ -138,5 +139,6 @@ foreach(resource ${resources})
     DEPENDS ${resource}
     COMMAND ${CMAKE_COMMAND} -E copy_if_different ${resource} ${output})
   add_custom_target(${filename} ALL DEPENDS ${resource} ${output})
+  add_dependencies(renderlab ${filename})
 
 endforeach()
