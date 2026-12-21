@@ -521,6 +521,7 @@ namespace soul::app
     {
       font.font_size = font_size;
       ImFontConfig font_config;
+      font_config.FontDataOwnedByAtlas = false;
       font.font = io.Fonts->AddFontFromMemoryTTF(
         (void*)g_RobotoRegular, sizeof(g_RobotoRegular), font_size, &font_config);
       if (font_size == BASE_FONT_SIZE)
@@ -1409,6 +1410,11 @@ namespace soul::app
   // ----------------------------------------------------------------------------
   // Widgets: Text
   // ----------------------------------------------------------------------------
+  void Gui::progress_bar(f32 fraction, vec2f32 size)
+  {
+    ImGui::ProgressBar(fraction, {size.x, size.y});
+  }
+
   void Gui::text(StringView label)
   {
     ImGui::TextUnformatted(label);
@@ -1815,6 +1821,11 @@ namespace soul::app
   void Gui::end_popup()
   {
     ImGui::EndPopup();
+  }
+
+  auto Gui::is_popup_open(StringView label) const -> b8
+  {
+    return ImGui::IsPopupOpen(label);
   }
 
   void Gui::open_popup(StringView label)

@@ -43,40 +43,6 @@ namespace
     return result;
   }
 
-  auto create_hdr_texture_from_file(NotNull<gpu::System*> gpu_system, const Path& path)
-    -> gpu::TextureID
-  {
-    auto image_data = soul::ImageData::FromFile(path, 4);
-
-    const auto usage        = gpu::TextureUsageFlags({gpu::TextureUsage::SAMPLED});
-    const auto texture_desc = gpu::TextureDesc::d2(
-      gpu::TextureFormat::RGBA32F,
-      1,
-      usage,
-      {
-        gpu::QueueType::GRAPHIC,
-        gpu::QueueType::COMPUTE,
-      },
-      image_data.dimension());
-
-    const gpu::TextureRegionUpdate region_load = {
-      .subresource = {.layer_count = 1},
-      .extent      = vec3u32(image_data.dimension(), 1),
-    };
-
-    const auto raw_data = image_data.cspan();
-
-    const gpu::TextureLoadDesc load_desc = {
-      .data            = raw_data.data(),
-      .data_size       = raw_data.size_in_bytes(),
-      .regions         = {&region_load, 1},
-      .generate_mipmap = false,
-    };
-    const auto texture_id = gpu_system->create_texture(""_str, texture_desc, load_desc);
-    gpu_system->flush_texture(texture_id, usage);
-    return texture_id;
-  }
-
 } // namespace
 
 namespace renderlab
@@ -114,8 +80,6 @@ namespace renderlab
         (2.0f * halton_sequence(3, jitter_sample_i) - 1.0f));
     }
 
-    env_map_.texture_id = create_hdr_texture_from_file(
-      gpu_system_, Path::From("resources/textures/hdri/farm_sunset_8k.hdr"_str));
     env_map_.setting_data = {
       .transform     = mat4f32::Identity(),
       .inv_transform = mat4f32::Identity(),
@@ -124,7 +88,38 @@ namespace renderlab
     };
   }
 
-  auto Scene::create_material_texture(const MaterialTextureDesc& desc) -> MaterialTextureID
+  auto Scene::upload_environment(vec2u32 dimension, const byte* pixels) -> gpu::TextureID
+  {
+    const auto usage        = gpu::TextureUsageFlags({gpu::TextureUsage::SAMPLED});
+    const auto texture_desc = gpu::TextureDesc::d2(
+      gpu::TextureFormat::RGBA32F,
+      1,
+      usage,
+      {
+        gpu::QueueType::GRAPHIC,
+        gpu::QueueType::COMPUTE,
+      },
+      dimension);
+
+    const gpu::TextureRegionUpdate region_load = {
+      .subresource = {.layer_count = 1},
+      .extent      = vec3u32(dimension, 1),
+    };
+
+
+
+    const gpu::TextureLoadDesc load_desc = {
+      .data            = pixels,
+      .data_size       = usize(dimension.x) * dimension.y * 4 * sizeof(float),
+      .regions         = {&region_load, 1},
+      .generate_mipmap = false,
+    };
+    const auto texture_id = gpu_system_->create_texture(""_str, texture_desc, load_desc);
+    gpu_system_->flush_texture(texture_id, usage);
+    return texture_id;
+  }
+
+  auto Scene::upload_material_texture(const MaterialTextureDesc& desc) -> gpu::TextureID
   {
     SOUL_ASSERT(
       0, desc.format == gpu::TextureFormat::RGBA8 || desc.format == gpu::TextureFormat::SRGBA8, "");
@@ -154,11 +149,15 @@ namespace renderlab
       .regions         = {&region_load, 1},
       .generate_mipmap = true,
     };
-    const auto index = material_textures_.add(
-      gpu_system_->create_texture(String::From(desc.name), gpu_texture_desc, load_desc));
-    gpu_system_->flush_texture(material_textures_[index], usage);
-    return MaterialTextureID(index);
-  };
+    const auto texture = gpu_system_->create_texture(String::From(desc.name), gpu_texture_desc, load_desc);
+    gpu_system_->flush_texture(texture, usage);
+    return texture;
+  }
+
+  auto Scene::adopt_material_texture(gpu::TextureID texture) -> MaterialTextureID
+  {
+    return MaterialTextureID(material_textures_.add(texture));
+  }
 
   auto Scene::create_material(const MaterialDesc& desc) -> MaterialID
   {
@@ -189,15 +188,14 @@ namespace renderlab
     return MaterialID(materials_.size() - 1);
   };
 
-  auto Scene::create_mesh_group(const MeshGroupDesc& mesh_group_desc) -> MeshGroupID
+  auto Scene::create_mesh_group(StringView name, Span<const PreparedMesh*, u32> prepared) -> MeshGroupID
   {
     update_flags_.set(UpdateType::MESH_CHANGED);
-    auto mesh_idx = 0;
     auto meshes   = Vector<Mesh>::Transform(
-      mesh_group_desc.mesh_descs,
-      [this, &mesh_idx](const MeshDesc& mesh_desc) -> Mesh
+      prepared,
+      [this](const PreparedMesh& mesh_desc) -> Mesh
       {
-        const auto preprocess_result = MeshPreprocessor::GenerateVertexes(mesh_desc);
+        const auto& preprocess_result = mesh_desc.geometry;
 
         const auto mesh = Mesh{
             .flags        = preprocess_result.indexes.has_value<Vector<u16>>()
@@ -232,7 +230,6 @@ namespace renderlab
         };
         preprocess_result.indexes.visit(append_to_scene_indexes);
 
-        mesh_idx++;
         return mesh;
       });
 
@@ -243,7 +240,7 @@ namespace renderlab
     }
 
     return MeshGroupID(mesh_groups_.add(MeshGroup{
-      .name   = String::From(mesh_group_desc.name),
+      .name   = String::From(name),
       .meshes = std::move(meshes),
       .aabb   = group_aabb,
     }));

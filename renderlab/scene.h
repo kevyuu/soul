@@ -7,6 +7,7 @@
 #include "gpu/type.h"
 
 #include "ecs.h"
+#include "mesh_preprocessor.h"
 #include "math/aabb.h"
 #include "scene.hlsl"
 #include "type.h"
@@ -130,13 +131,16 @@ namespace renderlab
     [[nodiscard]]
     static auto Create(NotNull<gpu::System*> gpu_system) -> Scene;
 
-    auto create_material_texture(const MaterialTextureDesc& desc) -> MaterialTextureID;
+    auto upload_material_texture(const MaterialTextureDesc& desc) -> gpu::TextureID;
+    auto adopt_material_texture(gpu::TextureID texture) -> MaterialTextureID;
+    auto upload_environment(vec2u32 dimension, const byte* pixels) -> gpu::TextureID;
+    void set_environment(gpu::TextureID texture) { env_map_.texture_id = texture; }
 
     auto create_material(const MaterialDesc& desc) -> MaterialID;
 
     auto material_ref(MaterialID material_id) -> Material&;
 
-    auto create_mesh_group(const MeshGroupDesc& desc) -> MeshGroupID;
+    auto create_mesh_group(StringView name, Span<const PreparedMesh*, u32> meshes) -> MeshGroupID;
 
     auto create_entity(const EntityDesc& desc) -> EntityId;
 

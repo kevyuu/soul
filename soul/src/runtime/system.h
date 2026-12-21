@@ -1,4 +1,7 @@
 #pragma once
+#include "core/deque.h"
+#include "core/function.h"
+#include "core/option.h"
 
 #include "core/type.h"
 #include "core/type_traits.h"
@@ -39,6 +42,9 @@ namespace soul::runtime
     void shutdown();
 
     void begin_frame();
+
+    // Worker-only jobs can outlive a frame. Do not submit or wait for frame tasks from a job.
+    void run_background(Function<void()> job);
 
     template <execution Execute>
     auto create_task(TaskID parent, Execute&& lambda) -> TaskID
@@ -158,5 +164,7 @@ namespace soul::runtime
     void init_root_task();
 
     Database db_;
+    Option<Deque<Function<void()>>> background_;
+    usize ready_workers_ = 0;
   };
 } // namespace soul::runtime

@@ -1,9 +1,9 @@
 
 #include "editor/store.h"
 
+#include "app/gui.h"
 #include "core/compiler.h"
 #include "core/matrix.h"
-#include "importer/gltf_importer.h"
 #include "render_node.h"
 #include "render_nodes/ddgi/ddgi_node.h"
 #include "render_nodes/deferred_shading/deferred_shading_node.h"
@@ -41,10 +41,90 @@ namespace renderlab
   {
   }
 
-  void EditorStore::import(const Path& path)
+  void EditorStore::import(const Path& path, bool startup)
   {
-    GLTFImporter importer;
-    importer.import(path, scene_);
+    if (importer_)
+    {
+      return;
+    }
+    import_path_ = path.clone();
+    startup_     = startup;
+    retry_       = false;
+    message_.clear();
+    importer_ = std::make_unique<GLTFImporter>(import_path_, scene_, !ready_);
+  }
+
+  auto EditorStore::update_import() -> bool
+  {
+    if (!importer_ || !importer_->poll())
+    {
+      return false;
+    }
+    retry_ = importer_->error() != nullptr;
+    if (retry_)
+    {
+      message_ = String::From(importer_->error());
+    } else
+    {
+      ready_ = true;
+      if (importer_->warnings())
+      {
+        message_ = String::Format(
+          "Used fallback images for {} missing or unreadable textures.", importer_->warnings());
+      }
+    }
+    importer_.reset();
+    return startup_ && !retry_;
+  }
+
+  void EditorStore::render_import(NotNull<app::Gui*> gui)
+  {
+    if (!gui->is_popup_open("Scene import"_str))
+    {
+      if (!importer_ && message_.size() == 0)
+      {
+        return;
+      }
+      gui->open_popup("Scene import"_str);
+    }
+    if (!gui->begin_popup_modal(
+          "Scene import"_str, nullptr, {app::Gui::WindowFlag::ALWAYS_AUTO_RESIZE}))
+    {
+      return;
+    }
+    gui->push_text_wrap_pos(440);
+    gui->text(StringView(import_path_.string().c_str()));
+    if (importer_)
+    {
+      gui->text(importer_->status().cview());
+      gui->progress_bar(importer_->progress(), {430, 0});
+      if (!importer_->error() && gui->button("Cancel"_str))
+      {
+        importer_->cancel();
+      }
+    } else if (message_.size() == 0)
+    {
+      gui->progress_bar(1.f, {430, 0});
+      gui->close_current_popup();
+    } else
+    {
+      gui->text(message_.cview());
+      if (retry_)
+      {
+        if (gui->button("Retry"_str))
+        {
+          import(import_path_, startup_);
+        }
+        gui->same_line();
+      }
+      if (gui->button("Dismiss"_str))
+      {
+        message_.clear();
+        gui->close_current_popup();
+      }
+    }
+    gui->pop_text_wrap_pos();
+    gui->end_popup();
   }
 
   auto EditorStore::scene_ref() const -> const Scene&
@@ -89,22 +169,24 @@ namespace renderlab
 
   void EditorStore::create_entity()
   {
-    scene_->create_entity(EntityDesc{
-      .name            = "Entity"_str,
-      .local_transform = mat4f32::Identity(),
-      .parent_entity_id =
-        active_entity_id_.is_null() ? scene_->get_root_entity_id() : active_entity_id_,
-    });
+    scene_->create_entity(
+      EntityDesc{
+        .name            = "Entity"_str,
+        .local_transform = mat4f32::Identity(),
+        .parent_entity_id =
+          active_entity_id_.is_null() ? scene_->get_root_entity_id() : active_entity_id_,
+      });
   }
 
   void EditorStore::create_light_entity(LightRadiationType radiation_type)
   {
-    const auto entity_id       = scene_->create_entity(EntityDesc{
-            .name            = "Light"_str,
-            .local_transform = mat4f32::Identity(),
-            .parent_entity_id =
-        active_entity_id_.is_null() ? scene_->get_root_entity_id() : active_entity_id_,
-    });
+    const auto entity_id = scene_->create_entity(
+      EntityDesc{
+        .name            = "Light"_str,
+        .local_transform = mat4f32::Identity(),
+        .parent_entity_id =
+          active_entity_id_.is_null() ? scene_->get_root_entity_id() : active_entity_id_,
+      });
     const auto light_component = [&]()
     {
       switch (radiation_type)

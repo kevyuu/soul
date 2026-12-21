@@ -4,16 +4,19 @@
 #include "core/vec.h"
 #include "gltf_importer.h"
 
+#include "asset/load_batch.h"
 #include "core/config.h"
 #include "core/log.h"
 #include "core/panic.h"
 #include "core/string.h"
 #include "core/util.h"
+#include "core/vector.h"
+#include "gpu/system.h"
 #include "gpu/type.h"
 #include "math/aabb.h"
-#include "misc/image_data.h"
 #include "runtime/runtime.h"
 #include "runtime/scope_allocator.h"
+#include "stb_image.h"
 
 #include "scene.h"
 #include "type.h"
@@ -22,40 +25,12 @@
 #define CGLTF_IMPLEMENTATION
 #include "cgltf.h"
 
-constexpr u32 GLTF_URI_MAX_LENGTH = 1000;
-
 namespace renderlab
 {
   constexpr auto GLTF_FRONT_FACE = gpu::FrontFace::COUNTER_CLOCKWISE;
 
   namespace
   {
-    void cgltf_combine_paths(char* path, const char* base, const char* uri)
-    {
-      const char* s0    = strrchr(base, '/');
-      const char* s1    = strrchr(base, '\\');
-      const char* slash = (s0 != nullptr) ? ((s1 != nullptr) && s1 > s0 ? s1 : s0) : s1;
-
-      if (slash != nullptr)
-      {
-        size_t prefix = slash - base + 1;
-
-        strncpy_s(path, GLTF_URI_MAX_LENGTH, base, prefix);
-        strcpy_s(path + prefix, GLTF_URI_MAX_LENGTH, uri);
-      } else
-      {
-        strcpy_s(path, GLTF_URI_MAX_LENGTH, uri);
-      }
-    }
-
-    void compute_uri_path(char* uri_path, const char* gltf_path, const char* uri)
-    {
-      cgltf_combine_paths(uri_path, gltf_path, uri);
-
-      // after combining, the tail of the resulting path is a uri; decode_uri converts it into path
-      cgltf_decode_uri(uri_path + strlen(uri_path) - strlen(uri));
-    }
-
     auto get_vertex_count(const cgltf_primitive& primitive) -> usize
     {
       return primitive.attributes[0].data->count;
@@ -238,9 +213,6 @@ namespace renderlab
         } else if (src_attribute.type == cgltf_attribute_type_texcoord && src_attribute.index == 0)
         {
 
-          SOUL_ASSERT(
-            src_attribute.index == 0,
-            "Texture coordinate index other than 0 is not supported yet!");
           const cgltf_size num_floats = accessor.count * cgltf_num_components(accessor.type);
           auto generated              = allocator->allocate_array<float>(num_floats);
           cgltf_accessor_unpack_floats(&accessor, generated, num_floats);
@@ -337,23 +309,6 @@ namespace renderlab
       return Vector<u16>(allocator);
     };
 
-    auto create_primitive_name(const char* mesh_name, usize primitive_idx) -> String
-    {
-      if (mesh_name != nullptr)
-      {
-        if (primitive_idx == 0)
-        {
-          return String::From(mesh_name);
-        } else
-        {
-          return String::Format("{}_{}", mesh_name, primitive_idx);
-        }
-      } else
-      {
-        return String::From("Unnamed");
-      }
-    };
-
     auto get_entity_name(const cgltf_node& entity, StringView default_entity_name) -> StringView
     {
       if (entity.name != nullptr)
@@ -377,7 +332,7 @@ namespace renderlab
 
   } // namespace
 
-  auto GLTFImporter::get_or_create_material_texture(
+  auto GLTFImporter::material_texture(
     const cgltf_texture* src_texture, gpu::TextureFormat format, ImportContext import_context)
     -> MaterialTextureID
   {
@@ -386,67 +341,13 @@ namespace renderlab
       return MaterialTextureID();
     }
     const auto cgltf_texture_index = src_texture - import_context.asset->textures;
-    auto& texture_data             = texture_map_[cgltf_texture_index];
-    SOUL_ASSERT(0, format == gpu::TextureFormat::RGBA8 || format == gpu::TextureFormat::SRGBA8);
-    if (!texture_data.id.is_null())
-    {
-      SOUL_ASSERT(
-        0,
-        texture_data.format == format,
-        "Cannot create same texture data with multiple format yet!");
-      return texture_data.id;
-    };
-
-    struct TextureSource
-    {
-      const byte* data = nullptr;
-      vec2u32 dimension;
-      u32 total_data_size = 0;
-    };
-
-    auto load_texels = [import_context](const cgltf_texture& src_texture) -> ImageData
-    {
-      soul::runtime::ScopeAllocator<> scope_allocator("Loading texture"_str);
-      const cgltf_buffer_view* bv = src_texture.image->buffer_view;
-      const auto data = soul::cast<const u8**>(bv != nullptr ? &bv->buffer->data : nullptr);
-
-      int width, height, comp; // NOLINT
-      auto total_size = soul::cast<u64>(bv != nullptr ? bv->size : 0);
-      if (data != nullptr)
-      {
-        const u64 offset        = bv != nullptr ? bv->offset : 0;
-        const byte* source_data = offset + *data;
-        return ImageData::FromRawBytes({source_data, total_size}, 4);
-      } else
-      {
-        auto uri_path =
-          soul::cast<char*>(scope_allocator.allocate(GLTF_URI_MAX_LENGTH + 1, alignof(char)));
-        compute_uri_path(uri_path, import_context.path->string().data(), src_texture.image->uri);
-        return ImageData::FromFile(Path::From(StringView(uri_path)), 4);
-      }
-    };
-    const auto image_data = load_texels(*src_texture);
-
-    const auto tex_desc = MaterialTextureDesc{
-      .name      = StringView(src_texture->name),
-      .format    = format,
-      .dimension = image_data.dimension(),
-      .data      = image_data.cdata(),
-    };
-    const auto texture_id             = import_context.scene->create_material_texture(tex_desc);
-    texture_map_[cgltf_texture_index] = {
-      .id     = texture_id,
-      .format = format,
-    };
-    return texture_id;
+    const auto& ids                = texture_map_[cgltf_texture_index];
+    return format == gpu::TextureFormat::SRGBA8 ? ids.srgb : ids.linear;
   }
 
   auto GLTFImporter::create_material(
     const cgltf_material& src_material, ImportContext import_context) -> MaterialID
   {
-    SOUL_ASSERT(
-      src_material.has_pbr_metallic_roughness,
-      "Currently only supported metallic roughness material");
 
     const auto mr_config = src_material.pbr_metallic_roughness;
     MaterialDesc material_desc;
@@ -463,8 +364,7 @@ namespace renderlab
     const auto emissive_strength   = src_material.has_emissive_strength != 0
                                        ? src_material.emissive_strength.emissive_strength
                                        : 0;
-    SOUL_LOG_INFO(
-      "Emissive material, Name : {}, strength : {}", material_desc.name, emissive_strength);
+
     material_desc.emissive_factor =
       vec3f32::FromData(src_material.emissive_factor) * emissive_strength;
 
@@ -473,14 +373,14 @@ namespace renderlab
     cgltf_texture_view normal_texture             = src_material.normal_texture;
     cgltf_texture_view emissive_texture           = src_material.emissive_texture;
 
-    material_desc.base_color_texture_id = get_or_create_material_texture(
-      base_color_texture.texture, gpu::TextureFormat::SRGBA8, import_context);
-    material_desc.metallic_roughness_texture_id = get_or_create_material_texture(
+    material_desc.base_color_texture_id =
+      material_texture(base_color_texture.texture, gpu::TextureFormat::SRGBA8, import_context);
+    material_desc.metallic_roughness_texture_id = material_texture(
       metallic_roughness_texture.texture, gpu::TextureFormat::RGBA8, import_context);
-    material_desc.normal_texture_id = get_or_create_material_texture(
-      normal_texture.texture, gpu::TextureFormat::RGBA8, import_context);
-    material_desc.emissive_texture_id = get_or_create_material_texture(
-      emissive_texture.texture, gpu::TextureFormat::SRGBA8, import_context);
+    material_desc.normal_texture_id =
+      material_texture(normal_texture.texture, gpu::TextureFormat::RGBA8, import_context);
+    material_desc.emissive_texture_id =
+      material_texture(emissive_texture.texture, gpu::TextureFormat::SRGBA8, import_context);
 
     const auto cgltf_material_index = cast<u32>(&src_material - import_context.asset->materials);
     const auto material_id          = import_context.scene->create_material(material_desc);
@@ -488,68 +388,48 @@ namespace renderlab
     return material_id;
   };
 
-  auto GLTFImporter::create_mesh_group(const cgltf_mesh& src_mesh, ImportContext import_context)
-    -> MeshGroupID
+  static auto prepare_mesh(const cgltf_primitive& src_primitive) -> PreparedMesh
   {
-    runtime::ScopeAllocator scope_allocator("GLTFImporter::create_mesh"_str);
-    auto get_mesh_desc = [&, import_context](const cgltf_primitive& src_primitive) -> MeshDesc
-    {
-      const auto index_data     = create_index_data_from_primitive(src_primitive, &scope_allocator);
-      const auto attribute_data = create_attribute_data(src_primitive, &scope_allocator);
+    runtime::ScopeAllocator scope_allocator("glTF primitive"_str);
+    const auto index_data     = create_index_data_from_primitive(src_primitive, &scope_allocator);
+    const auto attribute_data = create_attribute_data(src_primitive, &scope_allocator);
 
-      static_assert(ts_copy<u16IndexSpan>);
-      static_assert(ts_copy<u32IndexSpan>);
-      const auto indexes = index_data.visit(
-        [](const auto& data) -> IndexSpan
+    static_assert(ts_copy<u16IndexSpan>);
+    static_assert(ts_copy<u32IndexSpan>);
+    const auto indexes = index_data.visit(
+      [](const auto& data) -> IndexSpan
+      {
+        return data.cspan();
+      });
+    const MeshDesc desc{
+      .topology     = try_get_topology(src_primitive.type).unwrap(),
+      .front_face   = GLTF_FRONT_FACE,
+      .vertex_count = attribute_data.vertex_count,
+      .positions =
         {
-          return data.cspan();
-        });
-      SOUL_ASSERT(0, src_primitive.material != nullptr);
-      const auto cgltf_material_index =
-        cast<u32>(src_primitive.material - import_context.asset->materials);
-
-      return MeshDesc{
-        .topology     = try_get_topology(src_primitive.type).unwrap(),
-        .front_face   = GLTF_FRONT_FACE,
-        .vertex_count = attribute_data.vertex_count,
-        .positions =
-          {
-            .data      = attribute_data.positions,
-            .frequency = MeshDesc::AttributeFrequency::VERTEX,
-          },
-        .normals =
-          {
-            .data      = attribute_data.normals,
-            .frequency = MeshDesc::AttributeFrequency::VERTEX,
-          },
-        .tangents =
-          {
-            .data      = attribute_data.tangents,
-            .frequency = MeshDesc::AttributeFrequency::VERTEX,
-          },
-        .tex_coords =
-          {
-            .data      = attribute_data.tex_coords,
-            .frequency = MeshDesc::AttributeFrequency::VERTEX,
-          },
-        .indexes     = indexes,
-        .material_id = material_map_[cgltf_material_index],
-        .aabb        = attribute_data.aabb,
-      };
+          .data      = attribute_data.positions,
+          .frequency = MeshDesc::AttributeFrequency::VERTEX,
+        },
+      .normals =
+        {
+          .data      = attribute_data.normals,
+          .frequency = MeshDesc::AttributeFrequency::VERTEX,
+        },
+      .tangents =
+        {
+          .data      = attribute_data.tangents,
+          .frequency = MeshDesc::AttributeFrequency::VERTEX,
+        },
+      .tex_coords =
+        {
+          .data      = attribute_data.tex_coords,
+          .frequency = MeshDesc::AttributeFrequency::VERTEX,
+        },
+      .indexes = indexes,
+      .aabb    = attribute_data.aabb,
     };
-
-    const auto mesh_descs = Vector<MeshDesc>::Transform(
-      u32span(src_mesh.primitives, src_mesh.primitives_count), get_mesh_desc, scope_allocator);
-
-    const MeshGroupDesc mesh_group_desc = {
-      .name       = src_mesh.name == nullptr ? "Unnamed"_str : StringView(src_mesh.name),
-      .mesh_descs = mesh_descs.span<u32>(),
-    };
-    const auto mesh_group_id         = import_context.scene->create_mesh_group(mesh_group_desc);
-    const auto gltf_mesh_index       = &src_mesh - import_context.asset->meshes;
-    mesh_group_map_[gltf_mesh_index] = mesh_group_id;
-    return mesh_group_id;
-  };
+    return {MeshPreprocessor::GenerateVertexes(desc), {}, desc.aabb};
+  }
 
   auto GLTFImporter::create_entity(const cgltf_node& src_node, ImportContext import_context)
     -> EntityId
@@ -599,64 +479,421 @@ namespace renderlab
     return entity_id;
   }
 
-  void GLTFImporter::import(const Path& asset_path, NotNull<Scene*> scene)
+  struct GLTFImporter::State
   {
-    SOUL_PROFILE_ZONE();
-    cgltf_options options = {};
-
-    cgltf_data* asset     = nullptr;
-    std::string gltf_path = asset_path.string();
-    cgltf_result result   = cgltf_parse_file(&options, gltf_path.data(), &asset);
-    SOUL_ASSERT(0, result == cgltf_result_success, "Fail to load gltf json");
-
-    result = cgltf_load_buffers(&options, asset, gltf_path.data());
-    SOUL_ASSERT(0, result == cgltf_result_success, "Fail to load gltf buffers");
-
-    const cgltf_scene* src_scene = asset->scene != nullptr ? asset->scene : asset->scenes;
-    if (src_scene == nullptr)
+    struct Image
     {
-      return;
-    }
+      const cgltf_texture* texture = nullptr; // null for the environment
+      gpu::TextureFormat format    = gpu::TextureFormat::COUNT;
+      String file;
+      const stbi_uc* data = nullptr;
+      int length          = 0;
+      int width = 0, height = 0;
+      std::unique_ptr<void, decltype(&stbi_image_free)> pixels{nullptr, stbi_image_free};
+      gpu::TextureID uploaded;
 
-    texture_map_.clear();
-    texture_map_.resize(asset->textures_count);
-    material_map_.clear();
-    material_map_.resize(asset->materials_count);
-    mesh_group_map_.resize(asset->meshes_count);
+      void read_dimensions()
+      {
+        int channels;
+        if (data)
+        {
+          stbi_info_from_memory(data, length, &width, &height, &channels);
+        } else if (file.size() != 0)
+        {
+          stbi_info(file.c_str(), &width, &height, &channels);
+        }
+      }
 
-    const auto import_context = ImportContext{
-      .asset = asset,
-      .path  = &asset_path,
-      .scene = scene,
+      void decode()
+      {
+        int channels;
+        if (!texture)
+        {
+          pixels.reset(stbi_loadf(file.c_str(), &width, &height, &channels, 4));
+        } else if (data)
+        {
+          pixels.reset(stbi_load_from_memory(data, length, &width, &height, &channels, 4));
+        } else if (file.size() != 0)
+        {
+          pixels.reset(stbi_load(file.c_str(), &width, &height, &channels, 4));
+        }
+      }
     };
 
-    for (const auto& src_material : u64span(asset->materials, asset->materials_count))
+    Path path;
+    NotNull<Scene*> scene;
+    bool environment;
+    std::unique_ptr<cgltf_data, decltype(&cgltf_free)> asset{nullptr, cgltf_free};
+    Vector<Image> images;
+    Vector<Vector<PreparedMesh>> meshes;
+    size_t primitive_count = 0, uploaded = 0, missing = 0;
+    std::atomic<size_t> decoded = 0, processed = 0;
+    const char* parse_error = nullptr;
+    const char* failure     = nullptr;
+    bool parsed = false, finalizing = false;
+    LoadBatch batch;
+
+    State(const Path& source, NotNull<Scene*> target, bool hdr)
+        : path(source.clone()), scene(target), environment(hdr)
     {
-      SOUL_ASSERT(
-        src_material.has_pbr_metallic_roughness,
-        "Currently only supported metallic roughness material");
-      create_material(src_material, import_context);
     }
 
-    usize cgltf_primitive_count = 0;
-    for (usize mesh_idx = 0; mesh_idx < asset->meshes_count; mesh_idx++)
+    auto parse() -> const char*
     {
-      const cgltf_mesh& mesh = asset->meshes[mesh_idx];
-      cgltf_primitive_count += mesh.primitives_count;
+      cgltf_options options{};
+      cgltf_data* raw     = nullptr;
+      const auto filename = path.string();
+      if (cgltf_parse_file(&options, filename.c_str(), &raw) != cgltf_result_success)
+      {
+        return "Cannot open or parse the glTF file.";
+      }
+      asset.reset(raw);
+      if (cgltf_load_buffers(&options, raw, filename.c_str()) != cgltf_result_success)
+      {
+        return "Cannot read glTF buffers. Check external .bin files.";
+      }
+      if (
+        !raw->scenes_count || !raw->meshes_count || cgltf_validate(raw) != cgltf_result_success ||
+        std::none_of(
+          raw->nodes,
+          raw->nodes + raw->nodes_count,
+          [](const auto& n)
+          {
+            return n.mesh != nullptr;
+          }))
+      {
+        return "Invalid or empty glTF scene.";
+      }
+
+      auto formats = Vector<u8>::FillN(raw->textures_count, 0);
+      auto use     = [&](const cgltf_texture* texture, gpu::TextureFormat format)
+      {
+        if (texture)
+        {
+          formats[texture - raw->textures] |= format == gpu::TextureFormat::SRGBA8 ? 1 : 2;
+        }
+      };
+      for (const auto& mat : u64span(raw->materials, raw->materials_count))
+      {
+        const auto& pbr = mat.pbr_metallic_roughness;
+        use(pbr.base_color_texture.texture, gpu::TextureFormat::SRGBA8);
+        use(pbr.metallic_roughness_texture.texture, gpu::TextureFormat::RGBA8);
+        use(mat.normal_texture.texture, gpu::TextureFormat::RGBA8);
+        use(mat.emissive_texture.texture, gpu::TextureFormat::SRGBA8);
+      }
+      for (size_t i = 0; i < formats.size(); ++i)
+      {
+        for (unsigned bit : {1u, 2u})
+        {
+          if (!(formats[i] & bit))
+          {
+            continue;
+          }
+          auto& image        = images.emplace_back();
+          image.texture      = &raw->textures[i];
+          image.format       = bit == 1 ? gpu::TextureFormat::SRGBA8 : gpu::TextureFormat::RGBA8;
+          const auto* source = image.texture->image;
+          if (!source)
+          {
+            continue;
+          }
+          if (const auto* view = source->buffer_view)
+          {
+            if (view->size > INT_MAX)
+            {
+              continue;
+            }
+            image.data   = cgltf_buffer_view_data(view);
+            image.length = int(view->size);
+          } else if (source->uri && std::strncmp(source->uri, "data:", 5) != 0)
+          {
+            auto uri = String::From(source->uri);
+            uri.resize(cgltf_decode_uri(uri.data()));
+            image.file =
+              String::From((path.parent_path() / Path::From(uri.cview())).string().c_str());
+          }
+        }
+      }
+      if (environment)
+      {
+        images.emplace_back().file = "resources/textures/hdri/farm_sunset_8k.hdr"_str;
+      }
+
+      meshes.resize(raw->meshes_count);
+      for (size_t i = 0; i < meshes.size(); ++i)
+      {
+        const auto& mesh = raw->meshes[i];
+        if (!mesh.primitives_count)
+        {
+          return "Empty mesh group.";
+        }
+        meshes[i].resize(mesh.primitives_count);
+        primitive_count += mesh.primitives_count;
+        for (const auto& p : u64span(mesh.primitives, mesh.primitives_count))
+        {
+          if (
+            p.type != cgltf_primitive_type_triangles || !p.attributes_count ||
+            (p.indices && (!p.indices->buffer_view || p.indices->is_sparse)))
+          {
+            return "Expected triangle meshes with ordinary indices.";
+          }
+          const auto count = p.indices ? p.indices->count : get_vertex_count(p);
+          if (!count || count % 3)
+          {
+            return "Invalid triangle index count.";
+          }
+          bool positions = false, normals = false, uv = false;
+          for (const auto& a : u64span(p.attributes, p.attributes_count))
+          {
+            if (!a.data->buffer_view && !a.data->is_sparse)
+            {
+              return "Missing vertex data.";
+            }
+            if (a.type == cgltf_attribute_type_position)
+            {
+              positions = a.data->type == cgltf_type_vec3;
+            }
+            if (a.type == cgltf_attribute_type_normal)
+            {
+              normals = a.data->type == cgltf_type_vec3;
+            }
+            if (a.type == cgltf_attribute_type_texcoord && !a.index)
+            {
+              uv = a.data->type == cgltf_type_vec2;
+            }
+            if (a.type == cgltf_attribute_type_tangent && a.data->type != cgltf_type_vec4)
+            {
+              return "Invalid tangent data.";
+            }
+          }
+          if (!positions || !normals || !uv)
+          {
+            return "Meshes require positions, normals and UVs.";
+          }
+        }
+      }
+      for (auto& image : images)
+      {
+        image.read_dimensions();
+      }
+      return primitive_count ? nullptr : "No mesh primitives found.";
     }
 
-    // we map gltf primitive to a mesh, not gltf mesh, since our definition of mesh
-    // is a collection of vertices that share the same material
-    for (const auto& src_mesh : u64span(asset->meshes, asset->meshes_count))
+    void schedule()
     {
-      create_mesh_group(src_mesh, import_context);
+      parsed  = true;
+      failure = parse_error;
+      if (failure)
+      {
+        return;
+      }
+      for (auto& image : images)
+      {
+        const size_t bytes = size_t(image.width) * image.height * (image.texture ? 4 : 16);
+        batch.add(
+          bytes,
+          [this, &image]
+          {
+            image.decode();
+            ++decoded;
+          },
+          [this, &image]
+          {
+            const byte white[] = {255, 255, 255, 255};
+            const float sky[]  = {1, 1, 1, 1};
+            if (!image.pixels)
+            {
+              ++missing;
+            }
+            const auto size  = image.pixels ? vec2u32(image.width, image.height) : vec2u32(1);
+            const auto* data = static_cast<const byte*>(image.pixels.get());
+            if (image.texture)
+            {
+              image.uploaded = scene->upload_material_texture(
+                {.name      = image.texture->name ? StringView(image.texture->name) : "Texture"_str,
+                 .format    = image.format,
+                 .dimension = size,
+                 .data      = data ? data : white});
+            } else
+            {
+              image.uploaded =
+                scene->upload_environment(size, data ? data : reinterpret_cast<const byte*>(sky));
+            }
+            image.pixels.reset();
+            ++uploaded;
+          });
+      }
+      for (size_t i = 0; i < meshes.size(); ++i)
+      {
+        for (size_t j = 0; j < meshes[i].size(); ++j)
+        {
+          const auto& p    = asset->meshes[i].primitives[j];
+          const auto count = p.indices ? p.indices->count : get_vertex_count(p);
+          batch.add(
+            count * (sizeof(StaticVertexData) + sizeof(u32)),
+            [this, i, j, &p]
+            {
+              meshes[i][j] = prepare_mesh(p);
+              ++processed;
+            },
+            [] {});
+        }
+      }
     }
-
-    for (const auto& src_entity : u64span(asset->nodes, asset->nodes_count))
-    {
-      create_entity(src_entity, import_context);
-    }
-
-    cgltf_free(asset);
   };
+
+  GLTFImporter::GLTFImporter(const Path& path, NotNull<Scene*> scene, bool load_environment)
+      : state_(std::make_unique<State>(path, scene, load_environment))
+  {
+    auto& s = *state_;
+    s.batch.add(
+      0,
+      [&s]
+      {
+        s.parse_error = s.parse();
+      },
+      [&s]
+      {
+        s.schedule();
+      });
+  }
+
+  GLTFImporter::~GLTFImporter()
+  {
+    auto& s = *state_;
+    s.batch.cancel_and_wait();
+    for (auto& image : s.images)
+    {
+      if (!image.uploaded.is_null())
+      {
+        s.scene->get_gpu_system()->destroy_texture(image.uploaded);
+      }
+    }
+  }
+
+  void GLTFImporter::cancel()
+  {
+    state_->failure = "Import cancelled.";
+    state_->batch.cancel();
+  }
+
+  auto GLTFImporter::poll() -> bool
+  {
+    auto& s = *state_;
+    if (!s.batch.pump())
+    {
+      return false;
+    }
+    if (s.failure)
+    {
+      return true;
+    }
+    if (!s.finalizing)
+    {
+      s.finalizing = true;
+      return false;
+    }
+    commit();
+    return true;
+  }
+
+  auto GLTFImporter::error() const -> const char*
+  {
+    return state_->failure;
+  }
+
+  auto GLTFImporter::warnings() const -> size_t
+  {
+    return state_->missing;
+  }
+
+  auto GLTFImporter::progress() const -> float
+  {
+    auto& s = *state_;
+    if (!s.parsed)
+    {
+      return 0;
+    }
+    auto ratio = [](size_t done, size_t total)
+    {
+      return total ? float(done) / total : 1.f;
+    };
+    return .05f + .45f * ratio(s.decoded, s.images.size()) +
+           .30f * ratio(s.processed, s.primitive_count) + .15f * ratio(s.uploaded, s.images.size());
+  }
+
+  auto GLTFImporter::status() const -> String
+  {
+    auto& s = *state_;
+    if (s.failure)
+    {
+      return "Cancelling..."_str;
+    }
+    if (!s.parsed)
+    {
+      return "Reading scene and buffers..."_str;
+    }
+    if (s.finalizing)
+    {
+      return "Finalizing scene..."_str;
+    }
+    return String::Format(
+      "Textures {}/{}   Mesh primitives {}/{}   Uploads {}/{}",
+      s.decoded.load(),
+      s.images.size(),
+      s.processed.load(),
+      s.primitive_count,
+      s.uploaded,
+      s.images.size());
+  }
+
+  void GLTFImporter::commit()
+  {
+    auto& s     = *state_;
+    auto* asset = s.asset.get();
+    const ImportContext context{asset, s.scene};
+    texture_map_.resize(asset->textures_count);
+    for (auto& image : s.images)
+    {
+      if (!image.texture)
+      {
+        s.scene->set_environment(image.uploaded);
+      } else
+      {
+        auto& ids = texture_map_[image.texture - asset->textures];
+        auto& id  = image.format == gpu::TextureFormat::SRGBA8 ? ids.srgb : ids.linear;
+        id        = s.scene->adopt_material_texture(image.uploaded);
+      }
+      image.uploaded = {};
+    }
+    material_map_.resize(asset->materials_count);
+    for (const auto& material : u64span(asset->materials, asset->materials_count))
+    {
+      create_material(material, context);
+    }
+    MaterialID fallback;
+    mesh_group_map_.resize(asset->meshes_count);
+    for (size_t i = 0; i < s.meshes.size(); ++i)
+    {
+      auto& group      = s.meshes[i];
+      const auto& mesh = asset->meshes[i];
+      for (size_t j = 0; j < group.size(); ++j)
+      {
+        auto* material = mesh.primitives[j].material;
+        if (!material && fallback.is_null())
+        {
+          fallback =
+            s.scene->create_material({.base_color_factor = vec4f32(1), .roughness_factor = 1});
+        }
+        group[j].material_id = material ? material_map_[material - asset->materials] : fallback;
+      }
+      mesh_group_map_[i] = s.scene->create_mesh_group(
+        mesh.name ? StringView(mesh.name) : "Unnamed"_str, {group.data(), cast<u32>(group.size())});
+      group.clear();
+    }
+    for (const auto& node : u64span(asset->nodes, asset->nodes_count))
+    {
+      create_entity(node, context);
+    }
+  }
 } // namespace renderlab

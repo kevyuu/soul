@@ -1,4 +1,5 @@
 #pragma once
+#include <memory>
 
 #include "core/hash_map.h"
 #include "core/not_null.h"
@@ -25,26 +26,37 @@ namespace renderlab
   class GLTFImporter
   {
   public:
-    GLTFImporter() = default;
-    GLTFImporter(const GLTFImporter& other) = delete;
-    GLTFImporter(GLTFImporter&& other) = delete;
+    GLTFImporter(const Path& path, NotNull<Scene*> scene, bool load_environment);
+    GLTFImporter(const GLTFImporter& other)                    = delete;
+    GLTFImporter(GLTFImporter&& other)                         = delete;
     auto operator=(const GLTFImporter& other) -> GLTFImporter& = delete;
-    auto operator=(GLTFImporter&& other) -> GLTFImporter& = delete;
-    ~GLTFImporter() = default;
-
-    void import(const Path& path, NotNull<Scene*> scene);
-    void cleanup();
+    auto operator=(GLTFImporter&& other) -> GLTFImporter&      = delete;
+    ~GLTFImporter();
+    void cancel();
+    auto poll() -> bool;
+    auto error() const -> const char*;
+    auto progress() const -> float;
+    auto status() const -> String;
+    auto warnings() const -> size_t;
 
   private:
-    struct ImportContext {
+    struct State;
+    std::unique_ptr<State> state_;
+    void commit();
+
+    struct ImportContext
+    {
       NotNull<const cgltf_data*> asset;
-      NotNull<const Path*> path;
+
       NotNull<Scene*> scene;
     };
-    struct TextureData {
-      MaterialTextureID id;
-      gpu::TextureFormat format = gpu::TextureFormat::COUNT;
+
+    struct TextureData
+    {
+      MaterialTextureID srgb;
+      MaterialTextureID linear;
     };
+
     using TextureMap = Vector<TextureData>;
     TextureMap texture_map_;
 
@@ -57,15 +69,12 @@ namespace renderlab
     using EntityMap = HashMap<const cgltf_node*, EntityId>;
     EntityMap entity_map_;
 
-    auto get_or_create_material_texture(
+    auto material_texture(
       const cgltf_texture* src_texture, gpu::TextureFormat format, ImportContext import_context)
       -> MaterialTextureID;
 
     auto create_material(const cgltf_material& src_material, ImportContext import_context)
       -> MaterialID;
-
-    auto get_mesh_group(const cgltf_mesh& src_mesh, ImportContext import_context) -> MeshGroupID;
-    auto create_mesh_group(const cgltf_mesh& src_mesh, ImportContext import_context) -> MeshGroupID;
 
     auto create_entity(const cgltf_node& src_node, ImportContext import_context) -> EntityId;
   };
