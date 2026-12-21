@@ -28,12 +28,12 @@ namespace soul::runtime
 
   static thread_local TempAllocator* background_temp = nullptr;
 
-  void System::run_background(std::function<void()> job)
+  void System::run_background(Function<void()> job)
   {
     SOUL_ASSERT(0, db_.thread_count > 1);
     {
       std::lock_guard lock(db_.loop_mutex);
-      background_.push_back(std::move(job));
+      background_.some_ref().push_back(std::move(job));
     }
     db_.loop_cond_var.notify_all();
   }
@@ -72,17 +72,15 @@ namespace soul::runtime
             lock,
             [&]
             {
-              return db_.active_task_count || (accepts_jobs && !background_.empty()) ||
+              return db_.active_task_count || (accepts_jobs && !background_.some_ref().empty()) ||
                      db_.is_terminated.load();
             });
-          if (!db_.active_task_count && accepts_jobs && !background_.empty())
+          if (!db_.active_task_count && accepts_jobs && !background_.some_ref().empty())
           {
-            auto job = std::move(background_.front());
-            background_.pop_front();
+            auto job = background_.some_ref().pop_front();
             lock.unlock();
             background_temp = &job_temp;
             job();
-            job = {};
             job_temp.reset();
             background_temp = nullptr;
             continue;
@@ -247,6 +245,7 @@ namespace soul::runtime
       thread_context.task_deque.init();
     }
 
+    background_           = Deque<Function<void()>>(config.defaultAllocator);
     ready_workers_        = 0;
     db_.active_task_count = 0;
     db_.is_terminated.store(false, std::memory_order_relaxed);
@@ -320,6 +319,7 @@ namespace soul::runtime
     {
       db_.threads[i].join();
     }
+    background_.reset();
     db_.thread_contexts.cleanup();
     Database::g_thread_context = nullptr;
   }

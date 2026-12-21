@@ -4,14 +4,13 @@
 #include "core/vec.h"
 #include "gltf_importer.h"
 
-#include <format>
-#include <vector>
 #include "asset/load_batch.h"
 #include "core/config.h"
 #include "core/log.h"
 #include "core/panic.h"
 #include "core/string.h"
 #include "core/util.h"
+#include "core/vector.h"
 #include "gpu/system.h"
 #include "gpu/type.h"
 #include "math/aabb.h"
@@ -486,7 +485,7 @@ namespace renderlab
     {
       const cgltf_texture* texture = nullptr; // null for the environment
       gpu::TextureFormat format    = gpu::TextureFormat::COUNT;
-      std::string file;
+      String file;
       const stbi_uc* data = nullptr;
       int length          = 0;
       int width = 0, height = 0;
@@ -499,7 +498,7 @@ namespace renderlab
         if (data)
         {
           stbi_info_from_memory(data, length, &width, &height, &channels);
-        } else if (!file.empty())
+        } else if (file.size() != 0)
         {
           stbi_info(file.c_str(), &width, &height, &channels);
         }
@@ -514,7 +513,7 @@ namespace renderlab
         } else if (data)
         {
           pixels.reset(stbi_load_from_memory(data, length, &width, &height, &channels, 4));
-        } else if (!file.empty())
+        } else if (file.size() != 0)
         {
           pixels.reset(stbi_load(file.c_str(), &width, &height, &channels, 4));
         }
@@ -525,8 +524,8 @@ namespace renderlab
     NotNull<Scene*> scene;
     bool environment;
     std::unique_ptr<cgltf_data, decltype(&cgltf_free)> asset{nullptr, cgltf_free};
-    std::vector<Image> images;
-    std::vector<std::vector<PreparedMesh>> meshes;
+    Vector<Image> images;
+    Vector<Vector<PreparedMesh>> meshes;
     size_t primitive_count = 0, uploaded = 0, missing = 0;
     std::atomic<size_t> decoded = 0, processed = 0;
     const char* parse_error = nullptr;
@@ -566,8 +565,8 @@ namespace renderlab
         return "Invalid or empty glTF scene.";
       }
 
-      std::vector<unsigned> formats(raw->textures_count);
-      auto use = [&](const cgltf_texture* texture, gpu::TextureFormat format)
+      auto formats = Vector<u8>::FillN(raw->textures_count, 0);
+      auto use     = [&](const cgltf_texture* texture, gpu::TextureFormat format)
       {
         if (texture)
         {
@@ -606,17 +605,18 @@ namespace renderlab
             }
             image.data   = cgltf_buffer_view_data(view);
             image.length = int(view->size);
-          } else if (source->uri && !std::string_view(source->uri).starts_with("data:"))
+          } else if (source->uri && std::strncmp(source->uri, "data:", 5) != 0)
           {
-            std::string uri(source->uri);
+            auto uri = String::From(source->uri);
             uri.resize(cgltf_decode_uri(uri.data()));
-            image.file = (std::filesystem::path(path).parent_path() / uri).string();
+            image.file =
+              String::From((path.parent_path() / Path::From(uri.cview())).string().c_str());
           }
         }
       }
       if (environment)
       {
-        images.emplace_back().file = "resources/textures/hdri/farm_sunset_8k.hdr";
+        images.emplace_back().file = "resources/textures/hdri/farm_sunset_8k.hdr"_str;
       }
 
       meshes.resize(raw->meshes_count);
@@ -822,22 +822,22 @@ namespace renderlab
            .30f * ratio(s.processed, s.primitive_count) + .15f * ratio(s.uploaded, s.images.size());
   }
 
-  auto GLTFImporter::status() const -> std::string
+  auto GLTFImporter::status() const -> String
   {
     auto& s = *state_;
     if (s.failure)
     {
-      return "Cancelling...";
+      return "Cancelling..."_str;
     }
     if (!s.parsed)
     {
-      return "Reading scene and buffers...";
+      return "Reading scene and buffers..."_str;
     }
     if (s.finalizing)
     {
-      return "Finalizing scene...";
+      return "Finalizing scene..."_str;
     }
-    return std::format(
+    return String::Format(
       "Textures {}/{}   Mesh primitives {}/{}   Uploads {}/{}",
       s.decoded.load(),
       s.images.size(),

@@ -67,6 +67,7 @@ namespace soul
     Function(NilFunction nilfunction) : invoke_ptr_(nilfunction) {}
 
     template <typename T, typename ClosureT = std::decay_t<T>>
+    requires (!std::is_same_v<ClosureT, Function> && std::is_invocable_r_v<ReturnT, ClosureT&, Args...>)
     Function(T&& closure)
         : invoke_ptr_(
             [](void* data, Args&&... args) -> ReturnT
@@ -91,7 +92,7 @@ namespace soul
       std::memcpy(buffer_, &closure, sizeof(ClosureT));
     }
 
-    Function(const Function& other);
+    Function(const Function& other) = default;
     Function(Function&& other)                         = default;
     auto operator=(const Function& other) -> Function& = default;
     auto operator=(Function&& other) -> Function&      = default;

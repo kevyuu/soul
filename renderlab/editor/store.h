@@ -9,6 +9,11 @@
 
 using namespace soul;
 
+namespace soul::app
+{
+  class Gui;
+}
+
 namespace renderlab
 {
   class Scene;
@@ -29,7 +34,7 @@ namespace renderlab
     EditorIcons icons_;
     std::unique_ptr<GLTFImporter> importer_;
     Path import_path_ = Path::From(""_str);
-    std::string message_;
+    String message_;
     bool ready_   = false;
     bool retry_   = false;
     bool startup_ = false;
@@ -39,7 +44,7 @@ namespace renderlab
 
     void import(const Path& path, bool startup = false);
     auto update_import() -> bool;
-    void render_import();
+    void render_import(NotNull<app::Gui*> gui);
 
     auto ready() const -> bool
     {

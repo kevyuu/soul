@@ -36,7 +36,7 @@ namespace renderlab
     auto poll() -> bool;
     auto error() const -> const char*;
     auto progress() const -> float;
-    auto status() const -> std::string;
+    auto status() const -> String;
     auto warnings() const -> size_t;
 
   private:

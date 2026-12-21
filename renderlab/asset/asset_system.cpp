@@ -4,6 +4,11 @@
 
 namespace renderlab
 {
+  LoadBatch::LoadBatch()
+  {
+    slots_.init(soul::runtime::get_thread_count() * 2);
+  }
+
   LoadBatch::~LoadBatch()
   {
     cancel_and_wait();
@@ -21,12 +26,9 @@ namespace renderlab
       });
   }
 
-  void LoadBatch::add(size_t bytes, std::function<void()> prepare, std::function<void()> consume)
+  void LoadBatch::add(size_t bytes, soul::Function<void()> prepare, soul::Function<void()> consume)
   {
-    auto& job   = pending_.emplace_back();
-    job.bytes   = bytes;
-    job.prepare = std::move(prepare);
-    job.consume = std::move(consume);
+    pending_.push_back(Job{bytes, std::move(prepare), std::move(consume)});
   }
 
   void LoadBatch::cancel()
@@ -37,58 +39,56 @@ namespace renderlab
 
   auto LoadBatch::pump() -> bool
   {
-    using Clock         = std::chrono::steady_clock;
-    const auto deadline = Clock::now() + std::chrono::milliseconds(4);
-    for (auto it = running_.begin(); it != running_.end();)
+    using Clock            = std::chrono::steady_clock;
+    const auto deadline    = Clock::now() + std::chrono::milliseconds(4);
+    constexpr size_t limit = 256ull << 20;
+    bool busy              = false;
+    for (auto& slot : slots_)
     {
-      if (!it->ready.load(std::memory_order_acquire))
+      if (slot.job.is_some())
       {
-        ++it;
+        if (!slot.ready.load(std::memory_order_acquire) || Clock::now() >= deadline)
+        {
+          busy = true;
+          continue;
+        }
+        auto& job = slot.job.some_ref();
+        if (!cancelled_)
+        {
+          job.consume();
+        }
+        reserved_ -= job.bytes;
+        slot.job.reset();
+      }
+
+      // Admit one oversized item alone. Never park a worker waiting for upload space.
+      if (pending_.empty() || (reserved_ && reserved_ + pending_[0].bytes > limit))
+      {
         continue;
       }
-      if (!cancelled_)
-      {
-        it->consume();
-      }
-      reserved_ -= it->bytes;
-      it = running_.erase(it);
-      if (Clock::now() >= deadline)
-      {
-        break;
-      }
-    }
-
-    // Admit one oversized item alone. Never park a worker waiting for upload space.
-    constexpr size_t limit = 256ull << 20;
-    const size_t slots     = soul::runtime::get_thread_count() * 2;
-    while (!pending_.empty() && running_.size() < slots)
-    {
-      auto& job = pending_.front();
-      if (!running_.empty() && reserved_ + job.bytes > limit)
-      {
-        break;
-      }
-      reserved_ += job.bytes;
-      running_.splice(running_.end(), pending_, pending_.begin());
+      busy     = true;
+      slot.job = pending_.pop_front();
+      reserved_ += slot.job.some_ref().bytes;
+      slot.ready = false;
       {
         std::lock_guard lock(mutex_);
         ++outstanding_;
       }
       soul::runtime::System::get().run_background(
-        [this, &job]
+        [this, &slot]
         {
           if (!cancelled_)
           {
-            job.prepare();
+            slot.job.some_ref().prepare();
           }
           std::lock_guard lock(mutex_);
-          job.ready.store(true, std::memory_order_release);
+          slot.ready.store(true, std::memory_order_release);
           if (--outstanding_ == 0)
           {
             drained_.notify_all();
           }
         });
     }
-    return pending_.empty() && running_.empty();
+    return pending_.empty() && !busy;
   }
 } // namespace renderlab

@@ -1,6 +1,7 @@
 
 #include "editor/store.h"
 
+#include "app/gui.h"
 #include "core/compiler.h"
 #include "core/matrix.h"
 #include "render_node.h"
@@ -13,7 +14,6 @@
 #include "render_nodes/shadow/shadow_node.h"
 #include "render_nodes/taa/taa_node.h"
 #include "render_nodes/tone_map/tone_map_node.h"
-#include <imgui/imgui.h>
 
 #include "camera_controller.h"
 #include "ecs.h"
@@ -63,13 +63,13 @@ namespace renderlab
     retry_ = importer_->error() != nullptr;
     if (retry_)
     {
-      message_ = importer_->error();
+      message_ = String::From(importer_->error());
     } else
     {
       ready_ = true;
       if (importer_->warnings())
       {
-        message_ = std::format(
+        message_ = String::Format(
           "Used fallback images for {} missing or unreadable textures.", importer_->warnings());
       }
     }
@@ -77,55 +77,54 @@ namespace renderlab
     return startup_ && !retry_;
   }
 
-  void EditorStore::render_import()
+  void EditorStore::render_import(NotNull<app::Gui*> gui)
   {
-    if (!ImGui::IsPopupOpen("Scene import"))
+    if (!gui->is_popup_open("Scene import"_str))
     {
-      if (!importer_ && message_.empty())
+      if (!importer_ && message_.size() == 0)
       {
         return;
       }
-      ImGui::OpenPopup("Scene import");
+      gui->open_popup("Scene import"_str);
     }
-    ImGui::SetNextWindowPos(
-      ImGui::GetMainViewport()->GetCenter(), ImGuiCond_Appearing, {0.5f, 0.5f});
-    if (!ImGui::BeginPopupModal("Scene import", nullptr, ImGuiWindowFlags_AlwaysAutoResize))
+    if (!gui->begin_popup_modal(
+          "Scene import"_str, nullptr, {app::Gui::WindowFlag::ALWAYS_AUTO_RESIZE}))
     {
       return;
     }
-    ImGui::PushTextWrapPos(440);
-    ImGui::TextUnformatted(import_path_.string().c_str());
+    gui->push_text_wrap_pos(440);
+    gui->text(StringView(import_path_.string().c_str()));
     if (importer_)
     {
-      ImGui::TextUnformatted(importer_->status().c_str());
-      ImGui::ProgressBar(importer_->progress(), {430, 0});
-      if (!importer_->error() && ImGui::Button("Cancel"))
+      gui->text(importer_->status().cview());
+      gui->progress_bar(importer_->progress(), {430, 0});
+      if (!importer_->error() && gui->button("Cancel"_str))
       {
         importer_->cancel();
       }
-    } else if (message_.empty())
+    } else if (message_.size() == 0)
     {
-      ImGui::ProgressBar(1.f, {430, 0});
-      ImGui::CloseCurrentPopup();
+      gui->progress_bar(1.f, {430, 0});
+      gui->close_current_popup();
     } else
     {
-      ImGui::TextUnformatted(message_.c_str());
+      gui->text(message_.cview());
       if (retry_)
       {
-        if (ImGui::Button("Retry"))
+        if (gui->button("Retry"_str))
         {
           import(import_path_, startup_);
         }
-        ImGui::SameLine();
+        gui->same_line();
       }
-      if (ImGui::Button("Dismiss"))
+      if (gui->button("Dismiss"_str))
       {
         message_.clear();
-        ImGui::CloseCurrentPopup();
+        gui->close_current_popup();
       }
     }
-    ImGui::PopTextWrapPos();
-    ImGui::EndPopup();
+    gui->pop_text_wrap_pos();
+    gui->end_popup();
   }
 
   auto EditorStore::scene_ref() const -> const Scene&

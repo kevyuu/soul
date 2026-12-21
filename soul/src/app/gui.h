@@ -495,6 +495,8 @@ namespace soul::app
     // Widgets: Text
     // ----------------------------------------------------------------------------
 
+    void progress_bar(f32 fraction, vec2f32 size = {-1, 0});
+
     void text(StringView label);
 
     void text(StringView label, f32 font_size);
@@ -634,6 +636,8 @@ namespace soul::app
       -> b8;
 
     void end_popup();
+
+    auto is_popup_open(StringView label) const -> b8;
 
     void open_popup(StringView label);
 

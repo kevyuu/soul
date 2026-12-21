@@ -1410,6 +1410,11 @@ namespace soul::app
   // ----------------------------------------------------------------------------
   // Widgets: Text
   // ----------------------------------------------------------------------------
+  void Gui::progress_bar(f32 fraction, vec2f32 size)
+  {
+    ImGui::ProgressBar(fraction, {size.x, size.y});
+  }
+
   void Gui::text(StringView label)
   {
     ImGui::TextUnformatted(label);
@@ -1816,6 +1821,11 @@ namespace soul::app
   void Gui::end_popup()
   {
     ImGui::EndPopup();
+  }
+
+  auto Gui::is_popup_open(StringView label) const -> b8
+  {
+    return ImGui::IsPopupOpen(label);
   }
 
   void Gui::open_popup(StringView label)
