@@ -1,18 +1,178 @@
 # Soul
-Vulkan Rendering Engine
 
-[Code style and best practices](CODE_STYLE.md)
+A **Vulkan 1.3 rendering engine** and **C++23 systems foundation** built from scratch—combining a declarative RenderGraph, full bindless GPU execution, hardware ray tracing, a lock-free work-stealing job system, composable memory allocators, and a Rust-inspired core library without C++ exceptions or RTTI.
 
-Implemented feature:
-- RenderGraph: Automatic GPU-CPU and GPU-GPU synchronization. RenderGraph will track dependencies between render pass and insert the require memory and execution barrier.
-- Custom std library with rust philosophy in mind.
-- Custom memory allocator like linear allocator, pool allocator and proxy allocator.
-- Job system with Chales-Lev work stealing deque.
-- Hybrid rendering pipeline with ray traced AO, shadow and reflection denoised with SVGF. DDGI is used for global illumination.
+![Soul RenderLab Hybrid Ray-Tracing Showcase](teaser_images/teaser.png)
 
-Video Demo:
-https://www.youtube.com/watch?v=qsXRj9AflO4
+> **Video Demo:** [Watch on YouTube](https://www.youtube.com/watch?v=qsXRj9AflO4)  
+> **Engineering Standards:** [Code Style & Best Practices](CODE_STYLE.md)
 
-Screenshots:
-![](teaser_images/teaser.png)
+---
 
+## Highlights at a Glance
+
+- **Declarative Vulkan 1.3 RenderGraph** with automatic dependency resolution, dead-pass culling, transient resource management, subresource barriers, intra-queue `VkEvent`s, and cross-queue timeline semaphores.
+- **Bindless GPU Architecture** powered by `VK_EXT_descriptor_indexing`, runtime HLSL-to-SPIR-V compilation via DXC, shared C++/HLSL headers, and automatic multi-threaded secondary command buffer recording.
+- **Real-Time Hybrid Ray-Tracing Renderer (`RenderLab`)** featuring ray-traced shadows, RTAO, ray-traced reflections, SVGF-style spatio-temporal denoising, DDGI probe-based global illumination, TAA, and ACES tone mapping.
+- **Lock-Free Work-Stealing Job System** built around a Chase-Lev deque, cache-line-sized tasks, divide-and-conquer `parallel_for`, and per-thread scratch allocators.
+- **Rust-Inspired C++23 Core & Allocator Stack** compiled with exceptions and RTTI disabled (`/EHs-c- /GR-`), featuring `Option<T>`, `Result<T, E>`, `SoaVector`, `RobinTable`, `ChunkedSparsePool`, and composable debug/profiling allocator proxies.
+- **Tested & Instrumented** with 23 GoogleTest suites, 14 standalone Vulkan samples, AddressSanitizer presets, and Tracy/NVTX profiling integration.
+
+---
+
+## Architecture & Systems
+
+### 1. Declarative RenderGraph & Bindless Vulkan Backend ([`soul/src/gpu`](soul/src/gpu))
+
+Soul abstracts Vulkan 1.3 behind a compile-and-execute frame graph so render passes declare *what* resources they read and write while the backend manages scheduling, lifetimes, and synchronization.
+
+- **DAG Compilation & Hazard Tracking** ([`render_graph.h`](soul/src/gpu/render_graph.h), [`render_graph_execution.cpp`](soul/src/gpu/impl/vulkan/render_graph_execution.cpp)):
+  - Models versioned resource handles (`BufferNodeID`, `TextureNodeID`, `TlasNodeID`, `BlasGroupNodeID`) and builds a `PassDependencyGraph` tracking RAW, WAW, and WAR dependencies.
+  - Performs backwards reachability analysis from external outputs to cull unused passes (`compute_active_passes`), then schedules active passes by dependency level (`compute_pass_order`).
+  - Automatically derives resource usage flags, manages transient internal buffers/textures, transitions image layouts per subresource, and emits minimal pipeline barriers, intra-queue `VkEvent` waits/signals, and cross-queue timeline semaphores across graphics, compute, and transfer queues.
+- **Global Bindless Descriptor Tables** ([`bindless_descriptor_allocator.h`](soul/src/gpu/impl/vulkan/bindless_descriptor_allocator.h)):
+  - Uses `VK_EXT_descriptor_indexing` with global arrays (512K storage buffers, 512K sampled images, 512K storage images, 4K samplers, and 512 acceleration structures) indexed by typed `DescriptorID` handles passed via push constants.
+- **Runtime HLSL Compilation & Shared Host/Device Types** ([`gpu_system.cpp`](soul/src/gpu/impl/vulkan/gpu_system.cpp), [`sl_type.h`](soul/src/gpu/sl_type.h)):
+  - Compiles HLSL shaders to SPIR-V at runtime via `IDxcCompiler3` (DXC).
+  - Push constants, workgroup dimensions, and GPU structs live in `*.shared.hlsl` headers included by both C++ and HLSL to guarantee layout consistency.
+- **Automatic Multi-Threaded Command Recording** ([`command_list.h`](soul/src/gpu/command_list.h)):
+  - When a raster pass exceeds `SECONDARY_COMMAND_BUFFER_THRESHOLD` (128 draw commands), `CommandList::push` transparently distributes command recording across worker threads via `parallel_for` into per-thread secondary `VkCommandBuffer`s and executes them with `vkCmdExecuteCommands`.
+- **Hardware Ray Tracing & GPU Memory**:
+  - Integrates both `VK_KHR_ray_tracing_pipeline` (shader binding tables for raygen/miss/hit groups) and inline `VK_KHR_ray_query`, with BLAS groups and TLAS builds tracked as first-class RenderGraph resources.
+  - Uses `volk` for dynamic Vulkan dispatch, `VulkanMemoryAllocator` (VMA) for GPU allocations, and cached `VkRenderPass`/pipeline state objects ([`object_cache.h`](soul/src/gpu/object_cache.h)).
+
+```cpp
+// Example: declarative pass setup + deferred bindless execution
+const auto& pass = render_graph->add_compute_pass<ToneMapParameter>(
+  "Tone Map Pass"_str,
+  [&](auto& param, auto& builder)
+  {
+    param.input_texture  = builder.add_srv(input_node);
+    param.output_texture = builder.add_uav(output_node);
+  },
+  [this, viewport](const auto& param, auto& registry, auto& command_list)
+  {
+    ToneMapPC pc = {
+      .input_texture  = registry.get_srv_descriptor_id(param.input_texture),
+      .output_texture = registry.get_uav_descriptor_id(param.output_texture),
+    };
+    command_list.template push<gpu::RenderCommandDispatch>({
+      .pipeline_state_id  = registry.get_pipeline_state({.program_id = program_id_}),
+      .push_constant_data = &pc,
+      .push_constant_size = sizeof(ToneMapPC),
+      .group_count        = {viewport.x / WORK_GROUP_SIZE_X, viewport.y / WORK_GROUP_SIZE_Y, 1},
+    });
+  });
+```
+
+---
+
+### 2. Hybrid Ray-Tracing Pipeline & Editor ([`renderlab`](renderlab))
+
+**RenderLab** is a real-time interactive renderer and scene editor built on top of Soul. Its modular `RenderPipeline` ([`hybrid_render_pipeline.h`](renderlab/hybrid_render_pipeline.h)) connects composable `RenderNode`s with live output and per-channel inspection in the UI.
+
+```mermaid
+flowchart LR
+  GBuf["G-Buffer\n(Current + Prev Frame)"]
+  Shadow["RT Shadows\n(Ray Query + SVGF)"]
+  RTAO["RTAO\n(Ray Query + Bilateral)"]
+  DDGI["DDGI\n(RT Pipeline + Probes)"]
+  RTRefl["RT Reflections\n(RT Pipeline + SVGF)"]
+  Deferred["Deferred PBR\nShading"]
+  TAA["TAA\n(YCoCg Clip + Dilation)"]
+  ToneMap["ACES Tone Map"]
+
+  GBuf --> Shadow --> Deferred
+  GBuf --> RTAO --> Deferred
+  GBuf --> DDGI --> Deferred
+  GBuf --> RTRefl --> Deferred
+  GBuf --> Deferred --> TAA --> ToneMap
+```
+
+- **G-Buffer Pass** ([`gbuffer_generate_node.cpp`](renderlab/render_nodes/gbuffer_generate/gbuffer_generate_node.cpp)): Outputs albedo/metallic, normal/roughness, emissive, motion vectors/curvature, mesh IDs, and depth while retaining previous-frame buffers for temporal reprojection.
+- **Ray-Traced Shadows & RTAO** ([`shadow_node.cpp`](renderlab/render_nodes/shadow/shadow_node.cpp), [`rtao_node.cpp`](renderlab/render_nodes/rtao/rtao_node.cpp)):
+  - Traces inline `RayQuery` rays with Sobol + scrambling-ranking blue-noise sampling and packs 1-bit per-pixel results across 8×4 workgroups into `R32UI` bitmasks using `groupshared` `InterlockedOr` to cut memory bandwidth.
+  - Denoises via temporal reprojection, tile classification with indirect compute dispatches, and SVGF-style variance-guided edge-stopping À-Trous / bilateral spatial filters.
+- **Ray-Traced Reflections** ([`rt_reflection_node.cpp`](renderlab/render_nodes/rt_reflection/rt_reflection_node.cpp)): Uses a hardware ray-tracing pipeline (`rgen`/`rmiss`/`rchit` SBT) with blue-noise sampling, temporal accumulation, tile classification, and variance-guided spatial filtering.
+- **Dynamic Diffuse Global Illumination (DDGI)** ([`ddgi_node.cpp`](renderlab/render_nodes/ddgi/ddgi_node.cpp)): Hardware ray-traced probe grid using octahedral irradiance and Chebyshev depth-moment encoding, `groupshared` ray-gather updates, probe border stitching, hysteresis blending, and live 3D probe/ray visualization overlays.
+- **Deferred PBR, TAA & Tone Mapping** ([`deferred_shading_main.hlsl`](renderlab/render_nodes/deferred_shading/deferred_shading_main.hlsl), [`taa_main.hlsl`](renderlab/render_nodes/taa/taa_main.hlsl), [`tone_map_main.hlsl`](renderlab/render_nodes/tone_map/tone_map_main.hlsl)): Combines direct lighting, split-sum BRDF LUT, shadows, RTAO, DDGI irradiance, and specular reflections, followed by TAA (3×3 closest-depth velocity dilation, YCoCg neighborhood AABB clipping, luminance-weighted adaptive feedback) and ACES filmic tone mapping.
+- **Interactive Editor & Async Scene Streaming** ([`editor/view.cpp`](renderlab/editor/view.cpp), [`asset/load_batch.h`](renderlab/asset/load_batch.h)):
+  - Docking ImGui/ImGuizmo workspace with viewport, scene hierarchy, entity inspector, render pipeline/channel inspector, scene settings, and an `imnodes` graph panel.
+  - Asynchronous glTF importer (`cgltf` + `mikktspace`) backed by `LoadBatch`, offloading CPU-side mesh/texture preparation onto Soul background workers with bounded memory budgets, progress UI, and cancellation.
+
+---
+
+### 3. Rust-Inspired C++23 Core Library ([`soul/src/core`](soul/src/core))
+
+Soul replaces much of the C++ STL with an explicit, predictable foundation compiled with **C++23, exceptions off, and RTTI off** by default:
+
+- **Explicit Ownership & Safety Types**: `Option<T>` ([`option.h`](soul/src/core/option.h)), `Result<T, E>` ([`result.h`](soul/src/core/result.h)), `Variant<Ts...>` ([`variant.h`](soul/src/core/variant.h)), `NotNull<T*>` ([`not_null.h`](soul/src/core/not_null.h)), `MaybeNull<T*>`, `OwnRef<T>` (enforces move semantics for nontrivial types while allowing value borrows for trivial ones), `CompStr`, and `FlagSet<E>` / `FlagMap<E, T>`.
+- **No Hidden Deep Copies**: Owning containers disable copy construction/assignment in favor of explicit `clone()` / `duplicate()` calls and explicit allocator propagation.
+- **Cache-Conscious Data Structures**:
+  - [`SoaVector`](soul/src/core/soa_vector.h) — compile-time Structure-of-Arrays container over `Tuple<Ts...>` for contiguous per-field iteration.
+  - [`RobinTable`](soul/src/core/robin_table.h) — Robin Hood open-addressing hash table packing 5-bit probe sequence length (PSL) and 3-bit hoisted hash fingerprints into 1-byte metadata entries.
+  - [`ChunkedSparsePool`](soul/src/core/chunked_sparse_pool.h) — page-chunked handle pool with stable IDs and pluggable synchronization.
+  - [`SBOVector`](soul/src/core/sbo_vector.h), [`Vector`](soul/src/core/vector.h), [`BitVector`](soul/src/core/bit_vector.h), [`Bitset`](soul/src/core/bitset.h), [`Deque`](soul/src/core/deque.h), [`IntrusiveList`](soul/src/core/intrusive_list.h), and [`String`](soul/src/core/string.h).
+
+---
+
+### 4. Composable Memory Allocators ([`soul/src/memory`](soul/src/memory))
+
+Every container and subsystem accepts an explicit [`memory::Allocator`](soul/src/memory/allocator.h) or draws from a thread-local allocator stack:
+
+- **Backing Allocators**: [`LinearAllocator`](soul/src/memory/allocators/linear_allocator.h) (bump + marker rewind), [`MallocAllocator`](soul/src/memory/allocators/malloc_allocator.h), and OS virtual [`PageAllocator`](soul/src/memory/allocators/page_allocator.h) (Windows & macOS).
+- **Scoped Scratch Memory**: [`runtime::ScopeAllocator`](soul/src/runtime/scope_allocator.h) binds a per-thread linear allocator to a lexical scope and automatically rewinds on exit.
+- **Composable Proxy Decorators** ([`proxy_allocator.h`](soul/src/memory/allocators/proxy_allocator.h)): Wrap any backing allocator via `ProxyAllocator<Backing, MultiProxy<...>>` to layer behaviors without changing call sites:
+  - `MutexProxy` — thread-safe locking
+  - `ProfileProxy` — Tracy memory profiling hooks
+  - `CounterProxy` — allocation/deallocation balance & leak assertions on cleanup
+  - `ClearValuesProxy` — deterministic memory poisoning on alloc and free
+  - `BoundGuardProxy` — front/back guard bytes (`0xAA`) to catch buffer overruns and underruns
+
+---
+
+### 5. Lock-Free Work-Stealing Job System ([`soul/src/runtime`](soul/src/runtime))
+
+- **Chase-Lev Work-Stealing Deque** ([`task_deque.cpp`](soul/src/runtime/impl/task_deque.cpp)): Lock-free owner `push`/`pop` and thief `steal` with explicit C++ atomic memory orderings (`relaxed`, `acquire`, `release`, `acq_rel`).
+- **Cache-Line-Aligned Tasks** ([`data.h`](soul/src/runtime/data.h), [`system.h`](soul/src/runtime/system.h)): `Task` is `static_assert`-enforced to fit in a single cache line (`SOUL_CACHELINE_SIZE`) with inline lambda storage, parent-child completion counters, and recursive divide-and-conquer `parallel_for`.
+- **Per-Thread Contexts & Background Jobs**: Each worker owns a thread-local `TaskDeque`, linear `TempAllocator`, and allocator stack, plus a dedicated background job queue (`run_background`) for cross-frame work such as asynchronous scene loading.
+
+---
+
+## Repository Layout
+
+| Directory | Description |
+| --- | --- |
+| [`soul/`](soul) | Core library (`core`, `math`, `memory`, `runtime`, `misc`), Vulkan 1.3 backend & RenderGraph (`gpu`), and windowing/ImGui layer (`app`). |
+| [`renderlab/`](renderlab) | Real-time hybrid ray-tracing renderer, modular render nodes, glTF async importer, demos (Sponza, Pica Pica), and docking ImGui editor. |
+| [`sample/`](sample) | 14 standalone Vulkan samples (triangle, indirect draw, MSAA, multithreaded rasterization, 2D/3D/cube textures, compute, ray tracing, ImGui). |
+| [`test/`](test) | 23 GoogleTest suites exercising containers, algebraic types, Robin Hood hashing, sparse pools, and `LoadBatch` using custom allocation/lifetime instrumentation ([`test/util.h`](test/util.h)). |
+| [`CODE_STYLE.md`](CODE_STYLE.md) | Engine conventions covering ownership, allocator discipline, RenderGraph pass design, and testing practices. |
+
+---
+
+## Building & Running
+
+### Prerequisites
+
+- **OS**: Windows x64
+- **Compiler**: MSVC (`cl.exe`) or Clang (`clang-cl.exe`) with C++23 support
+- **Tools**: CMake 3.22+, Ninja, [vcpkg](https://github.com/microsoft/vcpkg) (`VCPKG_ROOT` set)
+- **Graphics**: [Vulkan SDK](https://vulkan.lunarg.com/) 1.3+ (with DXC) and a ray-tracing-capable GPU (`VK_KHR_ray_tracing_pipeline`, `VK_KHR_ray_query`)
+
+### Configure & Build with CMake Presets
+
+See [`CMakePresets.json`](CMakePresets.json) for all configurations, including Debug, Release, AddressSanitizer (`-Asan`), and Tracy CPU/memory profiling (`-Tracy`).
+
+```powershell
+# Configure (e.g., Release with Clang or Debug with MSVC)
+cmake --preset x64-Release-Clang
+# or: cmake --preset x64-Debug-MSVC
+
+# Build RenderLab
+cmake --build out/build/x64-Release-Clang --target renderlab
+
+# Build and run the test suite
+cmake --build out/build/x64-Debug-MSVC
+ctest --test-dir out/build/x64-Debug-MSVC --output-on-failure
+```
