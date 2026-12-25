@@ -3,20 +3,28 @@
 // NOLINTBEGIN(readability-implicit-bool-conversion)
 
 #include <cstddef>
+#include <cstdio>
+#include <cstdlib>
 #include <limits>
+#include <memory>
 #include <numeric>
 #include <random>
 #include <string>
 
-// TODO(kevyuu): find out why we cannot put these includes after system include
-#include <Windows.h>
-#undef ERROR
-#undef OPAQUE
+#ifdef __linux__
+#  include <dxcapi.h>
+#  define GLFW_INCLUDE_NONE
+#  include <GLFW/glfw3.h>
+#else
+#  include <Windows.h>
+#  undef ERROR
+#  undef OPAQUE
+#  include <dxc/dxcapi.h>
+#  include <wrl/client.h>
+#endif
 
 #include <volk.h>
-#include <dxc/dxcapi.h>
 #include <vk_mem_alloc.h>
-#include <wrl/client.h>
 
 #include "core/compiler.h"
 #include "core/log.h"
@@ -229,14 +237,19 @@ namespace soul::gpu
 {
   using namespace impl;
 
-  namespace wrl = Microsoft::WRL;
+#ifdef __linux__
+  template <typename T>
+  using ComPtr = CComPtr<T>;
+#else
+  using Microsoft::WRL::ComPtr;
+#endif
 
   struct DxcSession
   {
-    wrl::ComPtr<IDxcLibrary> library;
-    wrl::ComPtr<IDxcCompiler3> compiler;
-    wrl::ComPtr<IDxcUtils> utils;
-    wrl::ComPtr<IDxcIncludeHandler> default_include_handler;
+    ComPtr<IDxcLibrary> library;
+    ComPtr<IDxcCompiler3> compiler;
+    ComPtr<IDxcUtils> utils;
+    ComPtr<IDxcIncludeHandler> default_include_handler;
   };
 
   namespace
@@ -365,9 +378,8 @@ namespace soul::gpu
     // NOLINTBEGIN(cert-err33-c)
     inline auto load_file(const char* filepath, memory::Allocator& allocator) -> String
     {
-      FILE* file     = nullptr;
-      const auto err = fopen_s(&file, filepath, "rb");
-      if (err != 0)
+      auto* file = std::fopen(filepath, "rb");
+      if (file == nullptr)
       {
         SOUL_PANIC_FORMAT("Fail to open file {}", filepath);
       }
@@ -390,28 +402,28 @@ namespace soul::gpu
   {
     DxcSession dxc_session;
     if (const auto result =
-          DxcCreateInstance(CLSID_DxcLibrary, IID_PPV_ARGS(dxc_session.library.GetAddressOf()));
+          DxcCreateInstance(CLSID_DxcLibrary, IID_PPV_ARGS(&dxc_session.library));
         FAILED(result))
     {
       SOUL_PANIC("Fail to create dxc library instance");
     }
 
     if (const auto result =
-          DxcCreateInstance(CLSID_DxcCompiler, IID_PPV_ARGS(dxc_session.compiler.GetAddressOf()));
+          DxcCreateInstance(CLSID_DxcCompiler, IID_PPV_ARGS(&dxc_session.compiler));
         FAILED(result))
     {
       SOUL_PANIC("Fail to create dxc compiler instance");
     }
 
     if (const auto result =
-          DxcCreateInstance(CLSID_DxcUtils, IID_PPV_ARGS(dxc_session.utils.GetAddressOf()));
+          DxcCreateInstance(CLSID_DxcUtils, IID_PPV_ARGS(&dxc_session.utils));
         FAILED(result))
     {
       SOUL_PANIC("Fail to create dxc utils instance");
     }
 
     if (const auto result = dxc_session.utils->CreateDefaultIncludeHandler(
-          dxc_session.default_include_handler.GetAddressOf());
+          &dxc_session.default_include_handler);
         FAILED(result))
     {
       SOUL_PANIC("Fail to create dxc inlcude handler");
@@ -466,7 +478,18 @@ namespace soul::gpu
         .apiVersion         = VK_API_VERSION_1_3,
       };
 
-      static constexpr const char* INSTANCE_REQUIRED_EXTENSIONS[] = {
+#ifdef __linux__
+      u32 extension_count = 0;
+      const auto* extensions = glfwGetRequiredInstanceExtensions(&extension_count);
+      if (extensions == nullptr)
+      {
+        SOUL_PANIC("GLFW could not find Vulkan surface extensions");
+        std::abort();
+      }
+      std::vector<const char*> instance_extensions(extensions, extensions + extension_count);
+      instance_extensions.push_back(VK_EXT_DEBUG_UTILS_EXTENSION_NAME);
+#else
+      static constexpr const char* instance_extensions[] = {
         VK_KHR_SURFACE_EXTENSION_NAME,
 #if defined(SOUL_OS_WINDOWS)
         "VK_KHR_win32_surface",
@@ -475,6 +498,7 @@ namespace soul::gpu
         "VK_MVK_macos_surface",
 #endif // SOUL_
         VK_EXT_DEBUG_UTILS_EXTENSION_NAME};
+#endif
 
 #ifdef SOUL_VULKAN_VALIDATION_ENABLE
       static constexpr const char* REQUIRED_LAYERS[] = {
@@ -525,8 +549,8 @@ namespace soul::gpu
         .pApplicationInfo        = &app_info,
         .enabledLayerCount       = required_layers_count,
         .ppEnabledLayerNames     = REQUIRED_LAYERS,
-        .enabledExtensionCount   = std::size(INSTANCE_REQUIRED_EXTENSIONS),
-        .ppEnabledExtensionNames = INSTANCE_REQUIRED_EXTENSIONS,
+        .enabledExtensionCount   = cast<u32>(std::size(instance_extensions)),
+        .ppEnabledExtensionNames = std::data(instance_extensions),
       };
 
       VkInstance instance;
@@ -2246,12 +2270,12 @@ namespace soul::gpu
     SOUL_LOG_DEBUG("Full source : {}", full_source_string.data());
 
     auto code_page = soul::cast<u32>(CP_ACP);
-    wrl::ComPtr<IDxcBlobEncoding> source_blob;
+    ComPtr<IDxcBlobEncoding> source_blob;
     if (auto result = session->utils->CreateBlob(
           full_source_string.data(),
           soul::cast<u32>(full_source_string.size()),
           code_page,
-          source_blob.GetAddressOf());
+          &source_blob);
         FAILED(result))
     {
       SOUL_PANIC("Fail to create source blob");
@@ -2289,6 +2313,10 @@ namespace soul::gpu
 
       const auto entry_point_name_size = entry_point.name.size() + 1;
       auto* entry_point_wide_chars = scope_allocator.allocate_array<wchar_t>(entry_point_name_size);
+#ifdef __linux__
+      const auto result = std::mbstowcs(
+        entry_point_wide_chars, entry_point_name.c_str(), entry_point_name_size);
+#else
       size_t entry_point_out_size;
       const auto result = mbstowcs_s(
         &entry_point_out_size,
@@ -2296,6 +2324,7 @@ namespace soul::gpu
         entry_point_name_size,
         entry_point_name.c_str(),
         entry_point_name_size);
+#endif
       SOUL_ASSERT(0, result != -1, "Invalid multibyte characters");
       arguments.push_back(L"-E");
       arguments.push_back(entry_point_wide_chars);
@@ -2331,19 +2360,19 @@ namespace soul::gpu
       };
 
       // Compile shader
-      wrl::ComPtr<IDxcResult> result_op;
+      ComPtr<IDxcResult> result_op;
       auto hres = session->compiler->Compile(
         &source_buffer,
         arguments.data(),
         soul::cast<uint32_t>(arguments.size()),
-        session->default_include_handler.Get(),
-        IID_PPV_ARGS(result_op.GetAddressOf()));
+        std::to_address(session->default_include_handler),
+        IID_PPV_ARGS(&result_op));
 
       if (SUCCEEDED(hres))
       {
         result_op->GetStatus(&hres);
       }
-      wrl::ComPtr<IDxcBlobUtf8> pErrors = nullptr;
+      ComPtr<IDxcBlobUtf8> pErrors = nullptr;
       // Note that d3dcompiler would return null if no errors or warnings are present.
       // IDxcCompiler3::Compile will always return an error buffer,
       // but its length will be zero if there are no warnings or errors.
@@ -2351,11 +2380,11 @@ namespace soul::gpu
         SUCCEEDED(result_op->GetOutput(DXC_OUT_ERRORS, IID_PPV_ARGS(&pErrors), nullptr)) &&
         pErrors != nullptr && pErrors->GetStringLength() != 0)
       {
-        wprintf(L"Warnings and Errors:\n%S\n", pErrors->GetStringPointer()); // NOLINT
+        std::fprintf(stderr, "Warnings and Errors:\n%s\n", pErrors->GetStringPointer()); // NOLINT
       }
 
       // Get compilation result
-      wrl::ComPtr<IDxcBlob> code;
+      ComPtr<IDxcBlob> code;
       result_op->GetResult(&code);
 
       // Create a Vulkan shader module from the compilation result

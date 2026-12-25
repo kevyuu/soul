@@ -1,3 +1,5 @@
+#include <malloc.h>
+
 #include "util.h"
 
 TestObject::Diagnostic TestObject::s_diagnostic = TestObject::Diagnostic();
@@ -29,7 +31,11 @@ auto TestAllocator::get_allocation_size(void* addr) const -> usize
   {
     return 0;
   }
+#if defined(__linux__)
+  return malloc_usable_size(addr);
+#else
   return _msize(addr);
+#endif
 }
 
 auto TestAllocator::deallocate(void* addr) -> void

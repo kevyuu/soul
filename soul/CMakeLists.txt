@@ -32,6 +32,9 @@ set(SOUL_SOURCES
     "$<$<STREQUAL:${CMAKE_SYSTEM_NAME},Windows>:${SOUL_SOURCES_WINDOWS}>")
 
 add_library(soul STATIC ${SOUL_SOURCES})
+if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+  target_sources(soul PRIVATE src/memory/impl/linux/page_allocator.cpp)
+endif()
 target_include_directories(soul PUBLIC src ${PROJECT_SOURCE_DIR}/dependencies)
 target_link_system_libraries(
   soul
@@ -128,6 +131,9 @@ set(SOUL_APP_SOURCES
     src/app/app.cpp)
 
 add_library(soul_app STATIC ${SOUL_APP_SOURCES})
+if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+  target_sources(soul_app PRIVATE src/app/impl/linux_platform/app.cpp)
+endif()
 target_include_directories(soul_app PUBLIC src ${PROJECT_SOURCE_DIR}/dependencies)
 target_link_system_libraries(
   soul_app

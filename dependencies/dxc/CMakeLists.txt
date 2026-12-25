@@ -1,3 +1,15 @@
+if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+  find_path(DXC_INCLUDE_DIR dxcapi.h HINTS "${DXC_ROOT}" "$ENV{VULKAN_SDK}" PATH_SUFFIXES include/dxc REQUIRED)
+  find_library(DXC_LIBRARY dxcompiler HINTS "${DXC_ROOT}" "$ENV{VULKAN_SDK}" PATH_SUFFIXES lib REQUIRED)
+  add_library(dxc SHARED IMPORTED GLOBAL)
+  set_target_properties(dxc PROPERTIES IMPORTED_LOCATION "${DXC_LIBRARY}"
+                        INTERFACE_INCLUDE_DIRECTORIES "${DXC_INCLUDE_DIR}")
+  function(executable_add_dxc_dependencies target_name)
+    # Linux executables use the build RPATH.
+  endfunction()
+  return()
+endif()
+
 add_library(
   dxc
   SHARED

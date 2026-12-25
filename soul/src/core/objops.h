@@ -5,7 +5,6 @@
 
 #include <iostream>
 #include <memory>
-#include <yvals_core.h>
 
 namespace soul
 {
