@@ -52,6 +52,9 @@ target_link_libraries(test_hash PRIVATE GTest::gtest GTest::gtest_main soul)
 add_executable(test_robin_table test_robin_table.cpp util.cpp)
 target_link_libraries(test_robin_table PRIVATE GTest::gtest GTest::gtest_main soul)
 
+add_executable(test_btree_map test_btree_map.cpp default_allocator.cpp util.cpp)
+target_link_libraries(test_btree_map PRIVATE GTest::gtest GTest::gtest_main soul)
+
 add_executable(test_comp_str test_comp_str.cpp util.cpp)
 target_link_libraries(test_comp_str PRIVATE GTest::gtest GTest::gtest_main soul)
 
@@ -82,6 +85,7 @@ add_test(gtest_variant test_variant)
 add_test(gtest_tuple test_tuple)
 add_test(gtest_hash test_hash)
 add_test(gtest_robin_table test_robin_table)
+add_test(gtest_btree_map test_btree_map)
 add_test(gtest_comp_str test_comp_str)
 add_test(gtest_deque test_deque)
 add_test(gtest_soa_vector test_soa_vector)
