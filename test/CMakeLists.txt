@@ -92,3 +92,11 @@ target_include_directories(test_load_batch PRIVATE ../renderlab)
 target_link_libraries(test_load_batch PRIVATE GTest::gtest_main soul_app)
 add_test(NAME test_load_batch COMMAND test_load_batch)
 set_tests_properties(test_load_batch PROPERTIES TIMEOUT 30)
+
+if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+  # ELF links pull in references to the application allocator even for these
+  # suites that don't provide their own implementation.
+  foreach(target test_core_util test_maybe_null test_flag_set test_bitset test_hash test_comp_str)
+    target_sources(${target} PRIVATE default_allocator.cpp)
+  endforeach()
+endif()

@@ -120,7 +120,7 @@ Soul replaces much of the C++ STL with an explicit, predictable foundation compi
 
 Every container and subsystem accepts an explicit [`memory::Allocator`](soul/src/memory/allocator.h) or draws from a thread-local allocator stack:
 
-- **Backing Allocators**: [`LinearAllocator`](soul/src/memory/allocators/linear_allocator.h) (bump + marker rewind), [`MallocAllocator`](soul/src/memory/allocators/malloc_allocator.h), and OS virtual [`PageAllocator`](soul/src/memory/allocators/page_allocator.h) (Windows & macOS).
+- **Backing Allocators**: [`LinearAllocator`](soul/src/memory/allocators/linear_allocator.h) (bump + marker rewind), [`MallocAllocator`](soul/src/memory/allocators/malloc_allocator.h), and OS virtual [`PageAllocator`](soul/src/memory/allocators/page_allocator.h) (Windows, Linux & macOS).
 - **Scoped Scratch Memory**: [`runtime::ScopeAllocator`](soul/src/runtime/scope_allocator.h) binds a per-thread linear allocator to a lexical scope and automatically rewinds on exit.
 - **Composable Proxy Decorators** ([`proxy_allocator.h`](soul/src/memory/allocators/proxy_allocator.h)): Wrap any backing allocator via `ProxyAllocator<Backing, MultiProxy<...>>` to layer behaviors without changing call sites:
   - `MutexProxy` — thread-safe locking
@@ -153,14 +153,54 @@ Every container and subsystem accepts an explicit [`memory::Allocator`](soul/src
 
 ## Building & Running
 
-### Prerequisites
+### Linux x64
+
+The `linux-clang` preset uses C++23, Ninja and the `x64-linux` vcpkg triplet.
+It was tested on Debian 13 with Clang 19, libstdc++ 14 and CMake 3.31.
+Install the build tools and GLFW's X11 development dependencies first.
+
+```bash
+sudo apt install build-essential clang-19 cmake ninja-build git curl zip unzip pkg-config \
+  libvulkan-dev libgl-dev libx11-dev libxrandr-dev libxinerama-dev libxcursor-dev libxi-dev
+```
+
+Extract the Linux x86-64 [DirectX Shader Compiler release](https://github.com/microsoft/DirectXShaderCompiler/releases)
+to a directory containing `include/dxc/dxcapi.h` and `lib/libdxcompiler.so`.
+Pass that directory as `DXC_ROOT` below. The Vulkan SDK is also searched via `VULKAN_SDK`.
+
+Use a full vcpkg checkout at the manifest baseline. The vcpkg submodule predates some of the
+required port versions. From the Soul checkout, run
+
+```bash
+git submodule update --init
+export VCPKG_ROOT="$HOME/vcpkg-soul"
+git clone https://github.com/microsoft/vcpkg.git "$VCPKG_ROOT"
+git -C "$VCPKG_ROOT" checkout b322364f06308bdd24823f9d8f03fe0cc86fd46f
+"$VCPKG_ROOT/bootstrap-vcpkg.sh" -disableMetrics
+
+cmake --preset linux-clang -DCMAKE_CXX_COMPILER=clang++-19 -DDXC_ROOT=/path/to/linux-dxc
+cmake --build out/build/linux-clang --parallel 4
+ctest --test-dir out/build/linux-clang --output-on-failure
+```
+
+The tests can run headlessly. Running the graphical targets requires a display and a Vulkan 1.3
+driver with ray tracing and ray queries. Start each program from its output directory so it
+can find its shaders and assets. On Linux, RenderLab starts with the bundled Pica Pica scene
+and saves data under `$XDG_DATA_HOME/Renderlab` (default `~/.local/share/Renderlab`).
+
+```bash
+(cd out/build/linux-clang/sample/triangle && ./triangle_sample)
+(cd out/build/linux-clang/renderlab && ./renderlab)
+```
+
+### Windows prerequisites
 
 - **OS**: Windows x64
 - **Compiler**: MSVC (`cl.exe`) or Clang (`clang-cl.exe`) with C++23 support
 - **Tools**: CMake 3.22+, Ninja, [vcpkg](https://github.com/microsoft/vcpkg) (`VCPKG_ROOT` set)
 - **Graphics**: [Vulkan SDK](https://vulkan.lunarg.com/) 1.3+ (with DXC) and a ray-tracing-capable GPU (`VK_KHR_ray_tracing_pipeline`, `VK_KHR_ray_query`)
 
-### Configure & Build with CMake Presets
+### Configure & Build on Windows with CMake Presets
 
 See [`CMakePresets.json`](CMakePresets.json) for all configurations, including Debug, Release, AddressSanitizer (`-Asan`), and Tracy CPU/memory profiling (`-Tracy`).
 

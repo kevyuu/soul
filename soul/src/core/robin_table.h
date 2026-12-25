@@ -1,5 +1,7 @@
 #pragma once
 
+#include <utility>
+
 #include "core/array.h"
 #include "core/builtins.h"
 #include "core/compiler.h"

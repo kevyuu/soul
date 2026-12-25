@@ -1,5 +1,7 @@
 #pragma once
 
+#include <bit>
+#include <cstddef>
 #include <cstdint>
 
 namespace soul
@@ -139,29 +141,17 @@ namespace soul
 
   inline auto pop_count_16(const uint16_t val) -> size_t
   {
-    static_assert(COMPILER == Compiler::MSVC);
-    if constexpr (COMPILER == Compiler::MSVC)
-    {
-      return __popcnt16(val);
-    }
+    return std::popcount(val);
   }
 
   inline auto pop_count_32(const uint32_t val) -> size_t
   {
-    static_assert(COMPILER == Compiler::MSVC);
-    if constexpr (COMPILER == Compiler::MSVC)
-    {
-      return __popcnt(val);
-    }
+    return std::popcount(val);
   }
 
   inline auto pop_count_64(const uint64_t val) -> size_t
   {
-    static_assert(COMPILER == Compiler::MSVC);
-    if constexpr (COMPILER == Compiler::MSVC)
-    {
-      return __popcnt64(val);
-    }
+    return std::popcount(val);
   }
 
   [[noreturn]]

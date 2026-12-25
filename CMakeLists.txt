@@ -101,7 +101,7 @@ add_library(vk_mem_alloc ALIAS GPUOpen::VulkanMemoryAllocator)
 find_package(volk REQUIRED)
 find_package(Threads REQUIRED)
 find_package(Tracy CONFIG REQUIRED)
-find_package(gtest CONFIG REQUIRED)
+find_package(GTest CONFIG REQUIRED)
 find_package(yyjson CONFIG REQUIRED)
 
 include(${CMAKE_CURRENT_LIST_DIR}/cmake_lib/SystemLink.cmake)

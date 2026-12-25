@@ -1,6 +1,6 @@
 #pragma once
 
-#include <vcruntime.h>
+#include <cstdint>
 #include "gpu/id.h"
 #include "gpu/render_graph.h"
 
