@@ -16,4 +16,4 @@ namespace soul
       }
     };
   };
-} // namespace soul
+}

@@ -18,7 +18,14 @@ namespace
   using IntMap = soul::BTreeMap<i32, i32>;
 
   static_assert(soul::ts_clone<IntMap>);
+  static_assert(std::ranges::bidirectional_range<IntMap>);
   static_assert(std::ranges::bidirectional_range<const IntMap>);
+  static_assert(std::convertible_to<IntMap::iterator, IntMap::const_iterator>);
+  static_assert(!std::convertible_to<IntMap::const_iterator, IntMap::iterator>);
+  static_assert(std::same_as<decltype((std::declval<IntMap&>().begin()->key)), const i32&>);
+  static_assert(std::same_as<decltype((std::declval<IntMap&>().begin()->value)), i32&>);
+  static_assert(std::same_as<decltype((std::declval<IntMap&>().cbegin()->value)), const i32&>);
+  static_assert(std::same_as<decltype((std::declval<const IntMap&>().find(0)->value)), const i32&>);
   static_assert(std::same_as<decltype(std::declval<const IntMap&>()[0]), const i32&>);
 
   TEST(TestBTreeMap, LookupAndReplacement)
@@ -53,6 +60,48 @@ namespace
     map.remove(3);
     ASSERT_EQ(map.size(), 2);
     ASSERT_EQ(map.find(3), map.end());
+  }
+
+  TEST(TestBTreeMap, MutableIteration)
+  {
+    TestAllocator allocator;
+    auto map = IntMap::WithCapacity(512, allocator);
+    for (i32 i = 0; i < 512; ++i)
+    {
+      map.insert(i, 0);
+    }
+
+    for (auto& [key, value] : map)
+    {
+      static_assert(std::same_as<decltype((key)), const i32&>);
+      static_assert(std::same_as<decltype((value)), i32&>);
+      value = key * 2;
+    }
+    const auto stop = map.upper_bound(300);
+    for (auto it = map.lower_bound(100); it != stop; ++it)
+    {
+      ++it->value;
+    }
+
+    IntMap::const_iterator read = map.begin();
+    ASSERT_EQ(read, map.begin());
+    ASSERT_EQ(map.end(), map.cend());
+    for (i32 i = 0; i < 512; ++i, ++read)
+    {
+      ASSERT_NE(read, map.cend());
+      ASSERT_EQ(read->key, i);
+      ASSERT_EQ(read->value, i * 2 + (i >= 100 && i <= 300));
+    }
+    ASSERT_EQ(read, map.cend());
+
+    stop->value        = 5;
+    map.find(7)->value = 42;
+    auto last          = map.end();
+    (--last)->value    = -1;
+    ASSERT_EQ(map[301], 5);
+    ASSERT_EQ(map[7], 42);
+    ASSERT_EQ(map[511], -1);
+    ASSERT_EQ(allocator.allocCount, 1);
   }
 
   TEST(TestBTreeMap, ContiguousStorageAndReuse)
@@ -297,5 +346,10 @@ namespace
     ASSERT_EQ(map.begin()->key, 299);
     ASSERT_EQ(map.lower_bound(150)->key, 149);
     ASSERT_EQ(*map[123], 123);
+    for (auto& entry : map | std::views::reverse)
+    {
+      entry.value = std::make_unique<i32>(-entry.key);
+    }
+    ASSERT_EQ(*map[123], -123);
   }
-} // namespace
+}

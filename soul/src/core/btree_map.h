@@ -5,6 +5,7 @@
 #include <iterator>
 #include <limits>
 #include <utility>
+#include <type_traits>
 
 #include "core/array.h"
 #include "core/borrow.h"
@@ -19,7 +20,29 @@ namespace soul
 {
   namespace impl
   {
-    // Compare String and StringView keys in the same lexicographic order.
+    template <typename KeyT, typename ValT>
+    struct BTreeEntryRef
+    {
+      const KeyT& key;
+      ValT& value;
+
+      auto operator->() const -> const BTreeEntryRef*
+      {
+        return this;
+      }
+    };
+
+    template <typename KeyT, typename ValT>
+    struct BTreeEntryView
+    {
+      const KeyT& key;
+      const ValT& value;
+
+      BTreeEntryView(const Entry<KeyT, ValT>& entry) : key(entry.key), value(entry.value) {}
+
+      BTreeEntryView(BTreeEntryRef<KeyT, ValT> entry) : key(entry.key), value(entry.value) {}
+    };
+
     struct BTreeLess
     {
       template <typename T>
@@ -38,12 +61,8 @@ namespace soul
         }
       }
     };
-  } // namespace impl
+  }
 
-  // BTreeMap stores all nodes in one Vector. Node indices stay valid when the buffer moves.
-  // insert() replaces the entry for an equivalent key.
-  // Both ref() and operator[] require an existing key.
-  // insert(), remove() and reserve() may invalidate iterators and references.
   template <
     typename KeyT,
     typename ValT,
@@ -71,7 +90,6 @@ namespace soul
 
     struct Node
     {
-      // The extra slot holds the overflow entry until split() promotes the median.
       RawBuffer<value_type, MAX_ENTRIES + 1> entries;
       Array<usize, MAX_ENTRIES + 2> children = {NO_NODE};
       Position parent;
@@ -112,38 +130,62 @@ namespace soul
     usize size_ = 0;
 
   public:
-    // Iterators return read-only entries to protect the key order. Use ref() to change a value.
-    class ConstIterator
+    template <b8 IsConstV>
+    class Iterator
     {
       friend class BTreeMap;
+      template <b8>
+      friend class Iterator;
 
-      const BTreeMap* map_ = nullptr;
+      using MapT     = std::conditional_t<IsConstV, const BTreeMap, BTreeMap>;
+      using EntryRef = impl::BTreeEntryRef<KeyT, ValT>;
+
+      MapT* map_ = nullptr;
       Position pos_;
 
-      ConstIterator(const BTreeMap* map, Position pos) : map_(map), pos_(pos) {}
+      Iterator(MapT* map, Position pos) : map_(map), pos_(pos) {}
 
     public:
       using iterator_category = std::bidirectional_iterator_tag;
       using value_type        = BTreeMap::value_type;
-      using reference         = const value_type&;
-      using pointer           = const value_type*;
+      using reference         = std::conditional_t<IsConstV, const value_type&, const EntryRef>;
+      using pointer           = std::conditional_t<IsConstV, const value_type*, EntryRef>;
       using difference_type   = std::ptrdiff_t;
 
-      ConstIterator() = default;
+      Iterator() = default;
 
-      auto operator==(const ConstIterator&) const -> b8 = default;
+      template <b8 OtherConstV>
+        requires(IsConstV && !OtherConstV)
+      Iterator(const Iterator<OtherConstV>& other) : map_(other.map_), pos_(other.pos_)
+      {
+      }
+
+      auto operator==(const Iterator&) const -> b8 = default;
 
       auto operator*() const -> reference
       {
-        return map_->nodes_[pos_.node].entries.data()[pos_.slot];
+        auto& entry = map_->nodes_[pos_.node].entries.data()[pos_.slot];
+        if constexpr (IsConstV)
+        {
+          return entry;
+        } else
+        {
+          return {entry.key, entry.value};
+        }
       }
 
       auto operator->() const -> pointer
       {
-        return &**this;
+        if constexpr (IsConstV)
+        {
+          return &**this;
+        } else
+        {
+          return **this;
+        }
       }
 
-      auto operator++() -> ConstIterator&
+      auto operator++() -> Iterator&
       {
         const auto& node = map_->nodes_[pos_.node];
         ++pos_.slot;
@@ -152,14 +194,14 @@ namespace soul
         return *this;
       }
 
-      auto operator++(int) -> ConstIterator
+      auto operator++(int) -> Iterator
       {
         auto copy = *this;
         ++*this;
         return copy;
       }
 
-      auto operator--() -> ConstIterator&
+      auto operator--() -> Iterator&
       {
         if (pos_.node == NO_NODE)
         {
@@ -178,7 +220,7 @@ namespace soul
         return *this;
       }
 
-      auto operator--(int) -> ConstIterator
+      auto operator--(int) -> Iterator
       {
         auto copy = *this;
         --*this;
@@ -186,8 +228,9 @@ namespace soul
       }
     };
 
-    using const_iterator = ConstIterator;
-    using iterator       = const_iterator;
+    using iterator       = Iterator<false>;
+    using const_iterator = Iterator<true>;
+    using ConstIterator  = const_iterator;
 
     explicit BTreeMap(AllocatorT* allocator = get_default_allocator(), CompareT compare = {})
         : compare_(std::move(compare)), nodes_(allocator)
@@ -258,7 +301,6 @@ namespace soul
 
     void swap(BTreeMap& other) noexcept
     {
-      // Move assignment preserves each map's allocator.
       std::swap(*this, other);
     }
 
@@ -285,8 +327,6 @@ namespace soul
       return size_ == 0;
     }
 
-    // A tree needs at least N * MIN_ENTRIES + 1 entries to use N + 1 nodes.
-    // A lone root holds MAX_ENTRIES before it splits.
     [[nodiscard]]
     auto capacity() const -> usize
     {
@@ -315,9 +355,21 @@ namespace soul
     }
 
     [[nodiscard]]
+    auto begin() -> iterator
+    {
+      return empty() ? end() : iterator(this, first_entry(root_));
+    }
+
+    [[nodiscard]]
     auto begin() const -> const_iterator
     {
       return empty() ? end() : const_iterator(this, first_entry(root_));
+    }
+
+    [[nodiscard]]
+    auto end() -> iterator
+    {
+      return iterator(this, {});
     }
 
     [[nodiscard]]
@@ -340,6 +392,13 @@ namespace soul
 
     template <typename QueryT>
     [[nodiscard]]
+    auto find(const QueryT& key) -> iterator
+    {
+      return iterator(this, std::as_const(*this).find(key).pos_);
+    }
+
+    template <typename QueryT>
+    [[nodiscard]]
     auto find(const QueryT& key) const -> const_iterator
     {
       const auto [pos, found] = search(key);
@@ -348,9 +407,23 @@ namespace soul
 
     template <typename QueryT>
     [[nodiscard]]
+    auto lower_bound(const QueryT& key) -> iterator
+    {
+      return iterator(this, next_entry(search(key).pos));
+    }
+
+    template <typename QueryT>
+    [[nodiscard]]
     auto lower_bound(const QueryT& key) const -> const_iterator
     {
       return const_iterator(this, next_entry(search(key).pos));
+    }
+
+    template <typename QueryT>
+    [[nodiscard]]
+    auto upper_bound(const QueryT& key) -> iterator
+    {
+      return iterator(this, std::as_const(*this).upper_bound(key).pos_);
     }
 
     template <typename QueryT>
@@ -386,9 +459,9 @@ namespace soul
     [[nodiscard]]
     auto ref(const QueryT& key) -> ValT&
     {
-      const auto [pos, found] = search(key);
-      SOUL_ASSERT(0, found, "Key not found in BTreeMap");
-      return nodes_[pos.node].entries.data()[pos.slot].value;
+      const auto it = find(key);
+      SOUL_ASSERT(0, it != end(), "Key not found in BTreeMap");
+      return it->value;
     }
 
     template <typename QueryT>
@@ -442,7 +515,6 @@ namespace soul
         return;
       }
 
-      // Replace an internal entry with its predecessor so deletion always starts in a leaf.
       auto& node = nodes_[pos.node];
       if (!node.is_leaf())
       {
@@ -477,7 +549,6 @@ namespace soul
       return {index, nodes_[index].count - 1};
     }
 
-    // At the end of a node, climb until an ancestor has a separator to the right.
     [[nodiscard]]
     auto next_entry(Position pos) const -> Position
     {
@@ -548,7 +619,6 @@ namespace soul
       nodes_[child].parent         = {index, slot};
     }
 
-    // For a separator, right identifies the subtree that follows it.
     void insert_at(Position pos, value_type&& entry, usize right = NO_NODE)
     {
       auto& node    = nodes_[pos.node];
@@ -585,7 +655,6 @@ namespace soul
       }
     }
 
-    // Move entries [first, count) and their children, including the child at index first.
     void append_suffix(usize dst_index, usize src_index, usize first)
     {
       auto& dst = nodes_[dst_index];
@@ -621,7 +690,6 @@ namespace soul
       return left.parent.node;
     }
 
-    // Move the last node into the gap and update its parent and children.
     void remove_node(usize index)
     {
       if (index != nodes_.size() - 1)
@@ -683,7 +751,6 @@ namespace soul
       append_suffix(left, right, 0);
       erase_at(separator);
 
-      // If the parent is last, remove_node() moves it into the right child's slot.
       const auto parent_index = separator.node == nodes_.size() - 1 ? right : separator.node;
       remove_node(right);
       return parent_index;
@@ -720,4 +787,16 @@ namespace soul
       }
     }
   };
-} // namespace soul
+}
+
+template <typename K, typename V, template <typename> typename T, template <typename> typename U>
+struct std::basic_common_reference<soul::impl::BTreeEntryRef<K, V>, soul::Entry<K, V>, T, U>
+{
+  using type = soul::impl::BTreeEntryView<K, V>;
+};
+
+template <typename K, typename V, template <typename> typename T, template <typename> typename U>
+struct std::basic_common_reference<soul::Entry<K, V>, soul::impl::BTreeEntryRef<K, V>, T, U>
+{
+  using type = soul::impl::BTreeEntryView<K, V>;
+};
