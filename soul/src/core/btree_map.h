@@ -19,7 +19,7 @@ namespace soul
 {
   namespace impl
   {
-    // Soul strings expose their ordering through their character sequence.
+    // Compare String and StringView keys in the same lexicographic order.
     struct BTreeLess
     {
       template <typename T>
@@ -40,9 +40,10 @@ namespace soul
     };
   } // namespace impl
 
-  // All nodes live in one vector. Links are indices so growing the buffer preserves the tree.
-  // Inserting an equivalent key replaces its entry. Both ref() and operator[] require a hit.
-  // Insert, remove and reserve can invalidate iterators and references.
+  // BTreeMap stores all nodes in one Vector. Node indices stay valid when the buffer moves.
+  // insert() replaces the entry for an equivalent key.
+  // Both ref() and operator[] require an existing key.
+  // insert(), remove() and reserve() may invalidate iterators and references.
   template <
     typename KeyT,
     typename ValT,
@@ -70,7 +71,7 @@ namespace soul
 
     struct Node
     {
-      // One overflow slot lets insertion split on the way back up, after checking for duplicates.
+      // The extra slot holds the overflow entry until split() promotes the median.
       RawBuffer<value_type, MAX_ENTRIES + 1> entries;
       Array<usize, MAX_ENTRIES + 2> children = {NO_NODE};
       Position parent;
@@ -111,7 +112,7 @@ namespace soul
     usize size_ = 0;
 
   public:
-    // Iterate read-only entries to keep keys ordered. Use ref() to modify a mapped value.
+    // Iterators return read-only entries to protect the key order. Use ref() to change a value.
     class ConstIterator
     {
       friend class BTreeMap;
@@ -257,7 +258,7 @@ namespace soul
 
     void swap(BTreeMap& other) noexcept
     {
-      // Move assignment keeps each map's allocator, including when they differ.
+      // Move assignment preserves each map's allocator.
       std::swap(*this, other);
     }
 
@@ -284,8 +285,8 @@ namespace soul
       return size_ == 0;
     }
 
-    // With N nodes, at least 1 + (N - 1) * MIN_ENTRIES entries are live. Thus N reserved
-    // slots hold N * MIN_ENTRIES entries in any insertion order. A single root can fill up.
+    // A tree needs at least N * MIN_ENTRIES + 1 entries to use N + 1 nodes.
+    // A lone root holds MAX_ENTRIES before it splits.
     [[nodiscard]]
     auto capacity() const -> usize
     {
@@ -476,7 +477,7 @@ namespace soul
       return {index, nodes_[index].count - 1};
     }
 
-    // The slot past a node's last entry corresponds to its separator in the parent.
+    // At the end of a node, climb until an ancestor has a separator to the right.
     [[nodiscard]]
     auto next_entry(Position pos) const -> Position
     {
@@ -547,7 +548,7 @@ namespace soul
       nodes_[child].parent         = {index, slot};
     }
 
-    // Insert a separator and its right subtree, or just an entry in a leaf.
+    // For a separator, right identifies the subtree that follows it.
     void insert_at(Position pos, value_type&& entry, usize right = NO_NODE)
     {
       auto& node    = nodes_[pos.node];
@@ -584,7 +585,7 @@ namespace soul
       }
     }
 
-    // Transfer entries [first, count) and all their children when splitting or merging nodes.
+    // Move entries [first, count) and their children, including the child at index first.
     void append_suffix(usize dst_index, usize src_index, usize first)
     {
       auto& dst = nodes_[dst_index];
@@ -620,7 +621,7 @@ namespace soul
       return left.parent.node;
     }
 
-    // Fill the gap with the last node, repairing both directions of its links.
+    // Move the last node into the gap and update its parent and children.
     void remove_node(usize index)
     {
       if (index != nodes_.size() - 1)
@@ -682,7 +683,7 @@ namespace soul
       append_suffix(left, right, 0);
       erase_at(separator);
 
-      // Compaction can move the parent itself into the vacated slot.
+      // If the parent is last, remove_node() moves it into the right child's slot.
       const auto parent_index = separator.node == nodes_.size() - 1 ? right : separator.node;
       remove_node(right);
       return parent_index;
