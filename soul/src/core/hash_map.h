@@ -2,6 +2,7 @@
 
 #include "core/config.h"
 #include "core/hash.h"
+#include "core/map_entry.h"
 #include "core/own_ref.h"
 #include "core/robin_table.h"
 #include "core/type.h"
@@ -12,21 +13,6 @@
 
 namespace soul
 {
-  template <typename KeyT, typename ValueT>
-  struct Entry
-  {
-    KeyT key;
-    ValueT value;
-
-    struct GetKeyOp
-    {
-      auto operator()(const Entry& entry) const -> const KeyT&
-      {
-        return entry.key;
-      }
-    };
-  };
-
   template <
     typename KeyT,
     typename ValT,
