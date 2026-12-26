@@ -4,7 +4,7 @@
 #include "handles.h"
 #include "math/math.h"
 #include "math/matrix.h"
-#include "render/free_list_allocator.h"
+#include "render/tlsf_allocator.h"
 #include "util.h"
 
 namespace soul
@@ -19,9 +19,9 @@ namespace soul
 using namespace soul;
 using namespace renderlab;
 
-TEST(FreeListAllocatorTest, AllocateFreeAndCoalesce)
+TEST(TlsfAllocatorTest, AllocateFreeAndCoalesce)
 {
-  FreeListAllocator alloc(100);
+  TlsfAllocator alloc(100);
   EXPECT_EQ(alloc.capacity(), 100u);
   EXPECT_EQ(alloc.allocated_count(), 0u);
   EXPECT_EQ(alloc.free_block_count(), 1u);
@@ -53,10 +53,10 @@ TEST(FreeListAllocatorTest, AllocateFreeAndCoalesce)
   EXPECT_EQ(full.some_ref().count, 100u);
 }
 
-TEST(FreeListAllocatorTest, GrowCoalescesWithTail)
+TEST(TlsfAllocatorTest, GrowCoalescesWithFreeAndAllocatedTail)
 {
-  TestAllocator custom_allocator("FreeList custom allocator"_str);
-  FreeListAllocator<TestAllocator> alloc(64, &custom_allocator);
+  TestAllocator custom_allocator("TLSF custom allocator"_str);
+  TlsfAllocator<TestAllocator> alloc(64, &custom_allocator);
   const auto a = alloc.allocate(32);
   ASSERT_TRUE(a.is_some());
   EXPECT_EQ(alloc.free_block_count(), 1u);
@@ -69,6 +69,59 @@ TEST(FreeListAllocatorTest, GrowCoalescesWithTail)
   ASSERT_TRUE(b.is_some());
   EXPECT_EQ(b.some_ref().offset, 32u);
   EXPECT_EQ(b.some_ref().count, 96u);
+  EXPECT_EQ(alloc.free_block_count(), 0u);
+
+  alloc.grow_to(200);
+  EXPECT_EQ(alloc.capacity(), 200u);
+  EXPECT_EQ(alloc.free_block_count(), 1u);
+
+  const auto c = alloc.allocate(72);
+  ASSERT_TRUE(c.is_some());
+  EXPECT_EQ(c.some_ref().offset, 128u);
+  EXPECT_EQ(c.some_ref().count, 72u);
+
+  alloc.free(b.some_ref());
+  alloc.free(a.some_ref());
+  alloc.free(c.some_ref());
+  EXPECT_EQ(alloc.allocated_count(), 0u);
+  EXPECT_EQ(alloc.free_block_count(), 1u);
+}
+
+TEST(TlsfAllocatorTest, ExactFitAndMultiBinFragmentation)
+{
+  TlsfAllocator alloc(101);
+  const auto exact = alloc.allocate(101);
+  ASSERT_TRUE(exact.is_some());
+  EXPECT_EQ(exact.some_ref().count, 101u);
+  alloc.free(exact.some_ref());
+  EXPECT_EQ(alloc.free_block_count(), 1u);
+
+  TlsfAllocator big(4096);
+  Vector<SubAllocation> live;
+  const u32 sizes[] = {1, 3, 7, 15, 16, 17, 31, 32, 33, 63, 64, 65, 129, 257, 513};
+  for (const u32 sz : sizes)
+  {
+    const auto res = big.allocate(sz);
+    ASSERT_TRUE(res.is_some());
+    live.push_back(res.some_ref());
+  }
+
+  for (usize i = 0; i < live.size(); i += 2)
+  {
+    big.free(live[i]);
+  }
+  for (usize i = 0; i < live.size(); i += 2)
+  {
+    const auto res = big.allocate(live[i].count);
+    ASSERT_TRUE(res.is_some());
+    live[i] = res.some_ref();
+  }
+  for (const auto& sub : live)
+  {
+    big.free(sub);
+  }
+  EXPECT_EQ(big.allocated_count(), 0u);
+  EXPECT_EQ(big.free_block_count(), 1u);
 }
 
 TEST(EntityManagerTest, DestroyHierarchyAndNormalTransform)

@@ -15,7 +15,7 @@
 #include "gpu/type.h"
 #include "memory/allocator.h"
 
-#include "render/free_list_allocator.h"
+#include "render/tlsf_allocator.h"
 
 using namespace soul;
 
@@ -37,7 +37,7 @@ namespace renderlab
     gpu::BufferUsageFlags usage_flags_;
     gpu::QueueFlags queue_flags_;
 
-    FreeListAllocator<AllocatorT> allocator_;
+    TlsfAllocator<AllocatorT> allocator_;
     gpu::BufferID buffer_id_;
     gpu::BufferNodeID buffer_node_id_;
     u32 gpu_capacity_ = 0;
