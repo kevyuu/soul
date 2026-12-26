@@ -1,7 +1,7 @@
 # RenderLab UI kit
 
 RenderLab draws its panels through `soul::app::Gui`. See the [Soul GUI API and examples](../../../soul/src/app/gui/README.md)
-for reusable controls, state ownership and standalone gallery instructions.
+for reusable controls, state ownership and GUI Studio sample instructions.
 
 ## Inspection and commands
 
@@ -95,11 +95,5 @@ graph IDs each frame. Both the preview and numeric strip stay on the GPU.
 transform. Render nodes with no controls return false from `has_gui_settings()` so the inspector
 can show an empty section.
 
-The editor test project builds the Soul gallery and widget tests. It also checks that RenderLab
-source files use the public GUI API and avoid private widget headers and backend types.
-
-```powershell
-cmake -S renderlab/editor/gui -B out/gui -G "Visual Studio 17 2022" -A x64
-cmake --build out/gui --config Debug --parallel
-ctest --test-dir out/gui -C Debug --output-on-failure
-```
+The [GUI tests](../../../test/test_gui.cpp) and [API check](../../../test/check_gui_api.cmake)
+run through the repository's CTest project. See the [sample and test instructions](../../../soul/src/app/gui/README.md#run-the-sample-and-tests).

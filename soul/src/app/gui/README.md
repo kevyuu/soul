@@ -159,20 +159,31 @@ restore the initial layout. See [RenderLab's editor view](../../../../renderlab/
 | `Gui::ImageView` | Call `image_interaction` immediately after drawing the image. The state holds zoom, origin, probe and comparison divider position. |
 
 `timing_bars` takes a span of `Gui::PassTiming` entries in milliseconds. The longest pass
-sets the scale. An empty span shows a waiting state. The gallery uses sample values.
+sets the scale. An empty span shows a waiting state.
 
-## Run the standalone gallery and tests
+## Run the sample and tests
 
-From the repository root with the ImGui submodule initialized, run these commands in
-PowerShell with Visual Studio 2022 and the Windows SDK installed.
+[GUI Studio](../../../../sample/gui/gui_sample.cpp) is a Soul application that uses
+`app::Gui` and the engine's Vulkan backend. It draws its own scene, so no imported
+assets are needed. Follow the [repository build instructions](../../../../README.md)
+to configure the project. From the repository root with the Windows Debug preset
+configured, run the following commands.
 
 ```powershell
-cmake -S soul/src/app/gui -B out/soul-gui -G "Visual Studio 17 2022" -A x64
-cmake --build out/soul-gui --config Debug --parallel
-ctest --test-dir out/soul-gui -C Debug --output-on-failure
-./out/soul-gui/Debug/renderlab_gallery.exe
+$build = "out/build/x64-Debug-MSVC"
+cmake --build $build --target gui_sample test_gui
+ctest --test-dir $build -R '^(test_gui|renderlab_gui_boundary)$' --output-on-failure
+Push-Location "$build/sample/gui"
+./gui_sample.exe
+Pop-Location
 ```
 
-The standalone project exercises the widget implementations without the renderer.
-The gallery uses Win32 and Direct3D 11. The headless tests need no graphics device.
-For the full editor and the API boundary check, see the [RenderLab guide](../../../../renderlab/editor/gui/README.md).
+Select the cube or light in the hierarchy to edit its properties. Middle-drag to
+orbit, scroll to zoom and right-click for the pie menu. The Appearance tab uses
+`viewport_options` to edit the same settings as the toolbar and displays sample timings.
+The scene uses `draw_line`, `fill_quad` and `fill_vertical_gradient` in screen coordinates
+with RGBA colors in [0, 1].
+
+The [widget tests](../../../../test/test_gui.cpp) simulate input across frames without
+opening a window or creating a graphics device. The [API check](../../../../test/check_gui_api.cmake)
+checks that RenderLab and GUI Studio use the public GUI interface.
