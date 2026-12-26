@@ -2034,6 +2034,23 @@ namespace soul::app
     return is_changed;
   }
 
+  void Gui::draw_line(vec2f32 start, vec2f32 end, vec4f32 color, f32 thickness)
+  {
+    ImGui::GetWindowDrawList()->AddLine(start, end, into_imgui_color(color), thickness);
+  }
+
+  void Gui::fill_quad(vec2f32 a, vec2f32 b, vec2f32 c, vec2f32 d, vec4f32 color)
+  {
+    ImGui::GetWindowDrawList()->AddQuadFilled(a, b, c, d, into_imgui_color(color));
+  }
+
+  void Gui::fill_vertical_gradient(vec2f32 min, vec2f32 max, vec4f32 top, vec4f32 bottom)
+  {
+    const auto a = into_imgui_color(top);
+    const auto b = into_imgui_color(bottom);
+    ImGui::GetWindowDrawList()->AddRectFilledMultiColor(min, max, a, a, b, b);
+  }
+
   void Gui::draw_grid(
     const mat4f32& view,
     const PerspectiveDesc& perspective_desc,

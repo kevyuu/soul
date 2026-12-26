@@ -320,6 +320,7 @@ namespace soul::app
     public:
       Viewport();
       ~Viewport();
+      void reset();
     };
 
     struct ViewportInput
@@ -394,6 +395,7 @@ namespace soul::app
                     b8 editable = true) -> TreeAction;
     void reveal_selection(SceneTree& tree);
     auto begin_viewport(StringView label) -> b8;
+    void viewport_options(Viewport& state);
     auto viewport_tools(Viewport& state,
                         vec2f32 origin,
                         vec2f32 size,
@@ -963,6 +965,10 @@ namespace soul::app
       GizmoOp op,
       GizmoMode mode,
       NotNull<mat4f32*> transform_matrix) -> b8;
+
+    void draw_line(vec2f32 start, vec2f32 end, vec4f32 color, f32 thickness = 1.f);
+    void fill_quad(vec2f32 a, vec2f32 b, vec2f32 c, vec2f32 d, vec4f32 color);
+    void fill_vertical_gradient(vec2f32 min, vec2f32 max, vec4f32 top, vec4f32 bottom);
 
     void draw_grid(
       const mat4f32& view,

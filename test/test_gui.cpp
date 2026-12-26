@@ -1,7 +1,7 @@
-#include "coordinates.h"
-#include "scene_tree.h"
-#include "tools.h"
-#include "viewport.h"
+#include "app/gui/coordinates.h"
+#include "app/gui/scene_tree.h"
+#include "app/gui/tools.h"
+#include "app/gui/viewport.h"
 
 #include <cmath>
 #include <cstdio>
@@ -1009,7 +1009,9 @@ namespace
     {
       ImGui::SetCursorScreenPos({100, 100});
       ImGui::Dummy({400, 200});
+      const auto cursor = ImGui::GetCursorScreenPos();
       ToolRenderer::image_interaction(image, true);
+      check(ImGui::GetCursorScreenPos() == cursor, "divider leaves the image layout unchanged");
     };
     frame(draw);
     io.AddMousePosEvent(200, 150);

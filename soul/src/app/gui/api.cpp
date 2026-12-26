@@ -26,6 +26,19 @@ namespace soul::app
 
   Gui::Viewport::~Viewport() = default;
 
+  void Gui::Viewport::reset()
+  {
+    *tools_ = {};
+  }
+
+  void Gui::viewport_options(Viewport& state)
+  {
+    auto& tools = *state.tools_;
+    property("Translucent panels"_str, &tools.style.transparent);
+    property("Dim inactive icons"_str, &tools.style.transparent_icons);
+    property("Show gizmo"_str, &tools.show_gizmo);
+  }
+
   void Gui::apply_theme()
   {
     widgets::apply_theme();

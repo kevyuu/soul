@@ -3,6 +3,7 @@
 #include <cctype>
 #include <cmath>
 #include "widgets.h"
+#include <imgui/imgui_internal.h>
 
 namespace soul::app::widgets
 {
@@ -351,19 +352,23 @@ namespace soul::app::widgets
     auto* d = ImGui::GetWindowDrawList();
     if (compare)
     {
-      const float x     = p.x + size.x * view.split;
-      const auto cursor = ImGui::GetCursorScreenPos();
-      ImGui::SetCursorScreenPos({x - half, p.y});
-      ImGui::InvisibleButton("##split", {2 * half, size.y});
-      if (ImGui::IsItemActive())
+      const auto id = ImGui::GetID("##split");
+      float x       = p.x + size.x * view.split;
+      const ImRect bounds({x - half, p.y}, {x + half, p.y + size.y});
+      bool hovered = false, held = false;
+      if (ImGui::ItemAdd(bounds, id, nullptr, ImGuiItemFlags_NoNav))
+      {
+        ImGui::ButtonBehavior(bounds, id, &hovered, &held, ImGuiButtonFlags_NoNavFocus);
+      }
+      if (held)
       {
         view.split = std::clamp(local.x, .02f, .98f);
+        x          = p.x + size.x * view.split;
       }
-      if (ImGui::IsItemActive() || ImGui::IsItemHovered())
+      if (held || hovered)
       {
         ImGui::SetMouseCursor(ImGuiMouseCursor_ResizeEW);
       }
-      ImGui::SetCursorScreenPos(cursor);
       d->AddLine({x, p.y}, {x, p.y + size.y}, color::TEXT, 2);
       d->AddCircleFilled({x, p.y + size.y * .5f}, 8, color::BLUE);
       d->AddCircle({x, p.y + size.y * .5f}, 8, color::TEXT);
