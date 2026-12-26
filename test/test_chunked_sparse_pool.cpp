@@ -49,6 +49,33 @@ TEST(TestPoolConstruction, TestDefaultConstructor)
   SOUL_TEST_RUN(test_default_constructor<PoolListObj>());
 }
 
+TEST(TestPoolIteration, VisitsOnlyLiveGenerations)
+{
+  PoolInt pool;
+  const auto first = pool.create(1);
+  const auto removed = pool.create(2);
+  pool.create(3);
+  pool.create(4);
+  pool.destroy(removed);
+  const auto replacement = pool.create(5);
+  pool.create(6);
+  pool.destroy(first);
+
+  int sum = 0;
+  pool.for_each(
+    [&](IntId id, int value)
+    {
+      EXPECT_NE(id, removed);
+      EXPECT_NE(id, first);
+      if (value == 5)
+      {
+        EXPECT_EQ(id, replacement);
+      }
+      sum += value;
+    });
+  EXPECT_EQ(sum, 18);
+}
+
 template <typename PoolT>
 void test_create_and_destroy()
 {

@@ -153,6 +153,8 @@ namespace soul::gpu
     auto create_staging_buffer(usize size) -> BufferID;
     auto get_gpu_allocator() -> VmaAllocator;
 
+    void collect_garbage(impl::FrameContext::Garbages& garbages);
+
     auto acquire_swapchain() -> VkResult;
 
     void wait_sync_counter(impl::TimelineSemaphore sync_counter);

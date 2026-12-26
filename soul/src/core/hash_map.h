@@ -65,6 +65,14 @@ namespace soul
       a.swap(b);
     }
 
+    void for_each_value(auto&& visit) const
+    {
+      for (const auto& entry : hash_table_)
+      {
+        visit(entry.value);
+      }
+    }
+
     void clear()
     {
       hash_table_.clear();

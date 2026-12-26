@@ -477,6 +477,8 @@ namespace soul::gpu::impl
       return vk_handle_;
     }
 
+    void shutdown();
+
     auto get_timeline_semaphore() -> TimelineSemaphore;
 
     void submit(PrimaryCommandBuffer command_buffer, BinarySemaphore* = nullptr);

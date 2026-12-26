@@ -1220,18 +1220,88 @@ namespace soul::gpu
   void System::shutdown()
   {
     vkDeviceWaitIdle(_db.device);
-    for (auto& frame_context : _db.frame_contexts)
+    for (auto& frame : _db.frame_contexts)
     {
-      frame_context.gpu_resource_initializer.reset();
-      frame_context.command_pools.shutdown();
+      frame.command_pools.shutdown();
+      frame.gpu_resource_initializer.reset();
+      vkDestroySemaphore(_db.device, frame.image_available_semaphore.vk_handle, nullptr);
+      collect_garbage(frame.garbages);
+    }
+
+    auto& remaining = get_frame_context().garbages;
+    _db.tlas_pool.for_each(
+      [&](TlasID, const Tlas& tlas)
+      {
+        remaining.as_vk_handles.push_back(tlas.vk_handle);
+      });
+    _db.blas_pool.for_each(
+      [&](BlasID, const Blas& blas)
+      {
+        remaining.as_vk_handles.push_back(blas.vk_handle);
+      });
+    _db.shader_table_pool.for_each(
+      [&](ShaderTableID, const ShaderTable& table)
+      {
+        remaining.pipelines.push_back(table.pipeline);
+      });
+    _db.pipeline_state_cache.for_each_value(
+      [&](const PipelineState& pipeline)
+      {
+        remaining.pipelines.push_back(pipeline.vk_handle);
+      });
+    _db.render_pass_maps.for_each_value(
+      [&](VkRenderPass pass)
+      {
+        remaining.render_passes.push_back(pass);
+      });
+    _db.program_pool.for_each(
+      [&](ProgramID id, const Program&)
+      {
+        remaining.programs.push_back(id);
+      });
+    _db.buffer_pool.for_each(
+      [&](BufferID id, const Buffer&)
+      {
+        remaining.buffers.push_back(id);
+      });
+    _db.texture_pool.for_each(
+      [&](TextureID id, const Texture& texture)
+      {
+        if (texture.allocation != VK_NULL_HANDLE)
+        {
+          remaining.textures.push_back(id);
+        }
+      });
+    collect_garbage(remaining);
+
+    _db.descriptor_allocator.shutdown();
+    _db.sampler_map.for_each_value(
+      [&](const SamplerID& sampler)
+      {
+        vkDestroySampler(_db.device, sampler.vkHandle, nullptr);
+      });
+    for (auto& queue : _db.queues)
+    {
+      queue.shutdown();
     }
     for (const auto& semaphore : _db.swapchain.render_finished_semaphores)
     {
       vkDestroySemaphore(_db.device, semaphore.vk_handle, nullptr);
     }
-
-    vkDestroyInstance(_db.instance, nullptr);
+    for (const auto view : _db.swapchain.image_views)
+    {
+      vkDestroyImageView(_db.device, view, nullptr);
+    }
+    vkDestroySwapchainKHR(_db.device, _db.swapchain.vk_handle, nullptr);
+    for (const auto pool : _db.linear_pools)
+    {
+      vmaDestroyPool(_db.gpu_allocator, pool);
+    }
+    vmaDestroyAllocator(_db.gpu_allocator);
     vkDestroyDevice(_db.device, nullptr);
+    vkDestroySurfaceKHR(_db.instance, _db.surface, nullptr);
+    vkDestroyDebugUtilsMessengerEXT(_db.instance, _db.debug_messenger, nullptr);
+    vkDestroyInstance(_db.instance, nullptr);
   }
 
   auto System::get_queue_data_from_queue_flags(QueueFlags flags) const -> QueueData
@@ -1406,7 +1476,7 @@ namespace soul::gpu
     };
     const auto& texture = texture_ref(texture_id);
     destroy_texture_view_descriptor(texture.view);
-    const auto view_count = texture.desc.mip_levels * texture.desc.layer_count;
+    const auto view_count = texture.desc.get_view_count();
     if (texture.views != nullptr)
     {
       std::for_each_n(texture.views, view_count, destroy_texture_view_descriptor);
@@ -1439,7 +1509,7 @@ namespace soul::gpu
     auto& texture = texture_ref(texture_id);
     SOUL_ASSERT(0, level < texture.desc.mip_levels);
 
-    const auto layer_count = texture.desc.type == TextureType::D2_ARRAY ? texture.desc.extent.z : 1;
+    SOUL_ASSERT(0, layer < texture.desc.layer_count);
 
     if (texture.desc.mip_levels == 1)
     {
@@ -1447,14 +1517,14 @@ namespace soul::gpu
     }
     if (texture.views == nullptr)
     {
-      texture.views = _db.cpu_allocator.allocate_array<TextureView>(
-        soul::cast<u64>(layer_count) * texture.desc.mip_levels);
-      std::fill_n(texture.views, texture.desc.mip_levels, TextureView());
+      const auto view_count = texture.desc.get_view_count();
+      texture.views = _db.cpu_allocator.allocate_array<TextureView>(view_count);
+      std::fill_n(texture.views, view_count, TextureView());
     }
     const usize view_idx = layer * texture.desc.mip_levels + level;
     if (texture.views[view_idx].vk_handle == VK_NULL_HANDLE)
     {
-      TextureView& texture_view                   = texture.views[level];
+      TextureView& texture_view                   = texture.views[view_idx];
       const VkImageViewCreateInfo image_view_info = {
         .sType      = VK_STRUCTURE_TYPE_IMAGE_VIEW_CREATE_INFO,
         .image      = texture.vk_handle,
@@ -1478,7 +1548,7 @@ namespace soul::gpu
           _db.descriptor_allocator.create_storage_image_descriptor(texture_view.vk_handle);
       }
     }
-    return texture.views[level];
+    return texture.views[view_idx];
   }
 
   auto System::get_texture_view(
@@ -1604,6 +1674,7 @@ namespace soul::gpu
       auto& blas = blas_ref(blas_id);
       frame_context.garbages.as_vk_handles.push_back(blas.vk_handle);
       destroy_buffer(blas.buffer);
+      _db.blas_pool.destroy(blas_id);
     }
     _db.blas_group_pool.destroy(blas_group_id);
   }
@@ -3061,6 +3132,12 @@ namespace soul::gpu
     wait_timeline_values_.push_back(semaphore.counter);
   }
 
+  void CommandQueue::shutdown()
+  {
+    vkDestroySemaphore(device_, timeline_semaphore_, nullptr);
+    timeline_semaphore_ = VK_NULL_HANDLE;
+  }
+
   auto CommandQueue::get_timeline_semaphore() -> TimelineSemaphore
   {
     if (!wait_semaphores_.empty() || !commands_.empty())
@@ -3253,7 +3330,20 @@ namespace soul::gpu
 
     frame_context.gpu_resource_initializer.reset();
 
-    auto& garbages = frame_context.garbages;
+    collect_garbage(frame_context.garbages);
+    _db.pipeline_state_cache.on_new_frame();
+
+    const auto result = acquire_swapchain();
+    SOUL_ASSERT(0, result == VK_SUCCESS);
+  }
+
+  void System::collect_garbage(FrameContext::Garbages& garbages)
+  {
+    for (const auto framebuffer : garbages.frame_buffers)
+    {
+      vkDestroyFramebuffer(_db.device, framebuffer, nullptr);
+    }
+    garbages.frame_buffers.resize(0);
 
     {
       // clear swapchain garbage
@@ -3293,18 +3383,27 @@ namespace soul::gpu
       {
         destroy_texture_descriptor(texture_id);
         auto& texture = texture_ref(texture_id);
-        vmaDestroyImage(_db.gpu_allocator, texture.vk_handle, texture.allocation);
         destroy_texture_view(texture.view);
-        const auto view_count = texture.desc.mip_levels * texture.desc.layer_count;
+        const auto view_count = texture.desc.get_view_count();
         if (texture.views != nullptr)
         {
           std::for_each_n(texture.views, view_count, destroy_texture_view);
           _db.cpu_allocator.deallocate_array(texture.views, view_count);
           texture.views = nullptr;
         }
+        vmaDestroyImage(_db.gpu_allocator, texture.vk_handle, texture.allocation);
         _db.texture_pool.destroy(texture_id);
       }
       garbages.textures.clear();
+    }
+
+    {
+      SOUL_PROFILE_ZONE_WITH_NAME("Destroy acceleration structures");
+      for (const auto as_vk_handle : garbages.as_vk_handles)
+      {
+        vkDestroyAccelerationStructureKHR(_db.device, as_vk_handle, nullptr);
+      }
+      garbages.as_vk_handles.clear();
     }
 
     {
@@ -3317,15 +3416,6 @@ namespace soul::gpu
         _db.buffer_pool.destroy(buffer_id);
       }
       garbages.buffers.clear();
-    }
-
-    {
-      SOUL_PROFILE_ZONE_WITH_NAME("Destroy acceleration structures");
-      for (const auto as_vk_handle : garbages.as_vk_handles)
-      {
-        vkDestroyAccelerationStructureKHR(_db.device, as_vk_handle, nullptr);
-      }
-      garbages.as_vk_handles.clear();
     }
 
     {
@@ -3346,12 +3436,6 @@ namespace soul::gpu
       garbages.render_passes.resize(0);
     }
 
-    for (const auto framebuffer : garbages.frame_buffers)
-    {
-      vkDestroyFramebuffer(_db.device, framebuffer, nullptr);
-    }
-    garbages.frame_buffers.resize(0);
-
     for (const auto pipeline : garbages.pipelines)
     {
       vkDestroyPipeline(_db.device, pipeline, nullptr);
@@ -3369,11 +3453,6 @@ namespace soul::gpu
       vkDestroySemaphore(_db.device, semaphore.vk_handle, nullptr);
     }
     garbages.semaphores.resize(0);
-
-    _db.pipeline_state_cache.on_new_frame();
-
-    const auto result = acquire_swapchain();
-    SOUL_ASSERT(0, result == VK_SUCCESS);
   }
 
   auto System::end_frame() -> void
