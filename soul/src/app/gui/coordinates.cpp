@@ -7,7 +7,7 @@
 #include <bit>
 #include <numbers>
 
-namespace renderlab::gui
+namespace soul::app::widgets
 {
   namespace
   {
@@ -80,12 +80,11 @@ namespace renderlab::gui
       auto* draw                     = ImGui::GetWindowDrawList();
       draw->AddRectFilled(
         start, start + ImVec2(width, h), ImGui::GetColorU32(ImGuiCol_FrameBg), radius);
-      draw->AddRectFilled(
-        start,
-        start + ImVec2(chip, h),
-        ImGui::GetColorU32(color::AXIS[i], .15f),
-        radius,
-        ImDrawFlags_RoundCornersLeft);
+      draw->AddRectFilled(start,
+                          start + ImVec2(chip, h),
+                          ImGui::GetColorU32(color::AXIS[i], .15f),
+                          radius,
+                          ImDrawFlags_RoundCornersLeft);
       ImGui::PushID(i);
       ImGui::PushStyleColor(ImGuiCol_Button, 0u);
       ImGui::PushStyleColor(ImGuiCol_ButtonHovered, ImGui::GetColorU32(color::AXIS[i], .2f));
@@ -93,22 +92,21 @@ namespace renderlab::gui
       ImGui::PushStyleColor(ImGuiCol_Text, color::AXIS[i]);
       const bool pressed = ImGui::Button(LABELS[i], {chip, h});
       ImGui::PopStyleColor(4);
-      ImGui::SetItemTooltip(
-        direction ? "Point along %s. Click again to reverse." : "Reset %s", LABELS[i]);
+      ImGui::SetItemTooltip(direction ? "Point along %s. Click again to reverse." : "Reset %s",
+                            LABELS[i]);
       ImGui::SameLine(0, 0);
       ImGui::PushStyleColor(ImGuiCol_FrameBg, 0u);
       ImGui::SetNextItemWidth(std::max(1.f, width - chip));
       auto& io                      = ImGui::GetIO();
       const bool click_to_type      = io.ConfigDragClickToInputText;
       io.ConfigDragClickToInputText = true;
-      const bool edited             = ImGui::DragFloat(
-        "##value",
-        &value,
-        degrees ? .5f : .01f,
-        direction ? -1.f : 0.f,
-        direction ? 1.f : 0.f,
-        degrees ? "%.1f\xc2\xb0" : "%.3f",
-        direction ? ImGuiSliderFlags_AlwaysClamp : 0);
+      const bool edited = ImGui::DragFloat("##value",
+                                           &value,
+                                           degrees ? .5f : .01f,
+                                           direction ? -1.f : 0.f,
+                                           direction ? 1.f : 0.f,
+                                           degrees ? "%.1f\xc2\xb0" : "%.3f",
+                                           direction ? ImGuiSliderFlags_AlwaysClamp : 0);
       io.ConfigDragClickToInputText = click_to_type;
       ImGui::PopStyleColor();
       if (ImGui::IsItemHovered() && !io.WantTextInput)
@@ -120,11 +118,10 @@ namespace renderlab::gui
         ImGui::SetTooltip("Scale must be nonzero");
       } else
       {
-        ImGui::SetItemTooltip(
-          "Drag to adjust or click to type\n%s = %.7g%s",
-          LABELS[i],
-          value,
-          degrees ? " degrees" : "");
+        ImGui::SetItemTooltip("Drag to adjust or click to type\n%s = %.7g%s",
+                              LABELS[i],
+                              value,
+                              degrees ? " degrees" : "");
       }
       ImGui::PopID();
       if (pressed)
@@ -150,15 +147,15 @@ namespace renderlab::gui
     const float gap         = ImGui::GetStyle().ItemSpacing.x;
     const float start       = ImGui::GetCursorPosX();
     const float width       = ImGui::GetContentRegionAvail().x;
-    const float label_width = std::max(
-      ImGui::CalcTextSize(label, true).x + (scale ? h : 0), ImGui::CalcTextSize("Position").x + h);
-    const float min_field = ImGui::GetFontSize() * 4.8f;
-    const bool wrap       = width < label_width + h + 3 * min_field + 4 * gap;
-    const bool stack      = width < 3 * min_field + 2 * gap;
+    const float label_width = std::max(ImGui::CalcTextSize(label, true).x + (scale ? h : 0),
+                                       ImGui::CalcTextSize("Position").x + h);
+    const float min_field   = ImGui::GetFontSize() * 4.8f;
+    const bool wrap         = width < label_width + h + 3 * min_field + 4 * gap;
+    const bool stack        = width < 3 * min_field + 2 * gap;
     const float field_width =
       std::floor((width - 2 * gap - (wrap ? 0.f : label_width + h + 2 * gap)) / 3);
-    ImGui::PushStyleVar(
-      ImGuiStyleVar_FramePadding, {3, wrap ? 1.f : ImGui::GetStyle().FramePadding.y});
+    ImGui::PushStyleVar(ImGuiStyleVar_FramePadding,
+                        {3, wrap ? 1.f : ImGui::GetStyle().FramePadding.y});
     ImGui::AlignTextToFramePadding();
     constexpr char SUFFIX[] = "##";
     ImGui::TextUnformatted(
@@ -169,11 +166,9 @@ namespace renderlab::gui
       {
         ImGui::SameLine(0, 3);
       }
-      if (
-        action(
-          linked ? "\xee\x85\x97###link" : "\xee\x85\xaf###link",
-          linked ? "Unlink scale" : "Link scale to preserve proportions",
-          linked))
+      if (action(linked ? "\xee\x85\x97###link" : "\xee\x85\xaf###link",
+                 linked ? "Unlink scale" : "Link scale to preserve proportions",
+                 linked))
       {
         linked = !linked;
         storage->SetBool(link_id, linked);
@@ -276,10 +271,9 @@ namespace renderlab::gui
     {
       const auto& [x, y, z]  = frame;
       const float horizontal = std::hypot(x[0], x[1]);
-      Triple angles          = {
-        DEG * (horizontal > EPS ? std::atan2(y[2], z[2]) : std::atan2(-z[1], y[1])),
-        DEG * std::atan2(-x[2], horizontal),
-        horizontal > EPS ? DEG * std::atan2(x[1], x[0]) : 0.f};
+      Triple angles = {DEG * (horizontal > EPS ? std::atan2(y[2], z[2]) : std::atan2(-z[1], y[1])),
+                       DEG * std::atan2(-x[2], horizontal),
+                       horizontal > EPS ? DEG * std::atan2(x[1], x[0]) : 0.f};
 
       auto* storage         = ImGui::GetStateStorage();
       const ImGuiID ids[]   = {ImGui::GetID("rx"), ImGui::GetID("ry"), ImGui::GetID("rz")};
@@ -428,16 +422,15 @@ namespace renderlab::gui
       ImGui::Dummy({1, em * .5f});
     }
     const char* modes[] = {"+Z", "-Z"};
-    if (
-      segments(
-        "depth", modes, back, std::min(8 * em, inline_controls ? width - side - gap : width)))
+    if (segments(
+          "depth", modes, back, std::min(8 * em, inline_controls ? width - side - gap : width)))
     {
       direction[2] = -direction[2];
     }
     storage->SetInt(sign, back);
     const float planar = std::hypot(direction[0], direction[2]);
-    ImGui::TextDisabled(
-      "Yaw    %6.1f\xc2\xb0", planar < EPS ? 0.f : DEG * std::atan2(direction[0], direction[2]));
+    ImGui::TextDisabled("Yaw    %6.1f\xc2\xb0",
+                        planar < EPS ? 0.f : DEG * std::atan2(direction[0], direction[2]));
     ImGui::TextDisabled("Pitch  %6.1f\xc2\xb0", DEG * std::atan2(direction[1], planar));
     ImGui::EndGroup();
 
@@ -445,24 +438,21 @@ namespace renderlab::gui
     for (int i = 1; i <= 16; ++i)
     {
       const float t = float(i) / 17;
-      draw->AddCircleFilled(
-        center - ImVec2(.32f, .45f) * (radius * t),
-        radius * (1 - t),
-        IM_COL32(150, 184, 236, 10),
-        48);
+      draw->AddCircleFilled(center - ImVec2(.32f, .45f) * (radius * t),
+                            radius * (1 - t),
+                            IM_COL32(150, 184, 236, 10),
+                            48);
     }
     draw->AddCircle(center, radius, ImGui::GetColorU32(active ? color::BLUE : color::MUTED), 48);
     const auto guide = IM_COL32(181, 201, 237, 70);
     draw->AddEllipse(center, {radius * .54f, radius}, guide);
     draw->AddEllipse(center, {radius, radius * .54f}, guide);
-    draw->AddLine(
-      center - ImVec2(radius, 0),
-      center + ImVec2(radius, 0),
-      ImGui::GetColorU32(color::AXIS[0], .65f));
-    draw->AddLine(
-      center - ImVec2(0, radius),
-      center + ImVec2(0, radius),
-      ImGui::GetColorU32(color::AXIS[1], .65f));
+    draw->AddLine(center - ImVec2(radius, 0),
+                  center + ImVec2(radius, 0),
+                  ImGui::GetColorU32(color::AXIS[0], .65f));
+    draw->AddLine(center - ImVec2(0, radius),
+                  center + ImVec2(0, radius),
+                  ImGui::GetColorU32(color::AXIS[1], .65f));
     const ImVec2 tip = center + ImVec2(direction[0], -direction[1]) * radius;
     const auto gold  = IM_COL32(255, 202, 108, 255);
     draw->AddLine(center, tip, gold, 2);

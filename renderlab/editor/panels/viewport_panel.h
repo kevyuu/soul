@@ -1,7 +1,6 @@
 #pragma once
 
 #include "camera_controller.h"
-#include "editor/gui/viewport.h"
 #include "editor/panel.h"
 
 #include "app/gui.h"
@@ -26,7 +25,7 @@ namespace renderlab
   {
   private:
     NotNull<EditorStore*> store_;
-    gui::ViewportTools tools_;
+    app::Gui::Viewport tools_;
 
     OrbitCameraController::Config orbit_config_ = {
       .zoom_speed  = 1.0f,

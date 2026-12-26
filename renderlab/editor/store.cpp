@@ -40,7 +40,7 @@ namespace renderlab
     {
       return false;
     }
-    using Kind = gui::Activity::Kind;
+    using Kind        = app::Gui::Activity::Kind;
     const bool failed = importer_->error() != nullptr;
     if (failed)
     {
@@ -62,16 +62,16 @@ namespace renderlab
     return startup_ && !failed;
   }
 
-  void EditorStore::render_import()
+  void EditorStore::render_import(app::Gui& gui)
   {
-    const auto action = activity_.draw(
-      importer_ ? importer_->status().c_str() : "",
-      importer_ ? importer_->progress() : 0.f,
-      importer_ && !importer_->error());
-    if (action == gui::Activity::Action::CANCEL && importer_)
+    const auto action = gui.activity_panel(activity_,
+                                           importer_ ? importer_->status().c_str() : "",
+                                           importer_ ? importer_->progress() : 0.f,
+                                           importer_ && !importer_->error());
+    if (action == app::Gui::Activity::Action::CANCEL && importer_)
     {
       importer_->cancel();
-    } else if (action == gui::Activity::Action::RETRY)
+    } else if (action == app::Gui::Activity::Action::RETRY)
     {
       import(import_path_, startup_);
     }

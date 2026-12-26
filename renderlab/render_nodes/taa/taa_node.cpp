@@ -3,7 +3,6 @@
 #include "taa.shared.hlsl"
 
 #include "app/gui.h"
-#include "editor/gui/widgets.h"
 #include "core/not_null.h"
 #include "core/type.h"
 #include "gpu/render_graph.h"
@@ -114,13 +113,13 @@ namespace renderlab
     return outputs;
   }
 
-  void TaaNode::on_gui_render(NotNull<app::Gui*>)
+  void TaaNode::on_gui_render(NotNull<app::Gui*> gui)
   {
-    gui::property("Enable", enable_pass_);
-    gui::property_range("Min Feedback", feedback_min_, 0.0f, 1.0f);
-    gui::property_range("Max Feedback", feedback_max_, 0.0f, 1.0f);
-    gui::property_range("Sharpness", sharpness_, 0.0f, 1.0f);
-    gui::property("Dilation Enable", dilation_enable_);
+    gui->property("Enable"_str, &enable_pass_);
+    gui->slider("Min Feedback"_str, &feedback_min_, 0.0f, 1.0f);
+    gui->slider("Max Feedback"_str, &feedback_max_, 0.0f, 1.0f);
+    gui->slider("Sharpness"_str, &sharpness_, 0.0f, 1.0f);
+    gui->property("Dilation Enable"_str, &dilation_enable_);
   }
 
   auto TaaNode::get_gui_label() const -> CompStr

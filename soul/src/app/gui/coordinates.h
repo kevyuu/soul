@@ -1,21 +1,16 @@
 #pragma once
 
+#include "types.h"
+
 #include <span>
 
 #include <imgui/imgui.h>
 
-namespace renderlab::gui
+namespace soul::app::widgets
 {
-  enum class CoordinateKind
-  {
-    POSITION,
-    ROTATION_DEGREES,
-    SCALE,
-    DIRECTION
-  };
-
-  auto coordinates(
-    ImStrv label, std::span<float, 3> xyz, CoordinateKind kind = CoordinateKind::POSITION) -> bool;
+  auto coordinates(ImStrv label,
+                   std::span<float, 3> xyz,
+                   CoordinateKind kind = CoordinateKind::POSITION) -> bool;
 
   auto direction_sphere(ImStrv id, std::span<float, 3> direction) -> bool;
 

@@ -124,10 +124,13 @@ target_precompile_headers(
   <shared_mutex>
   <thread>)
 
+include(src/app/gui/sources.cmake)
 set(SOUL_APP_SOURCES
     src/app/input_state.cpp
     src/app/window.cpp
     src/app/gui.cpp
+    src/app/gui/api.cpp
+    ${SOUL_GUI_SOURCES}
     src/app/app.cpp)
 
 add_library(soul_app STATIC ${SOUL_APP_SOURCES})

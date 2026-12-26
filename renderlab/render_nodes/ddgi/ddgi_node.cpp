@@ -4,7 +4,6 @@
 #include "gpu/type.h"
 
 #include "app/gui.h"
-#include "editor/gui/widgets.h"
 #include "core/not_null.h"
 #include "core/type.h"
 #include "gpu/render_graph.h"
@@ -603,14 +602,14 @@ namespace renderlab
 
   void DdgiNode::on_gui_render(NotNull<app::Gui*> gui)
   {
-    gui::property("Enable Random Probe Ray Rotation", enable_random_probe_ray_rotation_);
-    gui::property("Sample Normal Bias", volume_.sample_normal_bias);
-    gui::property("Visibility Normal Bias", volume_.visibility_normal_bias);
-    gui::property("Depth Sharpness", volume_.depth_sharpness);
-    gui::property("Hysteresis", volume_.hysteresis);
-    gui::property("Crush Threshold", volume_.crush_threshold);
-    gui::property("Bounce Intensity", volume_.bounce_intensity);
-    gui::property("Energy Preservation", volume_.energy_preservation);
+    gui->property("Enable Random Probe Ray Rotation"_str, &enable_random_probe_ray_rotation_);
+    gui->property("Sample Normal Bias"_str, &volume_.sample_normal_bias);
+    gui->property("Visibility Normal Bias"_str, &volume_.visibility_normal_bias);
+    gui->property("Depth Sharpness"_str, &volume_.depth_sharpness);
+    gui->property("Hysteresis"_str, &volume_.hysteresis);
+    gui->property("Crush Threshold"_str, &volume_.crush_threshold);
+    gui->property("Bounce Intensity"_str, &volume_.bounce_intensity);
+    gui->property("Energy Preservation"_str, &volume_.energy_preservation);
     gui->separator_text("Update probe placement"_str);
 
     static constexpr FlagMap<ProbePlacementUpdateMode, CompStr> PROBE_PLACEMENT_MODE_STR = {
@@ -619,42 +618,41 @@ namespace renderlab
       "Manual"_str,
     };
 
-    if (
-      gui::begin_dropdown(
-        "Probe Placement", PROBE_PLACEMENT_MODE_STR[probe_placement_update_mode_].c_str(), 12.f))
+    if (gui->begin_dropdown(
+          "Probe Placement"_str, PROBE_PLACEMENT_MODE_STR[probe_placement_update_mode_], 12.f))
     {
       for (const auto option : FlagIter<ProbePlacementUpdateMode>())
       {
         const b8 is_selected = probe_placement_update_mode_ == option;
-        if (gui::dropdown_option(PROBE_PLACEMENT_MODE_STR[option].c_str(), is_selected))
+        if (gui->dropdown_option(PROBE_PLACEMENT_MODE_STR[option], is_selected))
         {
           probe_placement_update_mode_ = option;
         }
       }
-      gui::end_dropdown();
+      gui->end_dropdown();
     }
 
     switch (probe_placement_update_mode_)
     {
     case ProbePlacementUpdateMode::GRID_STEP_AND_SCENE_AABB:
     {
-      gui::property_label("Grid Step", 11.f);
+      gui->property_label("Grid Step"_str, 11.f);
       gui->input_vec3f32("##Grid Step"_str, &grid_step_);
       break;
     }
     case ProbePlacementUpdateMode::PROBE_COUNT_AND_SCENE_AABB:
     {
-      gui::property_label("Probe Count", 11.f);
+      gui->property_label("Probe Count"_str, 11.f);
       gui->input_vec3i32("##Probe Count"_str, &probe_count_);
       break;
     }
     case ProbePlacementUpdateMode::MANUAL:
     {
-      gui::property_label("Grid Step", 11.f);
+      gui->property_label("Grid Step"_str, 11.f);
       gui->input_vec3f32("##Grid Step"_str, &grid_step_);
-      gui::property_label("Probe Count", 11.f);
+      gui->property_label("Probe Count"_str, 11.f);
       gui->input_vec3i32("##Probe Count"_str, &probe_count_);
-      gui::property_label("Start Position", 11.f);
+      gui->property_label("Start Position"_str, 11.f);
       gui->input_vec3f32("##Start Position"_str, &grid_start_position_);
       break;
     }
@@ -673,13 +671,13 @@ namespace renderlab
     gui->text(String::Format("Grid Start Position : {}", volume_.grid_start_position).cview());
 
     gui->separator_text("Overlay Setting : "_str);
-    gui::property("Show Overlay", show_overlay_);
+    gui->property("Show Overlay"_str, &show_overlay_);
     if (show_overlay_)
     {
-      gui::property("Show Probe Rays", show_ray_overlay_);
-      gui::property_range("Probe Radius", probe_overlay_radius_, 0, 1);
+      gui->property("Show Probe Rays"_str, &show_ray_overlay_);
+      gui->slider("Probe Radius"_str, &probe_overlay_radius_, 0, 1);
       i32 probe_count = volume_.probe_counts.x * volume_.probe_counts.y * volume_.probe_counts.z;
-      gui::property_range("Probe Index", ray_overlay_probe_index_, 0, probe_count - 1);
+      gui->slider("Probe Index"_str, &ray_overlay_probe_index_, 0, probe_count - 1);
     }
   }
 

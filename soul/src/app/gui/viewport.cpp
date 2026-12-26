@@ -4,18 +4,17 @@
 
 #include <imgui/imgui_internal.h>
 
-namespace renderlab::gui
+namespace soul::app::widgets
 {
   namespace
   {
-    constexpr float TAP_SECONDS = .2f;
-    constexpr PieItem ACTIONS[] = {
-      {"Move", "\xee\xa2\x9f"},
-      {"Rotate", "\xee\x90\x9a"},
-      {"Scale", "\xee\x95\xab"},
-      {"Gizmo", "\xee\xa3\xb4"},
-      {"Panels", "\xee\xa4\x9c"},
-      {"Icons", "\xee\x94\xbb"}};
+    constexpr float TAP_SECONDS  = .2f;
+    constexpr PieItem ACTIONS[]  = {{"Move", "\xee\xa2\x9f"},
+                                    {"Rotate", "\xee\x90\x9a"},
+                                    {"Scale", "\xee\x95\xab"},
+                                    {"Gizmo", "\xee\xa3\xb4"},
+                                    {"Panels", "\xee\xa4\x9c"},
+                                    {"Icons", "\xee\x94\xbb"}};
     constexpr const char* TIPS[] = {
       "Drag an axis or plane to translate the selection. Press G to activate.",
       "Drag a ring to rotate around its axis. Press R to activate.",
@@ -67,11 +66,9 @@ namespace renderlab::gui
         return;
       }
       ImGui::PushStyleColor(ImGuiCol_Button, 0u);
-      if (
-        ImGui::Button(
-          settings.local ? "\xee\xa7\xbe  Local  \xee\x97\x8f###space"
-                         : "\xee\xa2\x94  World  \xee\x97\x8f###space",
-          size))
+      if (ImGui::Button(settings.local ? "\xee\xa7\xbe  Local  \xee\x97\x8f###space"
+                                       : "\xee\xa2\x94  World  \xee\x97\x8f###space",
+                        size))
       {
         ImGui::OpenPopup("Space");
       }
@@ -170,12 +167,10 @@ namespace renderlab::gui
 
       if (options)
       {
-        if (
-          begin_overlay(
-            "Transform options",
-            start + ImVec2(inset, 0),
-            {options_width, short_side},
-            tools.style))
+        if (begin_overlay("Transform options",
+                          start + ImVec2(inset, 0),
+                          {options_width, short_side},
+                          tools.style))
         {
           space_selector(tools.settings, tools.tool, {space_width, side});
           ImGui::SameLine(0, 6);
@@ -196,13 +191,11 @@ namespace renderlab::gui
           ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, {4, 4});
           for (int i = 0; i < 3; ++i)
           {
-            if (
-              icon_button(
-                ACTIONS[i].label,
-                ACTIONS[i].glyph,
-                TIPS[i],
-                tools.show_gizmo && tools.tool == static_cast<Tool>(i),
-                tools.style))
+            if (icon_button(ACTIONS[i].label,
+                            ACTIONS[i].glyph,
+                            TIPS[i],
+                            tools.show_gizmo && tools.tool == static_cast<Tool>(i),
+                            tools.style))
             {
               action = i;
             }
@@ -211,9 +204,8 @@ namespace renderlab::gui
         }
         end_overlay();
       }
-      if (
-        width >= long_side + (rail ? short_side + GAP : 0) &&
-        height >= (stacked ? 2 * short_side + GAP : short_side))
+      if (width >= long_side + (rail ? short_side + GAP : 0) &&
+          height >= (stacked ? 2 * short_side + GAP : short_side))
       {
         const auto pos = start + ImVec2(width - long_side, stacked ? short_side + GAP : 0);
         if (begin_overlay("Appearance", pos, {long_side, short_side}, tools.style))
@@ -226,8 +218,8 @@ namespace renderlab::gui
             {
               ImGui::SameLine(0, 4);
             }
-            if (
-              icon_button(ACTIONS[i].label, ACTIONS[i].glyph, TIPS[i], active[i - 3], tools.style))
+            if (icon_button(
+                  ACTIONS[i].label, ACTIONS[i].glyph, TIPS[i], active[i - 3], tools.style))
             {
               action = i;
             }
@@ -249,9 +241,8 @@ namespace renderlab::gui
   {
     const bool over = ImGui::IsWindowHovered() && ImGui::IsMouseHoveringRect(origin, origin + size);
     int action      = -1;
-    if (
-      over && !ImGui::GetIO().WantTextInput && !gizmo.active() && !ImGui::GetIO().KeyCtrl &&
-      !ImGui::GetIO().KeyAlt && !ImGui::GetIO().KeySuper)
+    if (over && !ImGui::GetIO().WantTextInput && !gizmo.active() && !ImGui::GetIO().KeyCtrl &&
+        !ImGui::GetIO().KeyAlt && !ImGui::GetIO().KeySuper)
     {
       if (ImGui::IsKeyPressed(ImGuiKey_G, false))
       {
@@ -259,9 +250,8 @@ namespace renderlab::gui
       } else if (ImGui::IsKeyPressed(ImGuiKey_R, false))
       {
         action = 1;
-      } else if (
-        ImGui::IsKeyReleased(ImGuiKey_S) && !ImGui::GetIO().KeyShift &&
-        ImGui::GetKeyData(ImGuiKey_S)->DownDurationPrev < TAP_SECONDS)
+      } else if (ImGui::IsKeyReleased(ImGuiKey_S) && !ImGui::GetIO().KeyShift &&
+                 ImGui::GetKeyData(ImGuiKey_S)->DownDurationPrev < TAP_SECONDS)
       {
         action = 2;
       }
@@ -280,14 +270,13 @@ namespace renderlab::gui
     const float margin = 12;
     const float fps    = ImGui::GetIO().Framerate;
     char stats[80];
-    std::snprintf(
-      stats,
-      sizeof(stats),
-      "%.0f FPS     %.1f ms     %.0f x %.0f",
-      fps,
-      fps > 0 ? 1000.f / fps : 0.f,
-      resolution.x,
-      resolution.y);
+    std::snprintf(stats,
+                  sizeof(stats),
+                  "%.0f FPS     %.1f ms     %.0f x %.0f",
+                  fps,
+                  fps > 0 ? 1000.f / fps : 0.f,
+                  resolution.x,
+                  resolution.y);
     const auto text_size = ImGui::CalcTextSize(stats);
     const float footer   = text_size.y + 12;
     if (size.x > text_size.x + 48 && size.y > 4 * (ImGui::GetFrameHeight() + 4) + footer + 90)

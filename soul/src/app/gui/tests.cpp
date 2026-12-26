@@ -9,7 +9,7 @@
 
 #include <imgui/imgui_internal.h>
 
-using namespace renderlab::gui;
+using namespace soul::app::widgets;
 
 namespace
 {
@@ -95,9 +95,8 @@ namespace
       ImGui::PushID("Rtao");
       property("Alpha", ao);
       const float x = ImGui::GetItemRectMin().x;
-      check(
-        x > 100 && ImGui::GetItemRectMax().x == 786,
-        "left labels reserve space and fill the remaining width");
+      check(x > 100 && ImGui::GetItemRectMax().x == 786,
+            "left labels reserve space and fill the remaining width");
       ImGui::PopID();
       ImGui::PushID("Reflection");
       property("Alpha", reflection);
@@ -178,9 +177,8 @@ namespace
         ImGui::BeginChild("Narrow properties", {150, 200});
         const auto start = ImGui::GetCursorScreenPos();
         property("Trace Normal Bias", ao);
-        check(
-          ImGui::GetItemRectMin().x == start.x && ImGui::GetItemRectMin().y > start.y,
-          "stack narrow property without clipping its label");
+        check(ImGui::GetItemRectMin().x == start.x && ImGui::GetItemRectMin().y > start.y,
+              "stack narrow property without clipping its label");
         ImGui::EndChild();
       });
   }
@@ -196,9 +194,8 @@ namespace
     ImVec2 second;
     const auto draw = [&]
     {
-      check(
-        !section("Tone Map", section_icon::LAYERS, SectionState::EMPTY),
-        "empty header stays closed");
+      check(!section("Tone Map", section_icon::LAYERS, SectionState::EMPTY),
+            "empty header stays closed");
       check(!ImGui::IsItemActive() && !ImGui::IsItemFocused(), "empty header cannot take focus");
       ImGui::BeginDisabled(disabled);
       if (begin_dropdown("Light Type", choices[selected]))
@@ -375,14 +372,14 @@ namespace
     type("0.75");
     check(rgb[0] == .75f && rgb[1] == original[1] && rgb[2] == original[2], "manual red channel");
     key(ImGuiKey_Escape);
-    check(
-      rgb == original && popups.empty(), "Escape cancels live changes with keyboard navigation");
+    check(rgb == original && popups.empty(),
+          "Escape cancels live changes with keyboard navigation");
     rgb = {0, 0, 0};
     p   = open();
     click(p.x + 78, p.y + 165);
     click(p.x + 205, p.y + 43);
-    check(
-      rgb[1] > .97f && rgb[0] < .05f && rgb[2] < .05f, "retain selected hue when leaving black");
+    check(rgb[1] > .97f && rgb[0] < .05f && rgb[2] < .05f,
+          "retain selected hue when leaving black");
     click(p.x + 82, p.y + 190);
     click(p.x + 50, p.y + 220);
     type("240");
@@ -438,16 +435,15 @@ namespace
     frame(draw);
     check(model == original, "opening a sheared transform leaves it untouched");
     type(200, 23, "-2.1925");
-    check(
-      near(model[3], -2.1925f) && model[7] == 3 && model[1] == .5f,
-      "typed position preserves shear and other axes");
+    check(near(model[3], -2.1925f) && model[7] == 3 && model[1] == .5f,
+          "typed position preserves shear and other axes");
     click(110, 23);
     check(model == original, "X chip resets X only");
     click(770, 23);
     check(model[7] == 0, "reset row");
     type(400, 53, "90");
-    check(
-      near(model[8], -1) && near(model[2], 1) && near(model[9], -.5f), "Y degrees preserve shear");
+    check(near(model[8], -1) && near(model[2], 1) && near(model[9], -.5f),
+          "Y degrees preserve shear");
     type(400, 53, "120");
     check(near(model[0], -.5f) && near(model[2], .8660254f), "rotation through a pole");
     click(330, 53);
@@ -468,15 +464,13 @@ namespace
     type(400, 83, "0");
     check(model[5] == 1, "reject singular scale");
     click(110, 113);
-    check(
-      near(light[2], 2) && near(light[10], 0) && light[3] == 4,
-      "aim positive X with scale and translation");
+    check(near(light[2], 2) && near(light[10], 0) && light[3] == 4,
+          "aim positive X with scale and translation");
     click(770, 113);
     check(near(light[2], -2) && near(light[10], 0), "reverse direction");
     type(200, unit_y, "0.6");
-    check(
-      near(unit[0], .6f) && near(unit[1], .48f) && near(unit[2], .64f),
-      "unit direction keeps edited component");
+    check(near(unit[0], .6f) && near(unit[1], .48f) && near(unit[2], .64f),
+          "unit direction keeps edited component");
     type(200, unit_y, "4");
     check(unit[0] == 1 && unit[1] == 0 && unit[2] == 0, "direction clamp");
     type(200, unit_y, "0");
@@ -579,16 +573,14 @@ namespace
     tick();
     tick();
     click(773, 98);
-    check(
-      result.type == TreeAction::VISIBILITY && result.row == 3 && selected == 2,
-      "visibility independent of selection");
+    check(result.type == TreeAction::VISIBILITY && result.row == 3 && selected == 2,
+          "visibility independent of selection");
     click(100, 23);
     io.AddInputCharactersUTF8("bEN");
     tick();
     click(773, 98);
-    check(
-      result.type == TreeAction::VISIBILITY && result.row == 2,
-      "search opens ancestor and distinguishes duplicate names");
+    check(result.type == TreeAction::VISIBILITY && result.row == 2,
+          "search opens ancestor and distinguishes duplicate names");
     click(670, 23);
     click(773, 98);
     check(result.row == 3, "clearing search restores collapsed branches");
@@ -602,20 +594,17 @@ namespace
     io.AddInputCharactersUTF8("New bench");
     tick();
     key(ImGuiKey_Enter);
-    check(
-      result.type == TreeAction::RENAME && result.row == 2 && result.name == "New bench",
-      "inline rename commits with Enter");
+    check(result.type == TreeAction::RENAME && result.row == 2 && result.name == "New bench",
+          "inline rename commits with Enter");
     tick();
     drag(77, 98);
     check(result.type != TreeAction::REPARENT, "reject a parent dropped on its descendant");
     drag(119, 77);
-    check(
-      result.type == TreeAction::REPARENT && result.row == 3 && result.parent == 1,
-      "reparent by stable entity key");
+    check(result.type == TreeAction::REPARENT && result.row == 3 && result.parent == 1,
+          "reparent by stable entity key");
     drag(98, 56);
-    check(
-      result.type == TreeAction::REPARENT && result.row == 2 && result.parent == 0,
-      "drop onto scene root");
+    check(result.type == TreeAction::REPARENT && result.row == 2 && result.parent == 0,
+          "drop onto scene root");
     click(697, 23);
     tick();
     auto& popups = ImGui::GetCurrentContext()->OpenPopupStack;
@@ -712,9 +701,8 @@ namespace
     click(194, 31);
     frame(draw);
     click(160, 122);
-    check(
-      tools.settings.move_step == .1f && tools.settings.rotation_degrees == 15,
-      "move increment is independent of rotation");
+    check(tools.settings.move_step == .1f && tools.settings.rotation_degrees == 15,
+          "move increment is independent of rotation");
     click(60, 31);
     frame(draw);
     click(50, 96);
@@ -777,10 +765,9 @@ namespace
       frame(draw);
       if (rotating)
       {
-        check(
-          std::abs(world[1]) > .1f &&
-            std::abs(world[0] * world[0] + world[1] * world[1] - 1) < .001f,
-          "rotation preserves scale");
+        check(std::abs(world[1]) > .1f &&
+                std::abs(world[0] * world[0] + world[1] * world[1] - 1) < .001f,
+              "rotation preserves scale");
       } else if (mode == Tool::MOVE)
       {
         check(std::abs(world[3] - .1f) < .001f, "translated X");
@@ -808,8 +795,8 @@ namespace
     frame(draw);
     io.AddMouseButtonEvent(0, false);
     frame(draw);
-    check(
-      !gizmo.active() && std::abs(world[3] - 40.f / 180.f) < .001f, "perspective drag and release");
+    check(!gizmo.active() && std::abs(world[3] - 40.f / 180.f) < .001f,
+          "perspective drag and release");
   }
 
   void test_precision()
@@ -848,27 +835,24 @@ namespace
       vp[15]      = 1;
       world       = IDENTITY;
       drag(Tool::MOVE, {422, 278}, {505, 151});
-      check(
-        world[4 * j + 3] == .25f && world[4 * k + 3] == .5f && world[4 * i + 3] == 0,
-        "plane snaps both components, leaving the third fixed");
+      check(world[4 * j + 3] == .25f && world[4 * k + 3] == .5f && world[4 * i + 3] == 0,
+            "plane snaps both components, leaving the third fixed");
     }
     world  = IDENTITY;
     vp[12] = .5f;
     vp[13] = .25f;
     io.AddKeyEvent(ImGuiMod_Ctrl, true);
     drag(Tool::MOVE, {422, 278}, {502, 248});
-    check(
-      std::abs(world[3] - .2f / .875f) < .0001f && std::abs(world[7] - .1f / .875f) < .0001f,
-      "Ctrl overrides snapping on a perspective plane");
+    check(std::abs(world[3] - .2f / .875f) < .0001f && std::abs(world[7] - .1f / .875f) < .0001f,
+          "Ctrl overrides snapping on a perspective plane");
     io.AddKeyEvent(ImGuiMod_Ctrl, false);
     vp[12] = vp[13] = 0;
 
     const std::array<float, 16> turned = {0, -3, 0, 0, 2, 0, 0, 0, 0, 0, 4, 0, 0, 0, 0, 1};
     world                              = turned;
     drag(Tool::SCALE, {400, 300}, {431, 300});
-    check(
-      world[1] == -4.5f && world[4] == 3 && world[10] == 6 && world[15] == 1,
-      "uniform snapping preserves proportions and orientation");
+    check(world[1] == -4.5f && world[4] == 3 && world[10] == 6 && world[15] == 1,
+          "uniform snapping preserves proportions and orientation");
     world          = turned;
     settings.local = true;
     drag(Tool::MOVE, {400, 260}, {400, 198});
@@ -883,17 +867,16 @@ namespace
   {
     auto& io = ImGui::GetIO();
     Palette palette;
-    const Command items[] = {
-      {"viewer", "Texture viewer", "Inspect"},
-      {"compare", "Compare outputs", "Inspect"},
-      {"scene", "Scene Hierarchy", "Window"}};
+    const Command items[] = {{"viewer", "Texture viewer", "Inspect"},
+                             {"compare", "Compare outputs", "Inspect"},
+                             {"scene", "Scene Hierarchy", "Window"}};
     check(palette.results(items, "tXV") == std::vector<int>{0}, "fuzzy command search");
     check(palette.results(items, "zzz").empty(), "unmatched command");
     bool open     = true;
     int chosen    = -1;
     auto commands = [&]
     {
-      const int result = palette.draw(open, items);
+      const int result = ToolRenderer::command_palette(palette, open, items);
       open             = false;
       if (result >= 0)
       {
@@ -932,9 +915,8 @@ namespace
     frame(commands);
     io.AddKeyEvent(ImGuiKey_Escape, false);
     frame(commands);
-    check(
-      chosen == -1 && ImGui::GetCurrentContext()->OpenPopupStack.empty(),
-      "escape cancels filtered commands");
+    check(chosen == -1 && ImGui::GetCurrentContext()->OpenPopupStack.empty(),
+          "escape cancels filtered commands");
     open = true;
     frame(commands);
     frame(commands);
@@ -953,16 +935,15 @@ namespace
     frame(
       [&]
       {
-        activity.draw("Parsing", .5f, true);
+        ToolRenderer::activity_panel(activity, "Parsing", .5f, true);
       });
     activity.finish("Failed", Activity::Kind::ERROR_MESSAGE, true);
-    check(
-      !activity.busy() && activity.open && activity.history().front().detail == "scene.glb",
-      "failed import remains visible");
+    check(!activity.busy() && activity.open && activity.history().front().detail == "scene.glb",
+          "failed import remains visible");
     frame(
       [&]
       {
-        activity.draw("", 0, false);
+        ToolRenderer::activity_panel(activity, "", 0, false);
       });
     activity.start("scene.glb");
     activity.finish("Imported", Activity::Kind::SUCCESS, false);
@@ -971,13 +952,12 @@ namespace
     {
       activity.notify("Task", std::to_string(i));
     }
-    check(
-      activity.history().size() == 32 && activity.history().front().detail == "39",
-      "bounded activity history");
+    check(activity.history().size() == 32 && activity.history().front().detail == "39",
+          "bounded activity history");
     frame(
       [&]
       {
-        activity.draw("", 0, false);
+        ToolRenderer::activity_panel(activity, "", 0, false);
       });
     ImageView image;
     image.zoom_at({.25f, .75f}, 4);
@@ -991,7 +971,7 @@ namespace
     {
       ImGui::SetCursorScreenPos({100, 100});
       ImGui::Dummy({400, 200});
-      image.interact(true);
+      ToolRenderer::image_interaction(image, true);
     };
     frame(draw);
     io.AddMousePosEvent(200, 150);
@@ -1007,9 +987,8 @@ namespace
     frame(draw);
     io.AddMouseButtonEvent(0, false);
     frame(draw);
-    check(
-      image.split == .75f && image.pinned && image.probe.x == .25f,
-      "dragging divider preserves pin");
+    check(image.split == .75f && image.pinned && image.probe.x == .25f,
+          "dragging divider preserves pin");
   }
 
   void test_docks()
@@ -1039,9 +1018,8 @@ namespace
         nodes[n++] = ImGui::GetWindowDockID();
         ImGui::End();
       }
-      check(
-        nodes[0] && nodes[0] != nodes[1] && nodes[1] != nodes[2] && nodes[2] == nodes[3],
-        "dock layout");
+      check(nodes[0] && nodes[0] != nodes[1] && nodes[1] != nodes[2] && nodes[2] == nodes[3],
+            "dock layout");
       if (i == 7)
       {
         check(!ImGui::GetCurrentContext()->OpenPopupStack.empty(), "dock icon opens native menu");

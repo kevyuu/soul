@@ -55,12 +55,12 @@ auto WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int show) -> int
   ImGui_ImplWin32_EnableDpiAwareness();
   WNDCLASSW cls     = {};
   cls.hInstance     = instance;
-  cls.lpszClassName = L"RenderLabGallery";
+  cls.lpszClassName = L"SoulGallery";
   cls.lpfnWndProc   = window_proc;
   RegisterClassW(&cls);
   HWND window = CreateWindowW(
     cls.lpszClassName,
-    L"RenderLab  |  UI kit",
+    L"Soul  |  UI kit",
     WS_OVERLAPPEDWINDOW,
     CW_USEDEFAULT,
     CW_USEDEFAULT,
@@ -114,7 +114,7 @@ auto WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int show) -> int
   io.ConfigFlags |= ImGuiConfigFlags_DockingEnable | ImGuiConfigFlags_NavEnableKeyboard;
   io.IniFilename = nullptr;
   load_fonts(io.Fonts);
-  renderlab::gui::apply_theme();
+  soul::app::widgets::apply_theme();
   ImGui_ImplWin32_Init(window);
   ImGui_ImplDX11_Init(device.Get(), context.Get());
   ShowWindow(window, show);

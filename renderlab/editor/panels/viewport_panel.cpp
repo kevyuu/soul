@@ -8,7 +8,6 @@
 #include "app/gui.h"
 #include "gpu/render_graph.h"
 #include "type.shared.hlsl"
-#include <imgui/imgui.h>
 
 #include <algorithm>
 
@@ -18,57 +17,45 @@ namespace renderlab
 
   void ViewportPanel::on_gui_render(NotNull<app::Gui*> gui)
   {
-    ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, {0, 0});
-    const bool visible = ImGui::Begin(
-      LABEL.c_str(), nullptr, ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoScrollWithMouse);
-    ImGui::PopStyleVar();
-    const auto available  = ImGui::GetContentRegionAvail();
+    const bool visible    = gui->begin_viewport(LABEL);
+    const auto available  = gui->get_content_region_avail();
     const auto resolution = store_->render_scene_cref().get_viewport();
     if (
       visible && store_->ready() && available.x > 0 && available.y > 0 && resolution.x &&
       resolution.y)
     {
-      const auto origin       = ImGui::GetCursorScreenPos();
+      const auto origin        = gui->get_cursor_screen_pos();
       const auto fit          = std::min(available.x / resolution.x, available.y / resolution.y);
-      const ImVec2 image_size = {resolution.x * fit, resolution.y * fit};
+      const vec2f32 image_size = {resolution.x * fit, resolution.y * fit};
       const auto image_pos    = origin + (available - image_size) * .5f;
       const auto output       = store_->get_render_output();
       if (output.is_valid())
       {
-        ImGui::SetCursorScreenPos(image_pos);
+        gui->set_cursor_screen_pos(image_pos);
         gui->image(output, {image_size.x, image_size.y});
       }
 
-      const bool navigate =
-        tools_.draw(image_pos, image_size, {f32(resolution.x), f32(resolution.y)});
       auto selected = store_->get_selected_entity();
-      if (tools_.show_gizmo && output.is_valid() && !selected.is_null())
+      const bool manipulate =
+        output.is_valid() && !selected.is_null() && store_->world_cref().is_alive(selected);
+      auto world = manipulate ? store_->world_cref().world_transform_cref(selected) : mat4f32{};
+      const auto camera = store_->render_scene_cref().get_render_camera_data();
+      const auto input  = gui->viewport_tools(tools_,
+                                              image_pos,
+                                              image_size,
+                                              {f32(resolution.x), f32(resolution.y)},
+                                              camera.proj_view_mat_no_jitter,
+                                              manipulate ? &world : nullptr,
+                                              selected.to_underlying());
+      if (input.transformed)
       {
-        ImGui::PushID(reinterpret_cast<const void*>(selected.to_underlying()));
-        const auto camera = store_->render_scene_cref().get_render_camera_data();
-        auto world        = store_->world_cref().world_transform_cref(selected);
-        if (
-          tools_.gizmo.draw(
-            "Transform",
-            image_pos,
-            image_size,
-            std::span<const float, 16>(camera.proj_view_mat_no_jitter.data(), 16),
-            std::span<float, 16>(world.data(), 16),
-            tools_.tool,
-            tools_.settings))
-        {
-          store_->set_world_transform(selected, world);
-        }
-        ImGui::PopID();
-      } else
-      {
-        tools_.gizmo = {};
+        store_->set_world_transform(selected, world);
       }
 
       const auto camera_id = store_->world_cref().render_camera_entity_id();
 
       const auto delta_time = gui->get_delta_time();
-      if (navigate && !tools_.gizmo.active() && store_->world_cref().is_alive(camera_id))
+      if (input.navigate && store_->world_cref().is_alive(camera_id))
       {
         const auto camera_model_mat = store_->world_cref().world_transform_cref(camera_id);
         const auto mouse_uv_delta   = gui->get_mouse_delta() / vec2f32(image_size.x, image_size.y);
@@ -138,7 +125,7 @@ namespace renderlab
           if (gui->is_key_down(app::KeyboardKey::W))
           {
             camera_controller.zoom(1.0f * delta_time);
-          } else if (tools_.flying_backward())
+          } else if (input.flying_backward)
           {
             camera_controller.zoom(-1.0f * delta_time);
           }
@@ -146,7 +133,7 @@ namespace renderlab
         }
       }
 
-      if (navigate && !tools_.gizmo.active() && gui->is_key_pressed(soul::app::KeyboardKey::T))
+      if (input.navigate && gui->is_key_pressed(soul::app::KeyboardKey::T))
       {
         gui->open_popup("Add Entity"_str);
       }
@@ -176,6 +163,6 @@ namespace renderlab
         gui->end_popup();
       }
     }
-    ImGui::End();
+    gui->end_window();
   }
 } // namespace renderlab

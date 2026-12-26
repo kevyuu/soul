@@ -1,5 +1,4 @@
 #include "widgets.h"
-#include "tools.h"
 
 #include <algorithm>
 #include <bit>
@@ -13,7 +12,7 @@
 
 #include <imgui/imgui_internal.h>
 
-namespace renderlab::gui
+namespace soul::app::widgets
 {
   namespace
   {
@@ -84,9 +83,8 @@ namespace renderlab::gui
         op = *text++;
       }
       const double v = sum + term;
-      if (
-        !std::isfinite(v) || v < std::numeric_limits<T>::lowest() ||
-        v > std::numeric_limits<T>::max())
+      if (!std::isfinite(v) || v < std::numeric_limits<T>::lowest() ||
+          v > std::numeric_limits<T>::max())
       {
         return false;
       }
@@ -280,14 +278,59 @@ namespace renderlab::gui
     }
   }
 
+  void apply_theme()
+  {
+    auto& style = ImGui::GetStyle();
+    ImGui::StyleColorsDark(&style);
+    style.WindowPadding            = {14, 12};
+    style.FramePadding             = {9, 5};
+    style.ItemSpacing              = {7, 7};
+    style.ItemInnerSpacing         = {6, 5};
+    style.WindowRounding           = 8;
+    style.FrameRounding            = 5;
+    style.GrabRounding             = 5;
+    style.PopupRounding            = 8;
+    style.ChildRounding            = 9;
+    style.TabRounding              = 4;
+    style.TabBarBorderSize         = 1;
+    style.TabBarOverlineSize       = 2;
+    style.DockingSeparatorSize     = 3;
+    style.ScrollbarSize            = 11;
+    style.WindowMenuButtonPosition = ImGuiDir_Right;
+
+    auto* c                  = style.Colors;
+    const auto rgba          = ImGui::ColorConvertU32ToFloat4;
+    const auto base          = rgba(IM_COL32(16, 18, 23, 255));
+    const auto hover         = rgba(IM_COL32(54, 64, 82, 255));
+    const auto selection     = rgba(IM_COL32(36, 64, 108, 255));
+    c[ImGuiCol_Text]         = rgba(color::TEXT);
+    c[ImGuiCol_TextDisabled] = rgba(color::MUTED);
+    c[ImGuiCol_WindowBg] = c[ImGuiCol_PopupBg] = rgba(color::PANEL);
+    c[ImGuiCol_DockingEmptyBg] = c[ImGuiCol_MenuBarBg] = base;
+    c[ImGuiCol_TitleBg] = c[ImGuiCol_TitleBgActive] = c[ImGuiCol_TitleBgCollapsed] = base;
+    c[ImGuiCol_Border] = c[ImGuiCol_Separator] = rgba(color::LINE);
+    c[ImGuiCol_Tab] = c[ImGuiCol_TabDimmed] = base;
+    c[ImGuiCol_TabSelected] = c[ImGuiCol_TabDimmedSelected] = rgba(color::PANEL);
+    c[ImGuiCol_TabSelectedOverline]                         = rgba(color::BLUE);
+    c[ImGuiCol_TabDimmedSelectedOverline]                   = rgba(color::LINE);
+    c[ImGuiCol_FrameBg] = c[ImGuiCol_Header] = c[ImGuiCol_Button] = rgba(color::SURFACE);
+    c[ImGuiCol_ButtonHovered] = c[ImGuiCol_TabHovered] = c[ImGuiCol_FrameBgHovered] = hover;
+    c[ImGuiCol_HeaderHovered] = c[ImGuiCol_HeaderActive] = c[ImGuiCol_FrameBgActive] = selection;
+    c[ImGuiCol_ButtonActive] = c[ImGuiCol_SliderGrab] = c[ImGuiCol_SeparatorActive] =
+      rgba(color::BLUE);
+    c[ImGuiCol_CheckMark] = c[ImGuiCol_SliderGrabActive] = c[ImGuiCol_NavHighlight] =
+      rgba(color::AXIS[2]);
+    c[ImGuiCol_DockingPreview] = rgba(IM_COL32(48, 116, 241, 125));
+  }
+
   auto section(ImStrv label, ImStrv glyph, SectionState initial) -> bool
   {
     const auto& style = ImGui::GetStyle();
     const float em    = ImGui::GetFontSize();
     const bool empty  = initial == SectionState::EMPTY;
     ImGui::BeginDisabled(empty);
-    ImGui::PushStyleVar(
-      ImGuiStyleVar_FramePadding, {style.FramePadding.x, style.FramePadding.y + 2});
+    ImGui::PushStyleVar(ImGuiStyleVar_FramePadding,
+                        {style.FramePadding.x, style.FramePadding.y + 2});
     for (auto c : {ImGuiCol_Header, ImGuiCol_HeaderHovered, ImGuiCol_HeaderActive, ImGuiCol_Text})
     {
       ImGui::PushStyleColor(c, 0u);
@@ -314,16 +357,15 @@ namespace renderlab::gui
                           : open ? IM_COL32(34, 45, 64, 255)
                                  : IM_COL32(33, 36, 44, 255);
     const auto edge     = open ? IM_COL32(52, 74, 107, 255) : color::LINE;
-    draw->AddRectFilled(
-      min,
-      max,
-      hot ? ImGui::GetColorU32(ImGuiCol_FrameBgHovered) : ImGui::GetColorU32(fill),
-      style.FrameRounding);
+    draw->AddRectFilled(min,
+                        max,
+                        hot ? ImGui::GetColorU32(ImGuiCol_FrameBgHovered)
+                            : ImGui::GetColorU32(fill),
+                        style.FrameRounding);
     draw->AddRect(min, max, ImGui::GetColorU32(edge), style.FrameRounding);
-    const auto detail = ImGui::GetColorU32(
-      open  ? color::AXIS[2]
-      : hot ? color::TEXT
-            : color::MUTED);
+    const auto detail = ImGui::GetColorU32(open  ? color::AXIS[2]
+                                           : hot ? color::TEXT
+                                                 : color::MUTED);
     ImVec2 pos(min.x + padding, cy - em * .5f);
     const float end = max.x - padding;
     float right     = end - 1.5f * em;
@@ -342,7 +384,7 @@ namespace renderlab::gui
     {
       chevron(draw, {end - em * .5f, cy}, open ? ImGuiDir_Down : ImGuiDir_Right, detail);
     }
-    if (right - pos.x > em * 3)
+    if (!glyph.empty() && right - pos.x > em * 3)
     {
       draw->AddText(pos, detail, glyph);
       pos.x += em + style.ItemSpacing.x;
@@ -392,9 +434,8 @@ namespace renderlab::gui
   void draw_field_chevron(ImDrawList* draw, ImVec2 end, bool open, bool hovered)
   {
     const auto ink = open ? color::AXIS[2] : hovered ? color::TEXT : color::MUTED;
-    const ImVec2 center(
-      end.x - ImGui::GetStyle().FramePadding.x - ImGui::GetFontSize() * .5f,
-      end.y - ImGui::GetFrameHeight() * .5f);
+    const ImVec2 center(end.x - ImGui::GetStyle().FramePadding.x - ImGui::GetFontSize() * .5f,
+                        end.y - ImGui::GetFrameHeight() * .5f);
     chevron(draw, center, open ? ImGuiDir_Up : ImGuiDir_Down, ImGui::GetColorU32(ink));
   }
 
@@ -402,23 +443,23 @@ namespace renderlab::gui
   {
     auto thumbnail(ImDrawList* draw, ImVec2 pos, float size, const Choice* choice) -> float
     {
-      if (!choice || (!choice->material && choice->texture == ImTextureID{}))
+      if (!choice || (!choice->sphere && choice->texture == ImTextureID{}))
       {
         return 0;
       }
       const auto end    = pos + ImVec2(size, size);
       const float r     = size * .5f;
       const auto center = pos + ImVec2(r, r);
-      if (choice->material)
+      if (choice->sphere)
       {
         draw->AddCircleFilled(center, r, choice->tint);
       }
       if (choice->texture != ImTextureID{})
       {
         draw->AddImageRounded(
-          choice->texture, pos, end, {0, 0}, {1, 1}, choice->tint, choice->material ? r : 3.f);
+          choice->texture, pos, end, {0, 0}, {1, 1}, choice->tint, choice->sphere ? r : 3.f);
       }
-      if (choice->material)
+      if (choice->sphere)
       {
         for (int i = 0; i < 8; ++i)
         {
@@ -442,7 +483,7 @@ namespace renderlab::gui
       }
       Choice preview   = choice;
       const float side = 9 * ImGui::GetFontSize();
-      if (!choice.material && !ImGui::GetIO().WantTextInput)
+      if (!choice.sphere && !ImGui::GetIO().WantTextInput)
       {
         if (ImGui::IsKeyDown(ImGuiKey_R))
         {
@@ -460,7 +501,7 @@ namespace renderlab::gui
       thumbnail(ImGui::GetWindowDrawList(), ImGui::GetCursorScreenPos(), side, &preview);
       ImGui::Dummy({side, side});
       ImGui::TextUnformatted(choice.label);
-      if (!choice.material && !ImGui::GetIO().WantTextInput)
+      if (!choice.sphere && !ImGui::GetIO().WantTextInput)
       {
         ImGui::TextDisabled("Hold R, G or B to isolate");
       }
@@ -508,7 +549,7 @@ namespace renderlab::gui
         ImGui::RenderTextEllipsis(draw, start, {right, end.y}, right, right, text, nullptr);
         ImGui::PopStyleColor();
       }
-      if (hot && choice && (choice->material || choice->texture != ImTextureID{}))
+      if (hot && choice && (choice->sphere || choice->texture != ImTextureID{}))
       {
         preview_tooltip(*choice);
       } else if (hot && ImGui::CalcTextSize(text).x > right - start.x)
@@ -534,11 +575,10 @@ namespace renderlab::gui
     {
       ImGui::PushStyleColor(c, 0u);
     }
-    const bool clicked = ImGui::Selectable(
-      label,
-      false,
-      ImGuiSelectableFlags_NoPadWithHalfSpacing,
-      {std::max(1.f, ImGui::GetContentRegionAvail().x), h});
+    const bool clicked = ImGui::Selectable(label,
+                                           false,
+                                           ImGuiSelectableFlags_NoPadWithHalfSpacing,
+                                           {std::max(1.f, ImGui::GetContentRegionAvail().x), h});
     ImGui::PopStyleColor(3);
     if (selected && !choice)
     {
@@ -573,13 +613,12 @@ namespace renderlab::gui
     }
     if (selected && right >= min.x)
     {
-      ImGui::RenderCheckMark(
-        draw,
-        {right + .4f * em, min.y + (h - em * .8f) * .5f},
-        ImGui::GetColorU32(color::AXIS[2]),
-        em * .8f);
+      ImGui::RenderCheckMark(draw,
+                             {right + .4f * em, min.y + (h - em * .8f) * .5f},
+                             ImGui::GetColorU32(color::AXIS[2]),
+                             em * .8f);
     }
-    if (hot && choice && (choice->material || choice->texture != ImTextureID{}))
+    if (hot && choice && (choice->sphere || choice->texture != ImTextureID{}))
     {
       preview_tooltip(*choice);
     } else if (hot && ImGui::CalcTextSize(label).x > right - start.x)
@@ -675,9 +714,9 @@ namespace renderlab::gui
     return range_row(label, value, low, high, "%d");
   }
 
-  auto property_range(ImStrv label, float& value, float low, float high) -> bool
+  auto property_range(ImStrv label, float& value, float low, float high, const char* format) -> bool
   {
-    return range_row(label, value, low, high, "%.3f");
+    return range_row(label, value, low, high, format);
   }
 
   auto slider(ImStrv label, float& value, float low, float high, const char* format) -> bool
@@ -686,51 +725,13 @@ namespace renderlab::gui
     return range_row(label, value, low, high, format);
   }
 
-  auto begin_overlay(ImStrv id, ImVec2 position, ImVec2 size, const OverlayStyle& style) -> bool
-  {
-    ImGui::SetCursorScreenPos(position);
-    ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, {6, 6});
-    ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, {4, 4});
-    ImGui::PushStyleColor(ImGuiCol_Border, IM_COL32(255, 255, 255, 32));
-    ImGui::PushStyleColor(
-      ImGuiCol_ChildBg, style.transparent ? IM_COL32(16, 18, 24, 156) : color::PANEL);
-    const bool show = ImGui::BeginChild(
-      id,
-      size,
-      ImGuiChildFlags_Borders,
-      ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoScrollWithMouse | ImGuiWindowFlags_NoMove);
-    ImGui::PopStyleColor(2);
-    ImGui::PopStyleVar(2);
-    return show;
-  }
-
-  void end_overlay()
-  {
-    ImGui::EndChild();
-  }
-
   auto icon_button(ImStrv glyph, float side) -> bool
   {
     const float inset = std::max(0.f, (side - ImGui::GetFontSize()) * .5f);
-    ImGui::PushStyleVar(
-      ImGuiStyleVar_FramePadding, {0, std::min(inset, ImGui::GetStyle().FramePadding.y)});
+    ImGui::PushStyleVar(ImGuiStyleVar_FramePadding,
+                        {0, std::min(inset, ImGui::GetStyle().FramePadding.y)});
     const bool clicked = ImGui::Button(glyph, {side, side});
     ImGui::PopStyleVar();
-    return clicked;
-  }
-
-  auto icon_button(
-    ImStrv id, ImStrv glyph, ImStrv tooltip, bool selected, const OverlayStyle& style) -> bool
-  {
-    ImGui::PushID(id);
-    ImGui::PushStyleColor(ImGuiCol_Button, selected ? color::BLUE : 0u);
-    ImGui::PushStyleColor(
-      ImGuiCol_Text,
-      style.transparent_icons && !selected ? IM_COL32(239, 245, 255, 145) : color::TEXT);
-    const bool clicked = icon_button(glyph, ImGui::GetFrameHeight() + 4);
-    ImGui::PopStyleColor(2);
-    item_help(id, tooltip);
-    ImGui::PopID();
     return clicked;
   }
 
@@ -748,17 +749,16 @@ namespace renderlab::gui
     const auto mouse   = ImGui::GetMousePos();
     ImGui::SetNextWindowSize({2 * extent, 2 * extent});
     ImGui::SetNextWindowPos(
-      {vp->WorkPos.x +
-         std::clamp(
-           mouse.x - vp->WorkPos.x - extent, 0.f, std::max(0.f, vp->WorkSize.x - 2 * extent)),
-       vp->WorkPos.y +
-         std::clamp(
-           mouse.y - vp->WorkPos.y - extent, 0.f, std::max(0.f, vp->WorkSize.y - 2 * extent))},
+      {vp->WorkPos.x + std::clamp(mouse.x - vp->WorkPos.x - extent,
+                                  0.f,
+                                  std::max(0.f, vp->WorkSize.x - 2 * extent)),
+       vp->WorkPos.y + std::clamp(mouse.y - vp->WorkPos.y - extent,
+                                  0.f,
+                                  std::max(0.f, vp->WorkSize.y - 2 * extent))},
       ImGuiCond_Appearing);
-    if (!ImGui::BeginPopup(
-          id,
-          ImGuiWindowFlags_NoBackground | ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoScrollbar |
-            ImGuiWindowFlags_NoSavedSettings))
+    if (!ImGui::BeginPopup(id,
+                           ImGuiWindowFlags_NoBackground | ImGuiWindowFlags_NoMove |
+                             ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoSavedSettings))
     {
       return -1;
     }
@@ -796,8 +796,8 @@ namespace renderlab::gui
       draw->PathArcTo(center, radius, a, b, 24);
       draw->PathArcTo(center, inner, b, a, 12);
       draw->PathFillConcave(i == hovered ? color::BLUE : color::SURFACE);
-      ImVec2 point = {
-        center.x + .64f * radius * std::cos(angle), center.y + .64f * radius * std::sin(angle)};
+      ImVec2 point   = {center.x + .64f * radius * std::cos(angle),
+                        center.y + .64f * radius * std::sin(angle)};
       const auto ink = items[i].enabled ? color::TEXT : color::MUTED;
       if (*items[i].glyph)
       {

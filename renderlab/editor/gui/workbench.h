@@ -1,12 +1,6 @@
 #pragma once
+#include "app/gui.h"
 #include "gpu/render_graph.h"
-#include "tools.h"
-#include "widgets.h"
-
-namespace soul::app
-{
-  class Gui;
-}
 
 namespace renderlab
 {
@@ -21,13 +15,13 @@ namespace renderlab::gui
   {
     struct Source
     {
-      SearchPicker picker;
+      soul::app::Gui::SearchPicker picker;
       std::string name;
       int mip = 0, layer = 0;
     };
 
     Source a_, b_;
-    ImageView view_;
+    soul::app::Gui::ImageView view_;
     float exposure_            = 0;
     int channel_               = 0;
     soul::gpu::System* system_ = nullptr;
@@ -44,12 +38,13 @@ namespace renderlab::gui
 
   class Workbench
   {
-    Palette palette_;
+    soul::app::Gui::Palette palette_;
     bool requested_ = false;
 
   public:
     TextureViewer viewer;
-    void menu(EditorStore& store);
-    void commands(EditorStore& store, WorldTree& tree, bool& reset, bool& import_scene);
+    void menu(soul::app::Gui& gui, EditorStore& store);
+    void commands(
+      soul::app::Gui& gui, EditorStore& store, WorldTree& tree, bool& reset, bool& import_scene);
   };
 }

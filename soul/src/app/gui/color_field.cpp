@@ -9,7 +9,7 @@
 
 #include <imgui/imgui_internal.h>
 
-namespace renderlab::gui
+namespace soul::app::widgets
 {
   namespace
   {
@@ -43,12 +43,10 @@ namespace renderlab::gui
     {
       auto text = hex_text(rgb);
       ImGui::SetNextItemWidth(-1);
-      if (
-        ImGui::InputText(
-          "##hex",
-          text.data(),
-          text.size(),
-          ImGuiInputTextFlags_AutoSelectAll | ImGuiInputTextFlags_CharsUppercase))
+      if (ImGui::InputText("##hex",
+                           text.data(),
+                           text.size(),
+                           ImGuiInputTextFlags_AutoSelectAll | ImGuiInputTextFlags_CharsUppercase))
       {
         std::string_view digits(text.data());
         if (digits.starts_with('#'))
@@ -60,10 +58,9 @@ namespace renderlab::gui
         const auto result = std::from_chars(digits.data(), end, value, 16);
         if (digits.size() == 6 && result.ec == std::errc{} && result.ptr == end)
         {
-          rgb = {
-            float(value >> 16) / 255.f,
-            float((value >> 8) & 255) / 255.f,
-            float(value & 255) / 255.f};
+          rgb = {float(value >> 16) / 255.f,
+                 float((value >> 8) & 255) / 255.f,
+                 float(value & 255) / 255.f};
         }
       }
       ImGui::SetItemTooltip("Enter or paste #RRGGBB");
@@ -117,9 +114,8 @@ namespace renderlab::gui
         const float y = std::clamp((vertex.pos.y - pos.y) / size.y, 0.f, 1.f);
         vertex.col    = ImU32(y * (vertex.col >> IM_COL32_A_SHIFT)) << IM_COL32_A_SHIFT;
       }
-      const ImVec2 cursor =
-        pos +
-        ImVec2(std::clamp(hsv[1], 0.f, 1.f) * width, (1 - std::clamp(hsv[2], 0.f, 1.f)) * size.y);
+      const ImVec2 cursor = pos + ImVec2(std::clamp(hsv[1], 0.f, 1.f) * width,
+                                         (1 - std::clamp(hsv[2], 0.f, 1.f)) * size.y);
       marker(draw, cursor, em * .37f, tint(rgb_from_hsv(hsv)));
 
       for (int i = 0; i < 6; ++i)
@@ -127,13 +123,12 @@ namespace renderlab::gui
         const auto corners = i == 0   ? ImDrawFlags_RoundCornersLeft
                              : i == 5 ? ImDrawFlags_RoundCornersRight
                                       : ImDrawFlags_RoundCornersNone;
-        gradient(
-          draw,
-          bar + ImVec2(width * i / 6, em * .2f),
-          bar + ImVec2(width * (i + 1) / 6, em * .8f),
-          tint(rgb_from_hsv({i / 6.f, 1, 1})),
-          tint(rgb_from_hsv({(i + 1) / 6.f, 1, 1})),
-          corners);
+        gradient(draw,
+                 bar + ImVec2(width * i / 6, em * .2f),
+                 bar + ImVec2(width * (i + 1) / 6, em * .8f),
+                 tint(rgb_from_hsv({i / 6.f, 1, 1})),
+                 tint(rgb_from_hsv({(i + 1) / 6.f, 1, 1})),
+                 corners);
       }
       marker(draw, bar + ImVec2(hsv[0] * width, em * .5f), em * .42f, pure);
       return before != hsv;
@@ -160,24 +155,21 @@ namespace renderlab::gui
         const char* format = hsv ? (i == 0 ? "%.1f\xc2\xb0" : "%.1f%%") : "%.3f";
         float v            = values[i] * scale;
         auto* draw         = ImGui::GetWindowDrawList();
-        draw->AddRectFilled(
-          pos,
-          pos + ImVec2(width, ImGui::GetFrameHeight()),
-          ImGui::GetColorU32(color::SURFACE),
-          ImGui::GetStyle().FrameRounding);
+        draw->AddRectFilled(pos,
+                            pos + ImVec2(width, ImGui::GetFrameHeight()),
+                            ImGui::GetColorU32(color::SURFACE),
+                            ImGui::GetStyle().FrameRounding);
         const char* letters = hsv ? "HSV" : "RGB";
-        draw->AddText(
-          pos + ImVec2(7, ImGui::GetStyle().FramePadding.y),
-          ImGui::GetColorU32(hsv ? color::MUTED : color::AXIS[i]),
-          ImStrv(letters + i, letters + i + 1));
+        draw->AddText(pos + ImVec2(7, ImGui::GetStyle().FramePadding.y),
+                      ImGui::GetColorU32(hsv ? color::MUTED : color::AXIS[i]),
+                      ImStrv(letters + i, letters + i + 1));
         ImGui::Dummy({chip, ImGui::GetFrameHeight()});
         ImGui::SameLine(0, 0);
         ImGui::PushStyleColor(ImGuiCol_FrameBg, 0u);
         ImGui::SetNextItemWidth(std::max(1.f, width - chip));
-        if (
-          ImGui::DragFloat(
-            "##channel", &v, scale / 255.f, 0, scale, format, ImGuiSliderFlags_AlwaysClamp) &&
-          std::isfinite(v))
+        if (ImGui::DragFloat(
+              "##channel", &v, scale / 255.f, 0, scale, format, ImGuiSliderFlags_AlwaysClamp) &&
+            std::isfinite(v))
         {
           values[i] = v / scale;
         }
@@ -209,8 +201,8 @@ namespace renderlab::gui
       ImGui::TextUnformatted(ImStrv(label.Begin, ImGui::FindRenderedTextEnd(label)));
       const float swatch_width = h * 1.35f;
       const float arrow_width  = ImGui::GetFontSize();
-      ImGui::SameLine(
-        ImGui::GetStyle().WindowPadding.x + width - 2 * swatch_width - arrow_width - 8);
+      ImGui::SameLine(ImGui::GetStyle().WindowPadding.x + width - 2 * swatch_width - arrow_width -
+                      8);
       constexpr auto flags =
         ImGuiColorEditFlags_NoAlpha | ImGuiColorEditFlags_NoTooltip | ImGuiColorEditFlags_NoBorder;
       const auto swatch = [&](const char* id, const Triple& c)
@@ -293,16 +285,15 @@ namespace renderlab::gui
     }
     const auto text          = hex_text(rgb);
     const float text_width   = ImGui::CalcTextSize(text.data()).x;
-    const float swatch_width = std::min(
-      std::max(1.f, width - 8.f), std::clamp(width - text_width - h - 16, h * .8f, h * 2.5f));
-    auto* draw = ImGui::GetWindowDrawList();
+    const float swatch_width = std::min(std::max(1.f, width - 8.f),
+                                        std::clamp(width - text_width - h - 16, h * .8f, h * 2.5f));
+    auto* draw               = ImGui::GetWindowDrawList();
     draw->AddRectFilled(pos + ImVec2(4, 4), pos + ImVec2(swatch_width + 4, h - 4), tint(rgb), 3);
     if (width >= swatch_width + text_width + h + 10)
     {
-      draw->AddText(
-        pos + ImVec2(swatch_width + 11, ImGui::GetStyle().FramePadding.y),
-        ImGui::GetColorU32(color::TEXT),
-        text.data());
+      draw->AddText(pos + ImVec2(swatch_width + 11, ImGui::GetStyle().FramePadding.y),
+                    ImGui::GetColorU32(color::TEXT),
+                    text.data());
     }
     if (width >= swatch_width + h + 8)
     {
@@ -333,10 +324,10 @@ namespace renderlab::gui
       {
         ImGui::SetNextWindowPos(
           {left,
-           std::clamp(
-             pos.y - h,
-             viewport->WorkPos.y,
-             viewport->WorkPos.y + std::max(0.f, viewport->WorkSize.y - popup_width - 72))},
+           std::clamp(pos.y - h,
+                      viewport->WorkPos.y,
+                      viewport->WorkPos.y +
+                        std::max(0.f, viewport->WorkSize.y - popup_width - 72))},
           ImGuiCond_Appearing);
       }
       const auto id = ImGui::GetID("picker");

@@ -1,0 +1,11 @@
+set(SOUL_GUI_SOURCES
+    ${CMAKE_CURRENT_LIST_DIR}/widgets.cpp
+    ${CMAKE_CURRENT_LIST_DIR}/controls.cpp
+    ${CMAKE_CURRENT_LIST_DIR}/color_field.cpp
+    ${CMAKE_CURRENT_LIST_DIR}/overlay.cpp
+    ${CMAKE_CURRENT_LIST_DIR}/coordinates.cpp
+    ${CMAKE_CURRENT_LIST_DIR}/scene_tree.cpp
+    ${CMAKE_CURRENT_LIST_DIR}/gizmo.cpp
+    ${CMAKE_CURRENT_LIST_DIR}/viewport.cpp
+    ${CMAKE_CURRENT_LIST_DIR}/workspace.cpp
+    ${CMAKE_CURRENT_LIST_DIR}/tools.cpp)

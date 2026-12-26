@@ -43,7 +43,7 @@ namespace renderlab
         }
         gui->end_menu();
       }
-      tools.menu(*store_);
+      tools.menu(*gui, *store_);
       if (gui->begin_menu("Setting"_str))
       {
         reset_layout = gui->menu_item("Reset workspace"_str);
@@ -57,7 +57,7 @@ namespace renderlab
     }
 
     bool import_scene = false;
-    tools.commands(*store_, tree, reset_layout, import_scene);
+    tools.commands(*gui, *store_, tree, reset_layout, import_scene);
     if (import_scene) action = ACTION_IMPORT_GLTF;
 
     if (gui->begin_popup_modal("Import GLTF"_str))

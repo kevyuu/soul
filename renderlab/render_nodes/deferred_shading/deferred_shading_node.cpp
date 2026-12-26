@@ -1,7 +1,6 @@
 #include "deferred_shading_node.h"
 
 #include "app/gui.h"
-#include "editor/gui/widgets.h"
 #include "core/not_null.h"
 #include "core/type.h"
 #include "gpu/render_graph.h"
@@ -121,10 +120,10 @@ namespace renderlab
     return outputs;
   }
 
-  void DeferredShadingNode::on_gui_render(NotNull<app::Gui*>)
+  void DeferredShadingNode::on_gui_render(NotNull<app::Gui*> gui)
   {
-    gui::property("Indirect Diffuse Intensity", indirect_diffuse_intensity_);
-    gui::property("Indirect Specular Intensity", indirect_specular_intensity_);
+    gui->property("Indirect Diffuse Intensity"_str, &indirect_diffuse_intensity_);
+    gui->property("Indirect Specular Intensity"_str, &indirect_specular_intensity_);
   }
 
   auto DeferredShadingNode::get_gui_label() const -> CompStr

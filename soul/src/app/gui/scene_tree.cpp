@@ -8,21 +8,20 @@
 
 #include "widgets.h"
 
-namespace renderlab::gui
+namespace soul::app::widgets
 {
   namespace
   {
     auto matches(std::string_view name, std::string_view query) -> bool
     {
-      return query.empty() || std::search(
-                                name.begin(),
-                                name.end(),
-                                query.begin(),
-                                query.end(),
-                                [](unsigned char a, unsigned char b)
-                                {
-                                  return std::tolower(a) == std::tolower(b);
-                                }) != name.end();
+      return query.empty() || std::search(name.begin(),
+                                          name.end(),
+                                          query.begin(),
+                                          query.end(),
+                                          [](unsigned char a, unsigned char b)
+                                          {
+                                            return std::tolower(a) == std::tolower(b);
+                                          }) != name.end();
     }
 
     auto button(const char* glyph, const char* hint, float size) -> bool
@@ -68,9 +67,8 @@ namespace renderlab::gui
       }
       int result          = -1;
       const auto* payload = ImGui::GetDragDropPayload();
-      if (
-        payload && payload->IsDataType("RenderLabEntity") &&
-        payload->DataSize == sizeof(DraggedEntity))
+      if (payload && payload->IsDataType("SoulSceneRow") &&
+          payload->DataSize == sizeof(DraggedEntity))
       {
         const auto& source = *static_cast<const DraggedEntity*>(payload->Data);
         const auto it      = std::ranges::find(rows, source.key, &SceneRow::key);
@@ -82,7 +80,7 @@ namespace renderlab::gui
           {
             ancestor = rows[ancestor].parent;
           }
-          if (ancestor < 0 && ImGui::AcceptDragDropPayload("RenderLabEntity"))
+          if (ancestor < 0 && ImGui::AcceptDragDropPayload("SoulSceneRow"))
           {
             result = index;
           }
@@ -101,8 +99,10 @@ namespace renderlab::gui
     name_.resize(name_.size() + 256, 0);
   }
 
-  auto SceneTree::toolbar(
-    std::span<const SceneRow> rows, int selected, bool editable, TreeAction& action) -> bool
+  auto SceneTree::toolbar(std::span<const SceneRow> rows,
+                          int selected,
+                          bool editable,
+                          TreeAction& action) -> bool
   {
     const float h       = ImGui::GetFrameHeight();
     const bool can_edit = editable && selected >= 0 && rows[selected].parent >= 0;
@@ -118,12 +118,11 @@ namespace renderlab::gui
     {
       ImGui::SetKeyboardFocusHere();
     }
-    ImGui::InputTextWithHint(
-      "##query",
-      "\xee\xa2\xb6   Search scene",
-      search_,
-      sizeof(search_),
-      ImGuiInputTextFlags_EscapeClearsAll);
+    ImGui::InputTextWithHint("##query",
+                             "\xee\xa2\xb6   Search scene",
+                             search_,
+                             sizeof(search_),
+                             ImGuiInputTextFlags_EscapeClearsAll);
     if (clear)
     {
       ImGui::SameLine();
@@ -182,9 +181,8 @@ namespace renderlab::gui
     {
       ImGui::SameLine();
       ImGui::BeginDisabled(!can_edit);
-      if (
-        button("\xee\xa4\xae", "Delete selected entity and children", h) ||
-        (can_edit && focused && ImGui::IsKeyPressed(ImGuiKey_Delete)))
+      if (button("\xee\xa4\xae", "Delete selected entity and children", h) ||
+          (can_edit && focused && ImGui::IsKeyPressed(ImGuiKey_Delete)))
       {
         ImGui::OpenPopup("Delete entity?");
       }
@@ -200,10 +198,9 @@ namespace renderlab::gui
       {
         if (can_edit)
         {
-          ImGui::Text(
-            "Delete %.*s and its children?",
-            int(rows[selected].name.size()),
-            rows[selected].name.data());
+          ImGui::Text("Delete %.*s and its children?",
+                      int(rows[selected].name.size()),
+                      rows[selected].name.data());
           if (ImGui::Button("Delete"))
           {
             action = {TreeAction::REMOVE, selected};
@@ -285,14 +282,13 @@ namespace renderlab::gui
     return focus_row;
   }
 
-  void SceneTree::draw_row(
-    std::span<const SceneRow> rows,
-    int n,
-    int selected,
-    bool editable,
-    ImGuiID tree_id,
-    ImGuiStorage& storage,
-    TreeAction& action)
+  void SceneTree::draw_row(std::span<const SceneRow> rows,
+                           int n,
+                           int selected,
+                           bool editable,
+                           ImGuiID tree_id,
+                           ImGuiStorage& storage,
+                           TreeAction& action)
   {
     const bool filtered = search_[0] || filter_.has_value();
     const int count     = int(rows.size());
@@ -322,12 +318,11 @@ namespace renderlab::gui
         ImGui::SetKeyboardFocusHere();
       }
       focus_name_ = false;
-      if (
-        ImGui::InputText(
-          "##name",
-          name_.data(),
-          name_.size(),
-          ImGuiInputTextFlags_EnterReturnsTrue | ImGuiInputTextFlags_AutoSelectAll))
+      if (ImGui::InputText("##name",
+                           name_.data(),
+                           name_.size(),
+                           ImGuiInputTextFlags_EnterReturnsTrue |
+                             ImGuiInputTextFlags_AutoSelectAll))
       {
         const std::string_view name(name_.data());
         if (name.find_first_not_of(" \t") != std::string_view::npos && name != row.name)
@@ -343,11 +338,10 @@ namespace renderlab::gui
       return;
     }
     ImGui::PushStyleColor(ImGuiCol_Header, IM_COL32(42, 75, 132, 255));
-    const bool clicked = ImGui::Selectable(
-      "##row",
-      active,
-      ImGuiSelectableFlags_AllowDoubleClick,
-      {std::max(1.f, end - origin.x), line});
+    const bool clicked = ImGui::Selectable("##row",
+                                           active,
+                                           ImGuiSelectableFlags_AllowDoubleClick,
+                                           {std::max(1.f, end - origin.x), line});
     ImGui::PopStyleColor();
     const bool hovered  = ImGui::IsItemHovered();
     const bool on_arrow = ImGui::IsMouseHoveringRect({x, origin.y}, {x + step, origin.y + line});
@@ -364,10 +358,9 @@ namespace renderlab::gui
 
     if (active && row.visible.has_value())
     {
-      draw->AddRectFilled(
-        {end, origin.y},
-        {end + line, origin.y + line},
-        ImGui::GetColorU32(IM_COL32(42, 75, 132, 255)));
+      draw->AddRectFilled({end, origin.y},
+                          {end + line, origin.y + line},
+                          ImGui::GetColorU32(IM_COL32(42, 75, 132, 255)));
     }
     if (editable)
     {
@@ -405,7 +398,7 @@ namespace renderlab::gui
         if (ImGui::BeginDragDropSource())
         {
           const DraggedEntity source{tree_id, row.key};
-          ImGui::SetDragDropPayload("RenderLabEntity", &source, sizeof(source));
+          ImGui::SetDragDropPayload("SoulSceneRow", &source, sizeof(source));
           ImGui::Text("Move %.*s", int(row.name.size()), row.name.data());
           ImGui::EndDragDropSource();
         }
@@ -422,10 +415,9 @@ namespace renderlab::gui
     }
     if (arrow)
     {
-      draw->AddText(
-        {x, origin.y + 4},
-        ImGui::GetColorU32(hovered && on_arrow ? color::TEXT : color::MUTED),
-        state.open ? "\xee\x8c\x93" : "\xee\x8c\x95");
+      draw->AddText({x, origin.y + 4},
+                    ImGui::GetColorU32(hovered && on_arrow ? color::TEXT : color::MUTED),
+                    state.open ? "\xee\x8c\x93" : "\xee\x8c\x95");
     }
     const auto badge = icon(row.kind, state.open);
     const bool dim   = (!state.match || !row.visible.value_or(true)) && !active;
@@ -460,11 +452,9 @@ namespace renderlab::gui
     if (row.visible.has_value())
     {
       ImGui::SameLine(0, 0);
-      if (
-        button(
-          *row.visible ? "\xee\xa3\xb4###visible" : "\xee\xa3\xb5###visible",
-          *row.visible ? "Hide mesh" : "Show mesh",
-          line))
+      if (button(*row.visible ? "\xee\xa3\xb4###visible" : "\xee\xa3\xb5###visible",
+                 *row.visible ? "Hide mesh" : "Show mesh",
+                 line))
       {
         action = {TreeAction::VISIBILITY, i};
       }

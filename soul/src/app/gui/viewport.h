@@ -3,7 +3,7 @@
 #include "gizmo.h"
 #include "widgets.h"
 
-namespace renderlab::gui
+namespace soul::app::widgets
 {
   struct ViewportTools
   {

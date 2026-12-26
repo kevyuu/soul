@@ -1,6 +1,6 @@
 #pragma once
+#include "app/gui.h"
 #include "handles.h"
-#include "widgets.h"
 
 namespace renderlab
 {
@@ -10,10 +10,10 @@ namespace renderlab
   {
     class MaterialInspector
     {
-      SearchPicker picker_;
+      soul::app::Gui::SearchPicker picker_;
 
     public:
-      void draw(EditorStore& store, EntityId entity);
+      void draw(soul::app::Gui& gui, EditorStore& store, EntityId entity);
     };
   }
 }

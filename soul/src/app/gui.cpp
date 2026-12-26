@@ -1101,6 +1101,60 @@ namespace soul::app
     ImGui::End();
   }
 
+  auto Gui::begin_tool_window(StringView label, NotNull<b8*> open, vec2f32 size) -> b8
+  {
+    ImGui::SetNextWindowSize(size, ImGuiCond_FirstUseEver);
+    return ImGui::Begin(label, open.get(), ImGuiWindowFlags_NoScrollWithMouse);
+  }
+
+  auto Gui::begin_item_popup(StringView id) -> b8
+  {
+    return ImGui::BeginPopupContextItem(id);
+  }
+
+  auto Gui::menu_item(StringView label, StringView shortcut, b8 selected) -> b8
+  {
+    return ImGui::MenuItem(label, shortcut, selected);
+  }
+
+  void Gui::focus_window(const char* name)
+  {
+    ImGui::SetWindowFocus(name);
+  }
+
+  void Gui::push_id(u64 id)
+  {
+    ImGui::PushID(reinterpret_cast<const void*>(id));
+  }
+
+  auto Gui::get_font_size() const -> f32
+  {
+    return ImGui::GetFontSize();
+  }
+
+  auto Gui::get_text_line_height_with_spacing() const -> f32
+  {
+    return ImGui::GetTextLineHeightWithSpacing();
+  }
+
+  auto Gui::small_button_right(StringView label) -> b8
+  {
+    const float width = ImGui::CalcTextSize(label).x + 2 * ImGui::GetStyle().FramePadding.x;
+    ImGui::SetCursorPosX(ImGui::GetCursorPosX() +
+                         std::max(0.f, ImGui::GetContentRegionAvail().x - width));
+    return ImGui::SmallButton(label);
+  }
+
+  auto Gui::stored_int(StringView id) const -> i32
+  {
+    return ImGui::GetStateStorage()->GetInt(ImGui::GetID(id));
+  }
+
+  void Gui::store_int(StringView id, i32 value)
+  {
+    ImGui::GetStateStorage()->SetInt(ImGui::GetID(id), value);
+  }
+
   auto Gui::begin_child_window(
     StringView label, vec2f32 size, ChildWindowFlags child_window_flags, WindowFlags window_flags)
     -> b8

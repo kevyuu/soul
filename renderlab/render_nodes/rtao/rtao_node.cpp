@@ -5,7 +5,6 @@
 #include "rtao.shared.hlsl"
 
 #include "app/gui.h"
-#include "editor/gui/widgets.h"
 #include "core/not_null.h"
 #include "core/type.h"
 #include "gpu/render_graph.h"
@@ -407,10 +406,10 @@ namespace renderlab
     return outputs;
   }
 
-  void RtaoNode::on_gui_render(NotNull<app::Gui*>)
+  void RtaoNode::on_gui_render(NotNull<app::Gui*> gui)
   {
-    gui::property("Trace Normal Bias", bias_);
-    gui::property("Alpha", alpha_);
+    gui->property("Trace Normal Bias"_str, &bias_);
+    gui->property("Alpha"_str, &alpha_);
   }
 
   auto RtaoNode::get_gui_label() const -> CompStr

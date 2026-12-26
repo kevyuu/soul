@@ -12,7 +12,7 @@ namespace renderlab
   {
     if (gui->begin_window(LABEL, vec2f32(1400, 1040), vec2f32(20, 40)))
     {
-      tree_.draw(*store_);
+      tree_.draw(*gui, *store_);
     }
     gui->end_window();
   }

@@ -10,7 +10,7 @@
 #include "transform_math.h"
 #include "widgets.h"
 
-namespace renderlab::gui
+namespace soul::app::widgets
 {
   namespace
   {
@@ -62,9 +62,8 @@ namespace renderlab::gui
       const float offset = radius + 42;
       const float y =
         center.y + offset + box.y < max.y ? center.y + offset : center.y - offset - box.y;
-      const ImVec2 pos(
-        std::clamp(center.x - box.x * .5f, min.x, max.x - box.x),
-        std::clamp(y, min.y, max.y - box.y));
+      const ImVec2 pos(std::clamp(center.x - box.x * .5f, min.x, max.x - box.x),
+                       std::clamp(y, min.y, max.y - box.y));
       draw->AddRectFilled(pos, pos + box, IM_COL32(14, 17, 23, 230), 6);
       draw->AddRect(pos, pos + box, IM_COL32(255, 255, 255, 48), 6);
       draw->AddText(pos + pad, color::TEXT, text);
@@ -178,15 +177,14 @@ namespace renderlab::gui
       }
     };
 
-    void paint_axis(
-      ImDrawList* draw,
-      ImVec2 center,
-      ImVec2 axis,
-      float radius,
-      int index,
-      Tool tool,
-      ImU32 ink,
-      bool hot)
+    void paint_axis(ImDrawList* draw,
+                    ImVec2 center,
+                    ImVec2 axis,
+                    float radius,
+                    int index,
+                    Tool tool,
+                    ImU32 ink,
+                    bool hot)
     {
       const ImVec2 side(-axis.y, axis.x);
       const auto tip    = center + axis * radius;
@@ -338,14 +336,13 @@ namespace renderlab::gui
     }
   };
 
-  auto Gizmo::draw(
-    ImStrv id,
-    ImVec2 min,
-    ImVec2 size,
-    Matrix vp,
-    std::span<float, 16> world,
-    Tool tool,
-    const GizmoSettings& settings) -> bool
+  auto Gizmo::draw(ImStrv id,
+                   ImVec2 min,
+                   ImVec2 size,
+                   Matrix vp,
+                   std::span<float, 16> world,
+                   Tool tool,
+                   const GizmoSettings& settings) -> bool
   {
     const auto widget = ImGui::GetID(id);
     if (ImGui::GetActiveID() != widget)
@@ -436,14 +433,13 @@ namespace renderlab::gui
         {
           next[4 * i + 3] += u.world[i] * amount.x + v.world[i] * amount.y;
         }
-        std::snprintf(
-          text,
-          sizeof(text),
-          "%c  %+.3f    %c  %+.3f",
-          'X' + (axis_ + 1) % 3,
-          amount.x,
-          'X' + (axis_ + 2) % 3,
-          amount.y);
+        std::snprintf(text,
+                      sizeof(text),
+                      "%c  %+.3f    %c  %+.3f",
+                      'X' + (axis_ + 1) % 3,
+                      amount.x,
+                      'X' + (axis_ + 2) % 3,
+                      amount.y);
       } else
       {
         const float denominator = length(axis.pixels) - drag * axis.perspective;

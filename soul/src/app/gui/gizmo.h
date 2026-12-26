@@ -5,7 +5,7 @@
 
 #include <imgui/imgui.h>
 
-namespace renderlab::gui
+namespace soul::app::widgets
 {
   enum class Tool
   {
@@ -49,13 +49,12 @@ namespace renderlab::gui
       return handle_ != Handle::NONE;
     }
 
-    auto draw(
-      ImStrv id,
-      ImVec2 min,
-      ImVec2 size,
-      std::span<const float, 16> view_projection,
-      std::span<float, 16> world,
-      Tool tool,
-      const GizmoSettings& settings = {}) -> bool;
+    auto draw(ImStrv id,
+              ImVec2 min,
+              ImVec2 size,
+              std::span<const float, 16> view_projection,
+              std::span<float, 16> world,
+              Tool tool,
+              const GizmoSettings& settings = {}) -> bool;
   };
 }

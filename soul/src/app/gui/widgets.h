@@ -1,11 +1,25 @@
 #pragma once
 
+#include "tools.h"
+#include "types.h"
+
 #include <span>
 
 #include <imgui/imgui.h>
 
-namespace renderlab::gui
+namespace soul::app::widgets
 {
+  struct ToolRenderer
+  {
+    static auto command_palette(Palette& palette, bool open, std::span<const Command> actions)
+      -> int;
+    static auto activity_panel(Activity& activity,
+                               const char* status,
+                               float progress,
+                               bool cancellable) -> Activity::Action;
+    static void image_interaction(ImageView& view, bool compare);
+  };
+
   namespace color
   {
     inline constexpr ImU32 PANEL   = IM_COL32(25, 27, 33, 255);
@@ -20,6 +34,54 @@ namespace renderlab::gui
 
   void apply_theme();
 
+  auto section(ImStrv label, ImStrv glyph, SectionState initial = SectionState::COLLAPSED) -> bool;
+  auto color_field(ImStrv label, std::span<float, 3> rgb) -> bool;
+
+  struct Choice
+  {
+    ImStrv label;
+    ImTextureID texture{};
+    ImU32 tint  = IM_COL32_WHITE;
+    bool sphere = false;
+  };
+
+  auto search_results(SearchState& state, std::span<const Choice> options, int& selected) -> bool;
+
+  struct SearchPicker : SearchState
+  {
+    auto draw(ImStrv label, std::span<const Choice> options, int& selected) -> bool;
+  };
+
+  auto segments(ImStrv id, std::span<const char* const> labels, int& selected, float width) -> bool;
+
+  void timing_bars(std::span<const PassTiming> passes);
+
+  auto begin_dropdown(ImStrv label,
+                      ImStrv preview,
+                      float min_field_em   = 7.f,
+                      const Choice* choice = nullptr) -> bool;
+  auto dropdown_option(ImStrv label,
+                       bool selected,
+                       const Choice* choice = nullptr,
+                       bool highlighted     = false) -> bool;
+  void end_dropdown();
+  void draw_field_chevron(ImDrawList* draw, ImVec2 end, bool open, bool hovered);
+
+  auto property_label(ImStrv label, float min_field_em = 7.f) -> float;
+  auto property(ImStrv label, float& value) -> bool;
+  auto property(ImStrv label, int& value) -> bool;
+  auto property(ImStrv label, bool& value) -> bool;
+  auto property_range(ImStrv label, int& value, int low, int high) -> bool;
+  auto property_range(
+    ImStrv label, float& value, float low, float high, const char* format = "%.3f") -> bool;
+  void property_text(ImStrv label, ImStrv value);
+
+  auto slider(ImStrv label, float& value, float low, float high, const char* format = "%.2f")
+    -> bool;
+
+  auto icon_button(ImStrv glyph, float side) -> bool;
+  auto pie_menu(ImStrv id, std::span<const PieItem> items) -> int;
+
   namespace section_icon
   {
     inline constexpr auto LOCAL    = "\xee\xa2\x9f";
@@ -32,58 +94,7 @@ namespace renderlab::gui
     inline constexpr auto KEYBOARD = "\xee\x8c\x92";
   }
 
-  enum class SectionState
-  {
-    COLLAPSED,
-    EXPANDED,
-    EMPTY
-  };
-  auto section(ImStrv label, ImStrv glyph, SectionState initial = SectionState::COLLAPSED) -> bool;
-  auto color_field(ImStrv label, std::span<float, 3> rgb) -> bool;
-
-  struct Choice
-  {
-    ImStrv label;
-    ImTextureID texture{};
-    ImU32 tint    = IM_COL32_WHITE;
-    bool material = false;
-  };
-
-  struct SearchPicker
-  {
-    char query[128]{};
-    int cursor = 0;
-    auto draw(ImStrv label, std::span<const Choice> options, int& selected) -> bool;
-    auto results(std::span<const Choice> options, int& selected) -> bool;
-  };
-
-  auto segments(ImStrv id, std::span<const char* const> labels, int& selected, float width) -> bool;
-
-  struct PassTiming
-  {
-    ImStrv name;
-    float milliseconds;
-  };
-
-  void timing_bars(std::span<const PassTiming> passes);
-
-  auto begin_dropdown(
-    ImStrv label, ImStrv preview, float min_field_em = 7.f, const Choice* choice = nullptr) -> bool;
-  auto dropdown_option(
-    ImStrv label, bool selected, const Choice* choice = nullptr, bool highlighted = false) -> bool;
-  void end_dropdown();
-  void draw_field_chevron(ImDrawList* draw, ImVec2 end, bool open, bool hovered);
-
-  auto property_label(ImStrv label, float min_field_em = 7.f) -> float;
-  auto property(ImStrv label, float& value) -> bool;
-  auto property(ImStrv label, int& value) -> bool;
-  auto property(ImStrv label, bool& value) -> bool;
-  auto property_range(ImStrv label, int& value, int low, int high) -> bool;
-  auto property_range(ImStrv label, float& value, float low, float high) -> bool;
-  void property_text(ImStrv label, ImStrv value);
-
-  auto slider(ImStrv label, float& value, float low, float high, const char* format = "%.2f")
-    -> bool;
+  void item_help(ImStrv heading, ImStrv detail, ImStrv shortcut = "");
 
   struct OverlayStyle
   {
@@ -93,25 +104,8 @@ namespace renderlab::gui
 
   auto begin_overlay(ImStrv id, ImVec2 position, ImVec2 size, const OverlayStyle& style) -> bool;
   void end_overlay();
-  auto icon_button(ImStrv glyph, float side) -> bool;
   auto icon_button(
     ImStrv id, ImStrv glyph, ImStrv tooltip, bool selected, const OverlayStyle& style) -> bool;
-
-  struct PieItem
-  {
-    const char* label;
-    const char* glyph = "";
-    bool enabled      = true;
-  };
-
-  auto pie_menu(ImStrv id, std::span<const PieItem> items) -> int;
-
-  struct Workspace
-  {
-    std::span<const char* const> viewports;
-    std::span<const char* const> hierarchy;
-    std::span<const char* const> inspectors;
-  };
 
   void dock_workspace(ImGuiID id, const Workspace& windows, bool reset = false);
 }

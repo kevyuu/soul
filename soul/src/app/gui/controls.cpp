@@ -9,7 +9,7 @@
 
 #include <imgui/imgui_internal.h>
 
-namespace renderlab::gui
+namespace soul::app::widgets
 {
   auto segments(ImStrv id, std::span<const char* const> labels, int& selected, float width) -> bool
   {
@@ -48,18 +48,16 @@ namespace renderlab::gui
         ImGui::IsItemHovered() || (ImGui::IsItemFocused() && ImGui::GetIO().NavVisible);
       if (selected == i || hot)
       {
-        draw->AddRectFilled(
-          min + ImVec2(2, 2),
-          max - ImVec2(2, 2),
-          ImGui::GetColorU32(selected == i ? color::BLUE : color::LINE),
-          radius - 1);
+        draw->AddRectFilled(min + ImVec2(2, 2),
+                            max - ImVec2(2, 2),
+                            ImGui::GetColorU32(selected == i ? color::BLUE : color::LINE),
+                            radius - 1);
       }
       const auto size = ImGui::CalcTextSize(labels[i]);
       draw->PushClipRect(min, max, true);
-      draw->AddText(
-        (min + max - size) * .5f,
-        ImGui::GetColorU32(selected == i || hot ? color::TEXT : color::MUTED),
-        labels[i]);
+      draw->AddText((min + max - size) * .5f,
+                    ImGui::GetColorU32(selected == i || hot ? color::TEXT : color::MUTED),
+                    labels[i]);
       draw->PopClipRect();
       if (size.x > max.x - min.x - 4)
       {
@@ -82,15 +80,16 @@ namespace renderlab::gui
     {
       return false;
     }
-    const bool changed = results(options, selected);
+    const bool changed = search_results(*this, options, selected);
     end_dropdown();
     return changed;
   }
 
-  auto SearchPicker::results(std::span<const Choice> options, int& selected) -> bool
+  auto search_results(SearchState& state, std::span<const Choice> options, int& selected) -> bool
   {
-    const int before     = selected;
-    const bool appearing = ImGui::IsWindowAppearing();
+    auto& [query, cursor] = state;
+    const int before      = selected;
+    const bool appearing  = ImGui::IsWindowAppearing();
     if (appearing)
     {
       query[0] = 0;
@@ -109,16 +108,14 @@ namespace renderlab::gui
     for (int i = 0; i < int(options.size()); ++i)
     {
       const auto name = options[i].label;
-      if (
-        needle.empty() || std::search(
-                            name.Begin,
-                            name.End,
-                            needle.begin(),
-                            needle.end(),
-                            [](unsigned char a, unsigned char b)
-                            {
-                              return std::tolower(a) == std::tolower(b);
-                            }) != name.End)
+      if (needle.empty() || std::search(name.Begin,
+                                        name.End,
+                                        needle.begin(),
+                                        needle.end(),
+                                        [](unsigned char a, unsigned char b)
+                                        {
+                                          return std::tolower(a) == std::tolower(b);
+                                        }) != name.End)
       {
         matches.push_back(i);
       }
@@ -148,9 +145,8 @@ namespace renderlab::gui
           const int index = matches[i];
           ImGui::PushID(index);
           const auto& item = options[index];
-          if (
-            dropdown_option(item.label, index == selected, &item, i == cursor) ||
-            (enter && i == cursor))
+          if (dropdown_option(item.label, index == selected, &item, i == cursor) ||
+              (enter && i == cursor))
           {
             selected = index;
             ImGui::CloseCurrentPopup();
@@ -181,8 +177,10 @@ namespace renderlab::gui
     {
       ImGui::TextDisabled("Waiting for GPU timestamps");
     }
-    for (const auto& [name, ms] : passes)
+    for (const auto& [title, ms] : passes)
     {
+      const ImStrv name =
+        title.empty() ? ImStrv("") : ImStrv(title.data(), title.data() + title.size());
       const float w = std::max(1.f, ImGui::GetContentRegionAvail().x);
       const float h = ImGui::GetTextLineHeight();
       const auto p  = ImGui::GetCursorScreenPos();
@@ -211,11 +209,10 @@ namespace renderlab::gui
       draw->AddRectFilled(bar, bar + ImVec2(w, 4), ImGui::GetColorU32(color::LINE), 2);
       if (valid && ms > 0)
       {
-        draw->AddRectFilled(
-          bar,
-          bar + ImVec2(w * (ms / peak), 4),
-          ImGui::GetColorU32(ms == peak ? color::AXIS[2] : color::BLUE),
-          2);
+        draw->AddRectFilled(bar,
+                            bar + ImVec2(w * (ms / peak), 4),
+                            ImGui::GetColorU32(ms == peak ? color::AXIS[2] : color::BLUE),
+                            2);
       }
       ImGui::SetItemTooltip("%.*s\n%s", name.length(), name.Begin, text);
     }

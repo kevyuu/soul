@@ -1,7 +1,7 @@
 #pragma once
 
+#include "app/gui.h"
 #include "handles.h"
-#include "scene_tree.h"
 
 namespace renderlab
 {
@@ -9,9 +9,11 @@ namespace renderlab
 
   namespace gui
   {
+    using SceneRow = soul::app::Gui::SceneRow;
+
     class WorldTree
     {
-      SceneTree tree_;
+      soul::app::Gui::SceneTree tree_;
       std::vector<SceneRow> rows_;
       std::vector<EntityId> entities_;
 
@@ -28,12 +30,12 @@ namespace renderlab
         return entities_[index];
       }
 
-      void reveal()
+      void reveal(soul::app::Gui& gui)
       {
-        tree_.reveal();
+        gui.reveal_selection(tree_);
       }
 
-      void draw(EditorStore& store);
+      void draw(soul::app::Gui& gui, EditorStore& store);
     };
   }
 }

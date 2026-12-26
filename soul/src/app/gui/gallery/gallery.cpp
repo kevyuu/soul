@@ -9,7 +9,7 @@
 #include <DirectXMath.h>
 
 using namespace DirectX;
-using namespace renderlab::gui;
+using namespace soul::app::widgets;
 
 namespace
 {

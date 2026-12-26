@@ -6,6 +6,7 @@ namespace renderlab::gui
 {
   auto WorldTree::collect(const EditorStore& store) -> int
   {
+    using NodeKind       = app::Gui::NodeKind;
     const auto selection = store.get_selected_entity();
     int selected         = -1;
     const auto& world    = store.world_cref();
@@ -59,10 +60,11 @@ namespace renderlab::gui
     return selected;
   }
 
-  void WorldTree::draw(EditorStore& store)
+  void WorldTree::draw(app::Gui& gui, EditorStore& store)
   {
+    using TreeAction   = app::Gui::TreeAction;
     const int selected = collect(store);
-    const auto action  = tree_.draw("entities", rows_, selected);
+    const auto action  = gui.scene_tree("entities"_str, tree_, rows_, selected);
     if (action.type == TreeAction::NONE)
     {
       return;

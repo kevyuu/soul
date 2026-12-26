@@ -3,7 +3,7 @@
 #include "editor/store.h"
 
 #include <algorithm>
-#include <cstring>
+#include <bit>
 #include <deque>
 #include <string>
 #include <vector>
@@ -13,6 +13,8 @@ namespace renderlab::gui
 {
   namespace
   {
+    using Choice = app::Gui::Choice;
+
     template <class Id>
     struct Choices
     {
@@ -32,13 +34,13 @@ namespace renderlab::gui
       }
     };
 
-    auto preview(const AssetRegistry& assets, TextureAssetId id) -> ImTextureID
+    auto preview(const AssetRegistry& assets, TextureAssetId id) -> gpu::TextureID
     {
-      return assets.is_valid_texture(id) ? ImTextureID(assets.get_gpu_texture(id)) : ImTextureID{};
+      return assets.is_valid_texture(id) ? assets.get_gpu_texture(id) : gpu::TextureID::Null();
     }
   }
 
-  void MaterialInspector::draw(EditorStore& store, EntityId entity)
+  void MaterialInspector::draw(app::Gui& gui, EditorStore& store, EntityId entity)
   {
     const auto& assets   = store.asset_registry_cref();
     const auto& comp     = *store.world_cref().try_get_renderable(entity).some_ref();
@@ -47,19 +49,18 @@ namespace renderlab::gui
     {
       return;
     }
-    ImGui::PushID(reinterpret_cast<const void*>(entity.to_underlying()));
+    gui.push_id(entity.to_underlying());
     int slot = 0;
     if (defaults.size() > 1)
     {
-      const auto key = ImGui::GetID("slot");
-      auto* state    = ImGui::GetStateStorage();
-      slot           = std::clamp(state->GetInt(key), 0, int(defaults.size()) - 1);
-      ImGui::PushID(int(comp.mesh_id.index()));
-      if (property_range("Material slot", slot, 0, int(defaults.size()) - 1))
+      slot = std::clamp(gui.stored_int("slot"_str), 0, int(defaults.size()) - 1);
+      gui.push_id(int(comp.mesh_id.index()));
+      const bool changed = gui.slider("Material slot"_str, &slot, 0, int(defaults.size()) - 1);
+      gui.pop_id();
+      if (changed)
       {
-        state->SetInt(key, slot);
+        gui.store_int("slot"_str, slot);
       }
-      ImGui::PopID();
     }
 
     const auto override_id = slot < comp.material_overrides.size() ? comp.material_overrides[slot]
@@ -70,19 +71,20 @@ namespace renderlab::gui
     {
       if (!assets.is_valid_material(id))
       {
-        return {"None"};
+        return {"None"_str};
       }
       const auto& mat   = assets.material_cref(id);
       const auto c      = mat.base_color_factor;
-      const auto tint   = ImGui::GetColorU32(ImVec4(c.x, c.y, c.z, 1));
+      const vec3f32 tint{c.x, c.y, c.z};
       const auto prefix = id == defaults[slot] ? "Default / " : "";
       names.push_back(prefix + std::string(mat.name.c_str()) + "  #" + std::to_string(id.index()));
-      return {names.back().c_str(), preview(assets, mat.base_color_texture), tint, true};
+      return {
+        StringView(names.back().c_str()), preview(assets, mat.base_color_texture), tint, true};
     };
-    ImGui::PushID(slot);
+    gui.push_id(slot);
     MaterialAssetId next = actual;
     const auto current   = material_choice(actual);
-    if (begin_dropdown("Material", current.label, 9.f, &current))
+    if (gui.begin_dropdown("Material"_str, current))
     {
       Choices<MaterialAssetId> materials;
       assets.for_each_material(
@@ -91,22 +93,16 @@ namespace renderlab::gui
           materials.add(id, material_choice(id));
         });
       int selected = materials.index(actual);
-      if (picker_.results(materials.rows, selected))
+      if (gui.search_results(picker_, materials.rows, &selected))
       {
         next = materials.ids[selected];
       }
-      end_dropdown();
+      gui.end_dropdown();
     }
     bool reset = false;
     if (!override_id.is_null())
     {
-      ImGui::SetCursorPosX(
-        ImGui::GetCursorPosX() +
-        std::max(
-          0.f,
-          ImGui::GetContentRegionAvail().x - ImGui::CalcTextSize("Restore mesh default").x -
-            2 * ImGui::GetStyle().FramePadding.x));
-      reset = ImGui::SmallButton("Restore mesh default");
+      reset = gui.small_button_right("Restore mesh default"_str);
     }
     if (next != actual || reset)
     {
@@ -136,7 +132,7 @@ namespace renderlab::gui
         {
           if (!assets.is_valid_texture(map))
           {
-            return {"None"};
+            return {"None"_str};
           }
           const auto handle = assets.get_gpu_texture(map);
           const auto name   = assets.get_gpu_system()->texture_name_view(handle);
@@ -146,14 +142,14 @@ namespace renderlab::gui
             text = std::string(source.name.c_str()) + " / " + channel;
           }
           names.push_back(text + "  #" + std::to_string(map.index()));
-          return {names.back().c_str(), ImTextureID(handle)};
+          return {StringView(names.back().c_str()), handle};
         };
         const auto before = id;
         const auto choice = texture_choice(id, m, label);
-        if (begin_dropdown(label, choice.label, 9.f, &choice))
+        if (gui.begin_dropdown(StringView(label), choice))
         {
           Choices<TextureAssetId> maps;
-          maps.add(TextureAssetId::Null(), {"None"});
+          maps.add(TextureAssetId::Null(), {"None"_str});
           std::unordered_set<u64> seen;
           assets.for_each_material(
             [&](MaterialAssetId, const MaterialAsset& source)
@@ -176,34 +172,21 @@ namespace renderlab::gui
               }
             });
           int index = maps.index(id);
-          if (picker_.results(maps.rows, index))
+          if (gui.search_results(picker_, maps.rows, &index))
           {
             id = maps.ids[index];
           }
-          end_dropdown();
+          gui.end_dropdown();
         }
         const auto payload_type = srgb ? "RL_SRGB" : "RL_LINEAR";
-        if (!id.is_null() && ImGui::BeginDragDropSource())
+        auto key                = id.to_underlying();
+        if (gui.texture_drop(payload_type, preview(assets, id), &key))
         {
-          ImGui::SetDragDropPayload(payload_type, &id, sizeof(id));
-          ImGui::Image(preview(assets, id), {72, 72});
-          ImGui::EndDragDropSource();
-        }
-        if (ImGui::BeginDragDropTarget())
-        {
-          if (const auto* payload = ImGui::AcceptDragDropPayload(payload_type))
+          const auto dropped = std::bit_cast<TextureAssetId>(key);
+          if (assets.is_valid_texture(dropped))
           {
-            if (payload->DataSize == sizeof(TextureAssetId))
-            {
-              TextureAssetId dropped;
-              std::memcpy(&dropped, payload->Data, sizeof(dropped));
-              if (assets.is_valid_texture(dropped))
-              {
-                id = dropped;
-              }
-            }
+            id = dropped;
           }
-          ImGui::EndDragDropTarget();
         }
         return id != before;
       };
@@ -216,7 +199,7 @@ namespace renderlab::gui
         store.set_local_material(entity, slot, desc);
       }
     }
-    ImGui::PopID();
-    ImGui::PopID();
+    gui.pop_id();
+    gui.pop_id();
   }
 }

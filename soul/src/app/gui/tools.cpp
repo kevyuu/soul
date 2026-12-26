@@ -4,7 +4,7 @@
 #include <cmath>
 #include "widgets.h"
 
-namespace renderlab::gui
+namespace soul::app::widgets
 {
   auto Palette::results(std::span<const Command> actions, const char* query) const
     -> std::vector<int>
@@ -52,12 +52,13 @@ namespace renderlab::gui
     return order;
   }
 
-  auto Palette::draw(bool open, std::span<const Command> actions) -> int
+  auto ToolRenderer::command_palette(Palette& palette, bool open, std::span<const Command> actions)
+    -> int
   {
     if (open)
     {
-      query_[0] = 0;
-      cursor_   = 0;
+      palette.query_[0] = 0;
+      palette.cursor_   = 0;
       ImGui::OpenPopup("Quick commands");
     }
     auto* screen = ImGui::GetMainViewport();
@@ -74,31 +75,30 @@ namespace renderlab::gui
     }
     ImGui::SetNextItemWidth(-1);
     const bool typed = ImGui::InputTextWithHint(
-      "##query", "Search commands, settings and entities", query_, sizeof(query_));
+      "##query", "Search commands, settings and entities", palette.query_, sizeof(palette.query_));
     if (typed)
     {
-      cursor_ = 0;
+      palette.cursor_ = 0;
     }
-    const auto order = results(actions, query_);
+    const auto order = palette.results(actions, palette.query_);
     int selected     = -1;
     bool moved       = typed || ImGui::IsWindowAppearing();
     const bool tab   = ImGui::IsKeyPressed(ImGuiKey_Tab);
     if (ImGui::IsKeyPressed(ImGuiKey_UpArrow) || (tab && ImGui::GetIO().KeyShift))
     {
-      --cursor_;
+      --palette.cursor_;
       moved = true;
     }
     if (ImGui::IsKeyPressed(ImGuiKey_DownArrow) || (tab && !ImGui::GetIO().KeyShift))
     {
-      ++cursor_;
+      ++palette.cursor_;
       moved = true;
     }
-    cursor_ = std::clamp(cursor_, 0, std::max(0, int(order.size()) - 1));
-    if (
-      !order.empty() && (ImGui::IsKeyPressed(ImGuiKey_Enter, false) ||
-                         ImGui::IsKeyPressed(ImGuiKey_KeypadEnter, false)))
+    palette.cursor_ = std::clamp(palette.cursor_, 0, std::max(0, int(order.size()) - 1));
+    if (!order.empty() && (ImGui::IsKeyPressed(ImGuiKey_Enter, false) ||
+                           ImGui::IsKeyPressed(ImGuiKey_KeypadEnter, false)))
     {
-      selected = order[cursor_];
+      selected = order[palette.cursor_];
     }
     ImGui::BeginChild("matches", {0, -ImGui::GetFrameHeight()});
     if (order.empty())
@@ -109,7 +109,7 @@ namespace renderlab::gui
     clip.Begin(int(order.size()));
     if (moved && !order.empty())
     {
-      clip.IncludeItemByIndex(cursor_);
+      clip.IncludeItemByIndex(palette.cursor_);
     }
     while (clip.Step())
     {
@@ -117,16 +117,14 @@ namespace renderlab::gui
       {
         const auto& item = actions[order[i]];
         ImGui::PushID(i);
-        if (
-          ImGui::Selectable(
-            "##command",
-            i == cursor_,
-            ImGuiSelectableFlags_NoAutoClosePopups,
-            {0, ImGui::GetFrameHeight()}))
+        if (ImGui::Selectable("##command",
+                              i == palette.cursor_,
+                              ImGuiSelectableFlags_NoAutoClosePopups,
+                              {0, ImGui::GetFrameHeight()}))
         {
           selected = order[i];
         }
-        if (i == cursor_ && moved)
+        if (i == palette.cursor_ && moved)
         {
           ImGui::SetScrollHereY();
         }
@@ -150,11 +148,11 @@ namespace renderlab::gui
     } else if (selected >= 0)
     {
       const auto& key = actions[selected].key;
-      std::erase(recent_, key);
-      recent_.push_front(key);
-      if (recent_.size() > 6)
+      std::erase(palette.recent_, key);
+      palette.recent_.push_front(key);
+      if (palette.recent_.size() > 6)
       {
-        recent_.pop_back();
+        palette.recent_.pop_back();
       }
       ImGui::CloseCurrentPopup();
     }
@@ -185,7 +183,10 @@ namespace renderlab::gui
 
   void Activity::notify(std::string title, std::string detail, Kind kind)
   {
-    notices_.push_front({std::move(title), std::move(detail), kind, ImGui::GetTime() + 5});
+    notices_.push_front({std::move(title),
+                         std::move(detail),
+                         kind,
+                         std::chrono::steady_clock::now() + std::chrono::seconds(5)});
     if (notices_.size() > 32)
     {
       notices_.pop_back();
@@ -208,14 +209,17 @@ namespace renderlab::gui
     notify(std::move(message), task_, kind);
   }
 
-  auto Activity::draw(const char* status, float progress, bool cancellable) -> Action
+  auto ToolRenderer::activity_panel(Activity& activity,
+                                    const char* status,
+                                    float progress,
+                                    bool cancellable) -> Activity::Action
   {
-    auto action        = Action::NONE;
+    auto action        = Activity::Action::NONE;
     const auto* screen = ImGui::GetMainViewport();
-    const ImVec2 corner{
-      screen->WorkPos.x + screen->WorkSize.x - 14, screen->WorkPos.y + screen->WorkSize.y - 14};
+    const ImVec2 corner{screen->WorkPos.x + screen->WorkSize.x - 14,
+                        screen->WorkPos.y + screen->WorkSize.y - 14};
     const float w = std::min(screen->WorkSize.x, 380.f);
-    auto notice   = [](const Notice& item)
+    auto notice   = [](const Activity::Notice& item)
     {
       const ImU32 colors[] = {
         color::AXIS[2], color::AXIS[1], IM_COL32(255, 186, 88, 255), color::AXIS[0]};
@@ -226,71 +230,70 @@ namespace renderlab::gui
       ImGui::TextDisabled("%s", item.detail.c_str());
       ImGui::PopTextWrapPos();
     };
-    if (open)
+    if (activity.open)
     {
       ImGui::SetNextWindowPos(corner, ImGuiCond_FirstUseEver, {1, 1});
       ImGui::SetNextWindowSize({w, std::min(310.f, screen->WorkSize.y)}, ImGuiCond_FirstUseEver);
-      if (ImGui::Begin("Activity", &open))
+      if (ImGui::Begin("Activity", &activity.open))
       {
-        if (busy_)
+        if (activity.busy_)
         {
-          ImGui::TextWrapped("%s", task_.c_str());
+          ImGui::TextWrapped("%s", activity.task_.c_str());
           ImGui::TextDisabled("%s", status);
           ImGui::ProgressBar(progress, {-1, 0});
           ImGui::BeginDisabled(!cancellable);
           if (ImGui::Button("Cancel"))
           {
-            action = Action::CANCEL;
+            action = Activity::Action::CANCEL;
           }
           ImGui::EndDisabled();
         }
-        if (retry_ && ImGui::Button("Retry"))
+        if (activity.retry_ && ImGui::Button("Retry"))
         {
-          action = Action::RETRY;
+          action = Activity::Action::RETRY;
         }
-        if (!notices_.empty())
+        if (!activity.notices_.empty())
         {
           ImGui::SeparatorText("Recent");
-          for (auto& item : notices_)
+          for (auto& item : activity.notices_)
           {
             notice(item);
-            item.expires = 0;
+            item.expires = {};
             ImGui::Spacing();
           }
           if (ImGui::Button("Clear history"))
           {
-            notices_.clear();
+            activity.notices_.clear();
           }
-        } else if (!busy_ && !retry_)
+        } else if (!activity.busy_ && !activity.retry_)
         {
           ImGui::TextDisabled("No recent activity");
         }
       }
       ImGui::End();
-    } else if (!notices_.empty() && notices_.front().expires > ImGui::GetTime())
+    } else if (!activity.notices_.empty() &&
+               activity.notices_.front().expires > std::chrono::steady_clock::now())
     {
       ImGui::SetNextWindowPos(corner, ImGuiCond_Always, {1, 1});
       ImGui::SetNextWindowSize({w, 0});
       ImGui::SetNextWindowSizeConstraints({0, 0}, {w, screen->WorkSize.y * .4f});
-      if (
-        ImGui::Begin(
-          "##notification",
-          nullptr,
-          ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoDocking |
-            ImGuiWindowFlags_NoFocusOnAppearing | ImGuiWindowFlags_NoSavedSettings |
-            ImGuiWindowFlags_AlwaysAutoResize))
+      if (ImGui::Begin("##notification",
+                       nullptr,
+                       ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoDocking |
+                         ImGuiWindowFlags_NoFocusOnAppearing | ImGuiWindowFlags_NoSavedSettings |
+                         ImGuiWindowFlags_AlwaysAutoResize))
       {
-        for (int i = 0; i < std::min(3, int(notices_.size())); ++i)
+        for (int i = 0; i < std::min(3, int(activity.notices_.size())); ++i)
         {
-          if (notices_[i].expires <= ImGui::GetTime())
+          if (activity.notices_[i].expires <= std::chrono::steady_clock::now())
           {
             break;
           }
-          notice(notices_[i]);
+          notice(activity.notices_[i]);
         }
         if (ImGui::IsWindowHovered() && ImGui::IsMouseClicked(0))
         {
-          open = true;
+          activity.open = true;
         }
       }
       ImGui::End();
@@ -298,21 +301,20 @@ namespace renderlab::gui
     return action;
   }
 
-  auto ImageView::uv(ImVec2 p) const -> ImVec2
+  auto ImageView::uv(Point p) const -> Point
   {
-    return {
-      std::clamp(origin.x + p.x / zoom, 0.f, 1.f), std::clamp(origin.y + p.y / zoom, 0.f, 1.f)};
+    return {std::clamp(origin.x + p.x / zoom, 0.f, 1.f),
+            std::clamp(origin.y + p.y / zoom, 0.f, 1.f)};
   }
 
-  void ImageView::pan(ImVec2 delta)
+  void ImageView::pan(Point delta)
   {
     const float limit = 1 - 1 / zoom;
-    origin            = {
-      std::clamp(origin.x - delta.x / zoom, 0.f, limit),
-      std::clamp(origin.y - delta.y / zoom, 0.f, limit)};
+    origin            = {std::clamp(origin.x - delta.x / zoom, 0.f, limit),
+                         std::clamp(origin.y - delta.y / zoom, 0.f, limit)};
   }
 
-  void ImageView::zoom_at(ImVec2 point, float factor)
+  void ImageView::zoom_at(Point point, float factor)
   {
     const auto before = uv(point);
     zoom              = std::clamp(zoom * factor, 1.f, 128.f);
@@ -320,42 +322,42 @@ namespace renderlab::gui
     pan({});
   }
 
-  void ImageView::interact(bool compare)
+  void ToolRenderer::image_interaction(ImageView& view, bool compare)
   {
     const auto p = ImGui::GetItemRectMin(), size = ImGui::GetItemRectSize();
     auto& io = ImGui::GetIO();
-    const ImVec2 local{(io.MousePos.x - p.x) / size.x, (io.MousePos.y - p.y) / size.y};
+    const ImageView::Point local{(io.MousePos.x - p.x) / size.x, (io.MousePos.y - p.y) / size.y};
     const float half = std::min(8.f, size.x * .02f);
     if (ImGui::IsItemHovered())
     {
       if (io.MouseWheel != 0)
       {
-        zoom_at(local, std::pow(1.25f, io.MouseWheel));
+        view.zoom_at(local, std::pow(1.25f, io.MouseWheel));
       }
       if (ImGui::IsMouseDragging(2))
       {
-        pan({io.MouseDelta.x / size.x, io.MouseDelta.y / size.y});
+        view.pan({io.MouseDelta.x / size.x, io.MouseDelta.y / size.y});
       }
-      if (!pinned)
+      if (!view.pinned)
       {
-        probe = uv(local);
+        view.probe = view.uv(local);
       }
-      if (ImGui::IsMouseClicked(0) && (!compare || std::abs(local.x - split) * size.x > half))
+      if (ImGui::IsMouseClicked(0) && (!compare || std::abs(local.x - view.split) * size.x > half))
       {
-        probe  = uv(local);
-        pinned = !pinned;
+        view.probe  = view.uv(local);
+        view.pinned = !view.pinned;
       }
     }
     auto* d = ImGui::GetWindowDrawList();
     if (compare)
     {
-      const float x     = p.x + size.x * split;
+      const float x     = p.x + size.x * view.split;
       const auto cursor = ImGui::GetCursorScreenPos();
       ImGui::SetCursorScreenPos({x - half, p.y});
       ImGui::InvisibleButton("##split", {2 * half, size.y});
       if (ImGui::IsItemActive())
       {
-        split = std::clamp(local.x, .02f, .98f);
+        view.split = std::clamp(local.x, .02f, .98f);
       }
       if (ImGui::IsItemActive() || ImGui::IsItemHovered())
       {
@@ -366,10 +368,10 @@ namespace renderlab::gui
       d->AddCircleFilled({x, p.y + size.y * .5f}, 8, color::BLUE);
       d->AddCircle({x, p.y + size.y * .5f}, 8, color::TEXT);
     }
-    if (pinned)
+    if (view.pinned)
     {
-      ImVec2 pt{
-        p.x + (probe.x - origin.x) * size.x * zoom, p.y + (probe.y - origin.y) * size.y * zoom};
+      ImVec2 pt{p.x + (view.probe.x - view.origin.x) * size.x * view.zoom,
+                p.y + (view.probe.y - view.origin.y) * size.y * view.zoom};
       d->PushClipRect(p, {p.x + size.x, p.y + size.y}, true);
       d->AddCircle(pt, 6, IM_COL32_BLACK, 16, 3);
       d->AddCircle(pt, 6, color::TEXT, 16, 1);

@@ -220,10 +220,9 @@ namespace renderlab::gui
     {
       return;
     }
-    ImGui::SetNextWindowSize({740, 640}, ImGuiCond_FirstUseEver);
-    if (!ImGui::Begin("Texture viewer", &open, ImGuiWindowFlags_NoScrollWithMouse))
+    if (!gui.begin_tool_window("Texture viewer"_str, &open, {740, 640}))
     {
-      ImGui::End();
+      gui.end_window();
       return;
     }
     const auto system = store.asset_registry_cref().get_gpu_system();
@@ -231,8 +230,8 @@ namespace renderlab::gui
       store.ready() ? outputs(graph, *system, store.get_render_output()) : std::vector<Output>{};
     if (list.empty())
     {
-      ImGui::TextDisabled("Waiting for a rendered frame");
-      ImGui::End();
+      gui.text_disabled("Waiting for a rendered frame"_str);
+      gui.end_window();
       return;
     }
     if (!system_)
@@ -240,10 +239,10 @@ namespace renderlab::gui
       program_ = util::create_compute_program(system, "editor/gui/inspect.hlsl"_str);
       system_  = &*system;
     }
-    std::vector<Choice> choices;
+    std::vector<app::Gui::Choice> choices;
     for (const auto& entry : list)
     {
-      choices.push_back({entry.name.c_str()});
+      choices.push_back({StringView(entry.name.c_str())});
     }
     auto select = [&](Source& src, const char* label, int fallback)
     {
@@ -255,8 +254,8 @@ namespace renderlab::gui
           current = i;
         }
       }
-      ImGui::PushID(label);
-      if (src.picker.draw(label, choices, current))
+      gui.push_id(StringView(label));
+      if (gui.search_picker(StringView(label), src.picker, choices, &current))
       {
         src.mip = src.layer = 0;
       }
@@ -267,52 +266,52 @@ namespace renderlab::gui
       src.layer = std::clamp(src.layer, 0, std::max(0, layers - 1));
       if (levels > 1)
       {
-        property_range("Mip", src.mip, 0, levels - 1);
+        gui.slider("Mip"_str, &src.mip, 0, levels - 1);
       }
       if (layers > 1)
       {
-        property_range("Layer", src.layer, 0, layers - 1);
+        gui.slider("Layer"_str, &src.layer, 0, layers - 1);
       }
-      ImGui::PopID();
+      gui.pop_id();
       return current;
     };
 
-    ImGui::BeginDisabled(list.size() < 2);
-    ImGui::Checkbox("Compare A/B", &compare);
-    ImGui::EndDisabled();
+    gui.begin_disabled(list.size() < 2);
+    gui.checkbox("Compare A/B"_str, &compare);
+    gui.end_disabled();
     const bool dual = compare && list.size() > 1;
     if (dual)
     {
-      ImGui::SameLine();
-      if (ImGui::Button("Swap"))
+      gui.same_line();
+      if (gui.button("Swap"_str))
       {
         std::swap(a_, b_);
       }
     }
-    ImGui::SameLine();
-    if (ImGui::Button("Fit"))
+    gui.same_line();
+    if (gui.button("Fit"_str))
     {
-      view_ = ImageView{};
+      view_ = app::Gui::ImageView{};
     }
-    item_help("Fit image", "Reset zoom, pan, the divider and the pinned pixel.");
-    ImGui::SameLine();
-    ImGui::TextDisabled("%.0f%%", view_.zoom * 100);
+    gui.item_help("Fit image"_str, "Reset zoom, pan, the divider and the pinned pixel."_str);
+    gui.same_line();
+    gui.text_disabled(String::Format("{:.0f}%", view_.zoom * 100).cview());
     const auto& a = list[select(a_, "Source A", 0)];
     const auto& b = dual ? list[select(b_, "Source B", &a == &list[0] ? 1 : 0)] : a;
     constexpr const char* labels[] = {"RGB", "R", "G", "B", "A"};
-    segments("Channels", labels, channel_, ImGui::GetContentRegionAvail().x);
-    slider("Exposure", exposure_, -12, 16, "%.1f EV");
-    const auto av      = ImGui::GetContentRegionAvail();
+    gui.segments("Channels"_str, labels, &channel_);
+    gui.slider("Exposure"_str, &exposure_, -12.f, 16.f, "%.1f EV"_str);
+    const auto av      = gui.get_content_region_avail();
     const auto sa      = source(a, a_.mip, a_.layer);
     const auto sb      = dual ? source(b, b_.mip, b_.layer) : sa;
-    const float footer = ImGui::GetTextLineHeightWithSpacing() *
-                           (dual ? (av.x > ImGui::GetFontSize() * 36 ? 4 : 5) : 3) +
+    const float footer = gui.get_text_line_height_with_spacing() *
+                           (dual ? (av.x > gui.get_font_size() * 36 ? 4 : 5) : 3) +
                          16;
     const float scale  = std::min(av.x / sa.width, (av.y - footer) / sa.height);
     if (scale <= 0)
     {
-      ImGui::TextDisabled("Enlarge this panel to inspect the image.");
-      ImGui::End();
+      gui.text_disabled("Enlarge this panel to inspect the image."_str);
+      gui.end_window();
       return;
     }
     const u32 w = std::max(1u, u32(sa.width * scale)), h = std::max(1u, u32(sa.height * scale));
@@ -333,66 +332,68 @@ namespace renderlab::gui
       std::exp2(exposure_),
       u32(channel_)};
     const auto images = inspect(graph, program_, a.node, b.node, pc);
-    ImGui::SetCursorPosX(ImGui::GetCursorPosX() + (av.x - w) * .5f);
+    gui.set_cursor_pos_x(gui.get_cursor_pos().x + (av.x - w) * .5f);
     gui.image(images.preview, {float(w), float(h)});
-    if (ImGui::BeginPopupContextItem("image commands"))
+    if (gui.begin_item_popup("image commands"_str))
     {
-      if (ImGui::MenuItem("Reset view"))
+      if (gui.menu_item("Reset view"_str))
       {
-        view_ = ImageView{};
+        view_ = app::Gui::ImageView{};
       }
-      if (ImGui::MenuItem("Reset exposure"))
+      if (gui.menu_item("Reset exposure"_str))
       {
         exposure_ = 0;
       }
-      if (dual && ImGui::MenuItem("Center divider"))
+      if (dual && gui.menu_item("Center divider"_str))
       {
         view_.split = .5f;
       }
-      if (dual && ImGui::MenuItem("Swap A and B"))
+      if (dual && gui.menu_item("Swap A and B"_str))
       {
         std::swap(a_, b_);
       }
-      ImGui::EndPopup();
+      gui.end_popup();
     }
-    view_.interact(dual);
+    gui.image_interaction(view_, dual);
     const auto describe = [&](const char* side, const InspectSource& src, const Output& output)
     {
-      ImGui::Text(
-        "%s  %u x %u  %s  (%u, %u)",
-        side,
-        src.width,
-        src.height,
-        output.format,
-        std::min(u32(pc.probe_x * src.width), src.width - 1),
-        std::min(u32(pc.probe_y * src.height), src.height - 1));
+      gui.text(String::Format("{}  {} x {}  {}  ({}, {})",
+                              side,
+                              src.width,
+                              src.height,
+                              output.format,
+                              std::min(u32(pc.probe_x * src.width), src.width - 1),
+                              std::min(u32(pc.probe_y * src.height), src.height - 1))
+                 .cview());
       if (src.flags & INSPECT_DEPTH)
       {
-        item_help("Depth", "RGB displays 1 minus depth. R and the readout show raw depth.");
+        gui.item_help("Depth"_str,
+                      "RGB displays 1 minus depth. R and the readout show raw depth."_str);
       } else if (src.flags & INSPECT_UINT)
       {
-        item_help(
-          "Unsigned integer", "The preview uses ID colors. The readout shows the stored integer.");
+        gui.item_help("Unsigned integer"_str,
+                      "The preview uses ID colors. The readout shows the stored integer."_str);
       } else
       {
-        item_help("Raw RGBA", "Red, green, blue and alpha before channel isolation and exposure.");
+        gui.item_help("Raw RGBA"_str,
+                      "Red, green, blue and alpha before channel isolation and exposure."_str);
       }
     };
     describe("A", sa, a);
     if (dual)
     {
-      if (av.x > ImGui::GetFontSize() * 36)
+      if (av.x > gui.get_font_size() * 36)
       {
-        ImGui::SameLine(0, 20);
+        gui.same_line(0, 20);
       }
       describe("B", sb, b);
     }
     const float strip = std::min(av.x, float(READOUT_WIDTH));
     gui.image(images.readout, {strip, strip * READOUT_HEIGHT * (dual ? 2 : 1) / READOUT_WIDTH});
-    ImGui::TextDisabled(
-      "%s  /  %s   Wheel to zoom   Middle-drag to pan",
-      dual ? "Raw A / B" : "Raw",
-      view_.pinned ? "Pinned" : "Click to pin");
-    ImGui::End();
+    gui.text_disabled(String::Format("{}  /  {}   Wheel to zoom   Middle-drag to pan",
+                                     dual ? "Raw A / B" : "Raw",
+                                     view_.pinned ? "Pinned" : "Click to pin")
+                        .cview());
+    gui.end_window();
   }
 }

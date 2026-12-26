@@ -4,10 +4,11 @@
 #include <cmath>
 #include <span>
 
-namespace renderlab::gui::impl
+namespace soul::app::widgets::impl
 {
-  inline void rotate_basis(
-    std::span<float, 16> model, const std::array<float, 3>& axis, float angle)
+  inline void rotate_basis(std::span<float, 16> model,
+                           const std::array<float, 3>& axis,
+                           float angle)
   {
     const float c = std::cos(angle);
     const float s = std::sin(angle);

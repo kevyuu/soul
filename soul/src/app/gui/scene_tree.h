@@ -1,5 +1,7 @@
 #pragma once
 
+#include "types.h"
+
 #include <cstdint>
 #include <optional>
 #include <span>
@@ -8,44 +10,8 @@
 
 #include <imgui/imgui.h>
 
-namespace renderlab::gui
+namespace soul::app::widgets
 {
-  enum class NodeKind
-  {
-    SCENE,
-    GROUP,
-    MESH,
-    LIGHT,
-    CAMERA
-  };
-
-  struct SceneRow
-  {
-    std::uint64_t key;
-    int parent;
-    std::string_view name;
-    NodeKind kind;
-    std::optional<bool> visible = {};
-  };
-
-  struct TreeAction
-  {
-    enum Type
-    {
-      NONE,
-      SELECT,
-      VISIBILITY,
-      REMOVE,
-      RENAME,
-      REPARENT
-    };
-
-    Type type             = NONE;
-    int row               = -1;
-    int parent            = -1;
-    std::string_view name = {};
-  };
-
   class SceneTree
   {
     struct State
@@ -68,20 +34,23 @@ namespace renderlab::gui
     std::vector<int> shown_;
 
     auto prepare(std::span<const SceneRow> rows, int selected, bool collapse) -> int;
-    void draw_row(
-      std::span<const SceneRow> rows,
-      int n,
-      int selected,
-      bool editable,
-      ImGuiID tree_id,
-      ImGuiStorage& storage,
-      TreeAction& action);
+    void draw_row(std::span<const SceneRow> rows,
+                  int n,
+                  int selected,
+                  bool editable,
+                  ImGuiID tree_id,
+                  ImGuiStorage& storage,
+                  TreeAction& action);
     void begin_rename(const SceneRow& row);
     auto toolbar(std::span<const SceneRow> rows, int selected, bool editable, TreeAction& action)
       -> bool;
 
   public:
-    void reveal() { reveal_next_ = true; }
+    void reveal()
+    {
+      reveal_next_ = true;
+    }
+
     auto draw(ImStrv id, std::span<const SceneRow> rows, int selected, bool editable = true)
       -> TreeAction;
   };
