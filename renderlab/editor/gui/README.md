@@ -1,8 +1,7 @@
 # RenderLab UI kit
 
-The editor and the standalone gallery use the same Dear ImGui widgets. The gallery has a small
-orthographic studio scene, so trying a change doesn't require Vulkan, an imported model or a
-running editor.
+RenderLab draws its panels through `soul::app::Gui`. See the [Soul GUI API and examples](../../../soul/src/app/gui/README.md)
+for reusable controls, state ownership and standalone gallery instructions.
 
 ## Inspection and commands
 
@@ -25,8 +24,7 @@ running editor.
 The viewer submits an editor compute pass only while its window is visible. It discovers
 single-sample 2D outputs with supported formats and existing sampled reads, plus the viewport
 output. It skips versions overwritten in the same frame. The viewer resolves names to fresh
-graph IDs each frame. Both the preview and numeric strip stay on the GPU. For other tools,
-`tools.h` exposes `Palette`, `Activity`, `ImageView` and `item_help` without a renderer dependency.
+graph IDs each frame. Both the preview and numeric strip stay on the GPU.
 
 ## Try it in RenderLab
 
@@ -89,84 +87,19 @@ graph IDs each frame. Both the preview and numeric strip stay on the GPU. For ot
 - Drag tabs and splitters to rearrange the workspace. **Setting → Reset workspace** restores the
   viewport, hierarchy and inspector layout.
 
-## GPU timing display
+## Editor integration
 
-\`timing_bars(std::span<const PassTiming>)\` takes measured pass names and durations in
-milliseconds. Bars are relative to the slowest pass. An empty span shows a waiting state.
-The gallery's **Appearance** tab uses labeled sample values. RenderLab does not collect
-or display live GPU timestamps yet.
+[EditorView](../view.cpp) applies the shared theme and submits the dock layout.
+[WorldTree](world_tree.cpp) maps entities to tree rows and applies actions to the scene.
+[ViewportPanel](../panels/viewport_panel.cpp) supplies the image rectangle, camera and selected
+transform. Render nodes with no controls return false from `has_gui_settings()` so the inspector
+can show an empty section.
 
-## Build the gallery and tests
-
-From the repository root with the pinned ImGui submodule initialized, run the following commands
-in PowerShell with Visual Studio 2022 and the Windows SDK installed.
+The editor test project builds the Soul gallery and widget tests. It also checks that RenderLab
+source files use the public GUI API and avoid private widget headers and backend types.
 
 ```powershell
 cmake -S renderlab/editor/gui -B out/gui -G "Visual Studio 17 2022" -A x64
 cmake --build out/gui --config Debug --parallel
 ctest --test-dir out/gui -C Debug --output-on-failure
-./out/gui/Debug/renderlab_gallery.exe
 ```
-
-The gallery uses Win32 and Direct3D 11. On other platforms the standalone CMake project builds
-the widgets and headless tests. The tests drive ImGui input across frames without a graphics
-device.
-
-The gallery has a fixed studio hierarchy. Select the cube, light or camera to inspect its
-controls, or toggle the cube's eye. Rename, reparent and delete are available in RenderLab.
-
-## Reuse a widget
-
-Include `editor/gui/widgets.h` in an editor panel. RenderLab uses the same ImGui configuration
-as Soul, including its texture ID type. Keep that configuration when adding targets.
-
-Wrap a section's contents in `if (gui::section("Light", gui::section_icon::LIGHT))`.
-Pass `gui::SectionState::EXPANDED` to start open or `gui::SectionState::EMPTY` to
-show a noninteractive header. Render nodes without settings override `has_gui_settings()`
-to return false.
-
-Use `if (gui::begin_dropdown("Light Type", preview))` for a labeled dropdown. Inside the
-block, call `gui::dropdown_option(name, selected)` for each choice and apply the choice
-when it returns true. Finish the block with `gui::end_dropdown()`.
-
-For color properties, pass
-`gui::color_field` a label and three RGB floats in the range 0 to 1. The picker maps the
-same channels to hex bytes without applying a color space conversion.
-
-Use `gui::property` for float, integer and checkbox rows, and `gui::property_range` for a
-slider with a numeric field. For other controls, call `gui::property_label("Grid Step", 11.f)`
-immediately before the control and give it a hidden ID such as `"##Grid Step"`. The second argument
-specifies the minimum field width in font sizes. In narrower docks the label moves above
-the field. Scope repeated names by panel section with `PushID` and `PopID`.
-
-```cpp
-if (gui::slider("Intensity##sky", settings.intensity, 0.f, 10.f, "%.3f"))
-{
-  store_->set_env_map_setting(settings);
-}
-```
-
-Use a stable label or push an ID for each instance. The slider consumes the available width and
-clamps both entry methods. Format strings should contain only the numeric format. For a custom
-pie menu, call `ImGui::OpenPopup` on the trigger frame and submit `gui::pie_menu` every frame
-under the same ID stack. Use short labels and two to eight items.
-
-For a hierarchy, keep a `gui::SceneTree` instance and supply `gui::SceneRow` entries in
-depth-first order. Each entry has a stable key and a parent row index (−1 for roots).
-Set `visible` only on rows with a visibility control. Apply the returned action immediately
-after drawing, before rebuilding the rows. See `editor/gui/world_tree.cpp` for the World adapter.
-
-Include `editor/gui/coordinates.h` for three-component fields. Pass `gui::coordinates` a label,
-a span of three floats and a `gui::CoordinateKind`. For example, a unit vector can use
-`gui::coordinates("Light direction", direction, gui::CoordinateKind::DIRECTION)`.
-For row-major affine matrices, use `gui::transform_input` or `gui::light_direction_input`.
-Scope the widgets by entity ID and give local and world transforms distinct IDs. This keeps
-the scale link, mirror signs and equivalent Euler angles independent. An imported reflection
-defaults to negative X because the matrix alone cannot identify which axis was mirrored.
-
-Keep one `gui::ViewportTools` per viewport. Draw the image, call `draw` with its screen-space
-origin, size and source resolution, then submit the gizmo under the selected entity's ID. Pass
-row-major, unjittered projection-view and world matrices. The gizmo uses RenderLab's downward
-NDC Y axis and zero-to-one depth. Pass `tools.tool` and `tools.settings` as the last two arguments
-of `tools.gizmo.draw`. Write the world matrix back only when it returns true. Gate camera navigation
-on the tools' return value and an inactive gizmo.
