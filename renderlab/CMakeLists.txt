@@ -23,6 +23,8 @@ set(RENDERLAB_SOURCES
     editor/gui/color_field.cpp
     editor/gui/coordinates.cpp
     editor/gui/workspace.cpp
+    editor/gui/gizmo.cpp
+    editor/gui/viewport.cpp
     editor/store.cpp
     editor/view.cpp
     editor/panels/comfy_graph_editor_panel.cpp
