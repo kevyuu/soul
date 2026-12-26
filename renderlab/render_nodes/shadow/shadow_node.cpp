@@ -442,15 +442,15 @@ namespace renderlab
 
   void ShadowNode::on_gui_render(NotNull<app::Gui*> gui)
   {
-    gui->input_f32("Normal Bias"_str, &normal_bias);
-    gui->input_f32("Alpha"_str, &alpha);
-    gui->input_f32("Alpha Moments"_str, &moments_alpha);
-    gui->input_f32("Phi Visibility"_str, &phi_visibility);
-    gui->input_f32("Phi Normal"_str, &phi_normal);
-    gui->input_f32("Sigma Depth"_str, &sigma_depth);
-    gui->input_i32("Filter Radius"_str, &radius);
-    gui->slider_i32("Filter Iterations"_str, &filter_iterations, 1, 5);
-    gui->slider_f32("Power"_str, &power, 1.0f, 50.0f);
+    gui->property("Normal Bias"_str, &normal_bias);
+    gui->property("Alpha"_str, &alpha);
+    gui->property("Alpha Moments"_str, &moments_alpha);
+    gui->property("Phi Visibility"_str, &phi_visibility);
+    gui->property("Phi Normal"_str, &phi_normal);
+    gui->property("Sigma Depth"_str, &sigma_depth);
+    gui->property("Filter Radius"_str, &radius);
+    gui->slider("Filter Iterations"_str, &filter_iterations, 1, 5);
+    gui->slider("Power"_str, &power, 1.0f, 50.0f);
   }
 
   auto ShadowNode::get_gui_label() const -> CompStr

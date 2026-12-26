@@ -1,5 +1,6 @@
 #include "render_pipeline.h"
 #include "app/gui.h"
+#include "app/icons.h"
 #include "gpu/render_graph.h"
 #include "gpu/type.h"
 #include "misc/image_data.h"
@@ -281,9 +282,13 @@ namespace renderlab
   {
     for (const auto& context : render_node_contexts_)
     {
-      if (gui->collapsing_header(context.name.cview()))
+      const auto state = context.node->has_gui_settings() ? app::Gui::SectionState::COLLAPSED
+                                                          : app::Gui::SectionState::EMPTY;
+      if (gui->section(context.name.cview(), ICON_MD_LAYERS, state))
       {
+        gui->push_id(context.name.cview());
         context.node->on_gui_render(gui);
+        gui->pop_id();
       }
     }
 
@@ -292,7 +297,7 @@ namespace renderlab
         ? ""_str
         : render_node_contexts_[selected_node_idx_.some_ref()].name.cview();
 
-    if (gui->begin_combo("Node"_str, node_combo_str))
+    if (gui->begin_dropdown("Node"_str, node_combo_str))
     {
       for (usize node_i = 0; node_i < render_node_contexts_.size(); node_i++)
       {
@@ -303,22 +308,19 @@ namespace renderlab
             return idx == node_i;
           });
 
-        if (gui->selectable(context.name.cview(), is_selected))
+        if (gui->dropdown_option(context.name.cview(), is_selected))
         {
           selected_node_idx_   = node_i;
           selected_field_name_ = nilopt;
         }
-        if (is_selected)
-        {
-          gui->set_item_default_focus();
-        }
       }
-      gui->end_combo();
+      gui->end_dropdown();
     }
 
     const StringView output_combo_str =
       selected_field_name_.is_some() ? selected_field_name_.some_ref().cview() : ""_str;
-    if (gui->begin_combo("Output"_str, output_combo_str))
+    gui->begin_disabled(!selected_node_idx_.is_some());
+    if (gui->begin_dropdown("Output"_str, output_combo_str))
     {
       const NotNull<const RenderNode*> selected_node =
         render_node_contexts_[selected_node_idx_.unwrap()].node;
@@ -330,18 +332,15 @@ namespace renderlab
             return name == field.name;
           });
 
-        if (gui->selectable(field.name, is_selected))
+        if (gui->dropdown_option(field.name, is_selected))
         {
           selected_field_name_ = String::From(field.name);
         }
-        if (is_selected)
-        {
-          gui->set_item_default_focus();
-        }
       }
-      gui->end_combo();
+      gui->end_dropdown();
     }
 
+    gui->end_disabled();
     static constexpr FlagMap<ValueOption, CompStr> VALUE_OPTION_STR = {
       "x"_str,
       "y"_str,
@@ -351,26 +350,12 @@ namespace renderlab
       "zero"_str,
     };
 
-    gui->text("Channel source : "_str);
+    gui->separator_text("Channel source"_str);
+    static constexpr CompStr CHANNELS[] = {"Red"_str, "Green"_str, "Blue"_str, "Alpha"_str};
     for (i32 channel_i = 0; channel_i < value_options_.size(); channel_i++)
     {
       gui->push_id(channel_i);
-      if (gui->begin_combo(""_str, VALUE_OPTION_STR[value_options_[channel_i]]))
-      {
-        for (const auto option : FlagIter<ValueOption>())
-        {
-          const b8 is_selected = value_options_[channel_i] == option;
-          if (gui->selectable(VALUE_OPTION_STR[option], is_selected))
-          {
-            value_options_[channel_i] = option;
-          }
-          if (is_selected)
-          {
-            gui->set_item_default_focus();
-          }
-        }
-        gui->end_combo();
-      }
+      gui->dropdown(CHANNELS[channel_i], &value_options_[channel_i], VALUE_OPTION_STR);
       gui->pop_id();
     }
   }

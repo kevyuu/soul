@@ -128,6 +128,17 @@ set(SOUL_APP_SOURCES
     src/app/input_state.cpp
     src/app/window.cpp
     src/app/gui.cpp
+    src/app/gui/api.cpp
+    src/app/gui/widgets.cpp
+    src/app/gui/controls.cpp
+    src/app/gui/color_field.cpp
+    src/app/gui/overlay.cpp
+    src/app/gui/coordinates.cpp
+    src/app/gui/scene_tree.cpp
+    src/app/gui/gizmo.cpp
+    src/app/gui/viewport.cpp
+    src/app/gui/workspace.cpp
+    src/app/gui/tools.cpp
     src/app/app.cpp)
 
 add_library(soul_app STATIC ${SOUL_APP_SOURCES})

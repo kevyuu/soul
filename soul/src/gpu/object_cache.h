@@ -61,6 +61,12 @@ namespace soul::gpu
       return id;
     }
 
+    void for_each_value(auto&& visit)
+    {
+      std::shared_lock lock(mutex_);
+      object_pool_.for_each([&](RidT, const ValT& value) { visit(value); });
+    }
+
     auto on_new_frame() -> void
     {
       for (const KeyT& key : fallback_keys_)

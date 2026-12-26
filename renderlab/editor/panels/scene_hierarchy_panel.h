@@ -1,7 +1,7 @@
 #pragma once
 
 #include "core/comp_str.h"
-#include "core/string.h"
+#include "editor/gui/world_tree.h"
 
 #include "editor/panel.h"
 
@@ -13,13 +13,14 @@ namespace renderlab
   {
   private:
     NotNull<EditorStore*> store_;
-    String search_text_;
+    gui::WorldTree tree_;
 
   public:
     static constexpr CompStr LABEL = "Scene Hierarchy"_str;
 
     explicit SceneHierarchyPanel(NotNull<EditorStore*> store);
 
+    auto tree() -> gui::WorldTree& { return tree_; }
     void on_gui_render(NotNull<soul::app::Gui*> gui) override;
 
     [[nodiscard]]

@@ -30,8 +30,7 @@ namespace renderlab
     }
     import_path_ = path.clone();
     startup_     = startup;
-    retry_       = false;
-    message_.clear();
+    activity_.start(import_path_.string().c_str(), "Loading assets");
     importer_ = std::make_unique<GLTFImporter>(import_path_, world_, asset_registry_, !ready_);
   }
 
@@ -41,71 +40,41 @@ namespace renderlab
     {
       return false;
     }
-    retry_ = importer_->error() != nullptr;
-    if (retry_)
+    using Kind        = app::Gui::Activity::Kind;
+    const bool failed = importer_->error() != nullptr;
+    if (failed)
     {
-      message_ = String::From(importer_->error());
+      activity_.finish(importer_->error(), Kind::ERROR_MESSAGE, true);
     } else
     {
       ready_ = true;
       if (importer_->warnings())
       {
-        message_ = String::Format(
+        const auto message = String::Format(
           "Used fallback images for {} missing or unreadable textures.", importer_->warnings());
+        activity_.finish(message.c_str(), Kind::WARNING, false);
+      } else
+      {
+        activity_.finish("Scene imported", Kind::SUCCESS, false);
       }
     }
     importer_.reset();
-    return startup_ && !retry_;
+    return startup_ && !failed;
   }
 
-  void EditorStore::render_import(NotNull<app::Gui*> gui)
+  void EditorStore::render_import(app::Gui& gui)
   {
-    if (!gui->is_popup_open("Scene import"_str))
+    const auto action = gui.activity_panel(activity_,
+                                           importer_ ? importer_->status().c_str() : "",
+                                           importer_ ? importer_->progress() : 0.f,
+                                           importer_ && !importer_->error());
+    if (action == app::Gui::Activity::Action::CANCEL && importer_)
     {
-      if (!importer_ && message_.size() == 0)
-      {
-        return;
-      }
-      gui->open_popup("Scene import"_str);
+      importer_->cancel();
+    } else if (action == app::Gui::Activity::Action::RETRY)
+    {
+      import(import_path_, startup_);
     }
-    if (!gui->begin_popup_modal(
-          "Scene import"_str, nullptr, {app::Gui::WindowFlag::ALWAYS_AUTO_RESIZE}))
-    {
-      return;
-    }
-    gui->push_text_wrap_pos(440);
-    gui->text(StringView(import_path_.string().c_str()));
-    if (importer_)
-    {
-      gui->text(importer_->status().cview());
-      gui->progress_bar(importer_->progress(), {430, 0});
-      if (!importer_->error() && gui->button("Cancel"_str))
-      {
-        importer_->cancel();
-      }
-    } else if (message_.size() == 0)
-    {
-      gui->progress_bar(1.f, {430, 0});
-      gui->close_current_popup();
-    } else
-    {
-      gui->text(message_.cview());
-      if (retry_)
-      {
-        if (gui->button("Retry"_str))
-        {
-          import(import_path_, startup_);
-        }
-        gui->same_line();
-      }
-      if (gui->button("Dismiss"_str))
-      {
-        message_.clear();
-        gui->close_current_popup();
-      }
-    }
-    gui->pop_text_wrap_pos();
-    gui->end_popup();
   }
 
   void EditorStore::set_world_transform(EntityId entity_id, const mat4f32& world_transform)
@@ -185,9 +154,32 @@ namespace renderlab
     world_->destroy_entity(entity_id);
   }
 
+  void EditorStore::rename_entity(EntityId entity_id, StringView name)
+  {
+    world_->set_entity_name(entity_id, name);
+  }
+
+  void EditorStore::reparent_entity(EntityId entity_id, EntityId parent)
+  {
+    world_->reparent_entity(entity_id, parent);
+    select_entity(entity_id);
+  }
+
   void EditorStore::set_renderable_mesh(EntityId entity_id, MeshAssetId mesh_id)
   {
     world_->set_renderable_mesh(entity_id, mesh_id);
+  }
+
+  void EditorStore::set_material_override(EntityId entity, u32 slot, MaterialAssetId material)
+  {
+    world_->set_renderable_material_override(entity, slot, material);
+  }
+
+  void EditorStore::set_local_material(EntityId entity, u32 slot, const MaterialAssetDesc& material)
+  {
+    const auto id = asset_registry_->create_material(material);
+    set_material_override(entity, slot, id);
+    asset_registry_->release_material(id);
   }
 
   void EditorStore::set_renderable_visible(EntityId entity_id, b8 visible)

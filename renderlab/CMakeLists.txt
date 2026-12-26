@@ -18,6 +18,10 @@ set(RENDERLAB_SOURCES
     importer/gltf_importer.cpp
     demo/sponza_demo.cpp
     demo/pica_pica_demo.cpp
+    editor/gui/workbench.cpp
+    editor/gui/texture_viewer.cpp
+    editor/gui/materials.cpp
+    editor/gui/world_tree.cpp
     editor/store.cpp
     editor/view.cpp
     editor/panels/comfy_graph_editor_panel.cpp
@@ -62,6 +66,8 @@ set(RENDERLAB_SHADERS
     scene.hlsl
     type.shared.hlsl
     render_pipeline.shared.hlsl
+    editor/gui/inspect.shared.hlsl
+    editor/gui/inspect.hlsl
     render_pipeline_main.hlsl
     math/matrix.hlsl
     utils/bnd_sampler.hlsl

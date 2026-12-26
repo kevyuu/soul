@@ -82,6 +82,8 @@ namespace soul::gpu::impl
 
     ~BindlessDescriptorAllocator();
 
+    void shutdown();
+
     auto init(VkDevice device) -> void;
 
     auto create_storage_buffer_descriptor(VkBuffer buffer) -> DescriptorID;

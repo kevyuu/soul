@@ -115,11 +115,11 @@ namespace renderlab
 
   void TaaNode::on_gui_render(NotNull<app::Gui*> gui)
   {
-    gui->checkbox("Enable"_str, &enable_pass_);
-    gui->slider_f32("Min Feedback"_str, &feedback_min_, 0.0f, 1.0f);
-    gui->slider_f32("Max Feedback"_str, &feedback_max_, 0.0f, 1.0f);
-    gui->slider_f32("Sharpness"_str, &sharpness_, 0.0f, 1.0f);
-    gui->checkbox("Dilation Enable"_str, &dilation_enable_);
+    gui->property("Enable"_str, &enable_pass_);
+    gui->slider("Min Feedback"_str, &feedback_min_, 0.0f, 1.0f);
+    gui->slider("Max Feedback"_str, &feedback_max_, 0.0f, 1.0f);
+    gui->slider("Sharpness"_str, &sharpness_, 0.0f, 1.0f);
+    gui->property("Dilation Enable"_str, &dilation_enable_);
   }
 
   auto TaaNode::get_gui_label() const -> CompStr

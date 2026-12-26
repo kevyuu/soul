@@ -1,0 +1,3 @@
+add_executable(gui_sample gui_sample.cpp)
+target_link_libraries(gui_sample PRIVATE soul_app)
+executable_add_dxc_dependencies(gui_sample)

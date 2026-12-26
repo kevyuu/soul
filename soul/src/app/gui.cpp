@@ -1101,6 +1101,60 @@ namespace soul::app
     ImGui::End();
   }
 
+  auto Gui::begin_tool_window(StringView label, NotNull<b8*> open, vec2f32 size) -> b8
+  {
+    ImGui::SetNextWindowSize(size, ImGuiCond_FirstUseEver);
+    return ImGui::Begin(label, open.get(), ImGuiWindowFlags_NoScrollWithMouse);
+  }
+
+  auto Gui::begin_item_popup(StringView id) -> b8
+  {
+    return ImGui::BeginPopupContextItem(id);
+  }
+
+  auto Gui::menu_item(StringView label, StringView shortcut, b8 selected) -> b8
+  {
+    return ImGui::MenuItem(label, shortcut, selected);
+  }
+
+  void Gui::focus_window(const char* name)
+  {
+    ImGui::SetWindowFocus(name);
+  }
+
+  void Gui::push_id(u64 id)
+  {
+    ImGui::PushID(reinterpret_cast<const void*>(id));
+  }
+
+  auto Gui::get_font_size() const -> f32
+  {
+    return ImGui::GetFontSize();
+  }
+
+  auto Gui::get_text_line_height_with_spacing() const -> f32
+  {
+    return ImGui::GetTextLineHeightWithSpacing();
+  }
+
+  auto Gui::small_button_right(StringView label) -> b8
+  {
+    const float width = ImGui::CalcTextSize(label).x + 2 * ImGui::GetStyle().FramePadding.x;
+    ImGui::SetCursorPosX(ImGui::GetCursorPosX() +
+                         std::max(0.f, ImGui::GetContentRegionAvail().x - width));
+    return ImGui::SmallButton(label);
+  }
+
+  auto Gui::stored_int(StringView id) const -> i32
+  {
+    return ImGui::GetStateStorage()->GetInt(ImGui::GetID(id));
+  }
+
+  void Gui::store_int(StringView id, i32 value)
+  {
+    ImGui::GetStateStorage()->SetInt(ImGui::GetID(id), value);
+  }
+
   auto Gui::begin_child_window(
     StringView label, vec2f32 size, ChildWindowFlags child_window_flags, WindowFlags window_flags)
     -> b8
@@ -1978,6 +2032,23 @@ namespace soul::app
       *transform_matrix = math::transpose(guizmo_transform);
     }
     return is_changed;
+  }
+
+  void Gui::draw_line(vec2f32 start, vec2f32 end, vec4f32 color, f32 thickness)
+  {
+    ImGui::GetWindowDrawList()->AddLine(start, end, into_imgui_color(color), thickness);
+  }
+
+  void Gui::fill_quad(vec2f32 a, vec2f32 b, vec2f32 c, vec2f32 d, vec4f32 color)
+  {
+    ImGui::GetWindowDrawList()->AddQuadFilled(a, b, c, d, into_imgui_color(color));
+  }
+
+  void Gui::fill_vertical_gradient(vec2f32 min, vec2f32 max, vec4f32 top, vec4f32 bottom)
+  {
+    const auto a = into_imgui_color(top);
+    const auto b = into_imgui_color(bottom);
+    ImGui::GetWindowDrawList()->AddRectFilledMultiColor(min, max, a, a, b, b);
   }
 
   void Gui::draw_grid(
