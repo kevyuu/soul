@@ -8,15 +8,19 @@ struct TaaPC {
   soulsl::DescriptorID gpu_scene_buffer;
 
   soulsl::DescriptorID current_color_texture;
-  soulsl::DescriptorID history_color_texture; 
-  soulsl::DescriptorID motion_curve_gbuffer; 
+  soulsl::DescriptorID history_color_texture;
+  soulsl::DescriptorID motion_curve_gbuffer;
   soulsl::DescriptorID depth_gbuffer;
   soulsl::DescriptorID output_texture;
 
+  f32 sharpness;
   f32 feedback_min;
   f32 feedback_max;
-  u32 sharpen_enable;
-  u32 dilation_enable;
+
+  // TODO(kevin): Use u16 or u8 later when 16 bit storage is enabled
+  u32 dilation_enable : 1;
+  u32 history_valid   : 1;
+  u32 pad             : 30;
 };
 
 #endif

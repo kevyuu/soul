@@ -46,7 +46,7 @@ namespace renderlab
     for (i32 i = 0; i < jitter_samples_.size(); ++i)
     {
       jitter_samples_[i] = vec2f32(
-        (2.0f * halton_sequence(2, i) - 1.0f), (2.0f * halton_sequence(3, i) - 1.0f));
+        (2.0f * halton_sequence(2, i + 1) - 1.0f), (2.0f * halton_sequence(3, i + 1) - 1.0f));
     }
 
     env_map_.setting_data = {
@@ -418,7 +418,8 @@ namespace renderlab
 
     const auto proj_mat_no_jitter =
       math::perspective(camera_desc_.fovy, camera_desc_.aspect_ratio, near_z, far_z);
-    const auto proj_mat          = math::translate(proj_mat_no_jitter, vec3f32(current_jitter, 0.0f));
+    const auto proj_mat =
+      math::mul(math::translate(vec3f32(current_jitter, 0.0f) * 2.0f), proj_mat_no_jitter);
     const auto model_mat         = camera_desc_.world_transform;
     const auto view_mat          = math::inverse(model_mat);
     const auto proj_view_mat     = math::mul(proj_mat, view_mat);
@@ -1174,7 +1175,8 @@ namespace renderlab
           gpu_system_->request_sampler(gpu::SamplerDesc::same_filter_wrap(
             gpu::TextureFilter::LINEAR, gpu::TextureWrap::REPEAT, true, 10.0f));
         const gpu::SamplerID nearest_clamp_sampler_id = gpu_system_->request_sampler(
-          gpu::SamplerDesc::same_filter_wrap(gpu::TextureFilter::NEAREST, gpu::TextureWrap::REPEAT));
+          gpu::SamplerDesc::same_filter_wrap(
+            gpu::TextureFilter::NEAREST, gpu::TextureWrap::CLAMP_TO_EDGE));
 
         const auto gpu_scene = GPUScene{
           .world_matrixes_buffer =

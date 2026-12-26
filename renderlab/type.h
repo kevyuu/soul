@@ -320,6 +320,6 @@ namespace renderlab
 
   struct RenderSetting
   {
-    b8 enable_jitter;
+    b8 enable_jitter = true;
   };
 } // namespace renderlab

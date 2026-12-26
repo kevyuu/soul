@@ -396,7 +396,7 @@ namespace renderlab
         taa_node_name,
         TaaNode::COLOR_INPUT);
       render_pipeline.add_texture_edge(
-        gbuffer_node_name, GBufferGenerateNode::GBUFFER_DEPTH, taa_node_name, TaaNode::DEPTH_INPUT);
+        gbuffer_node_name, GBufferGenerateNode::GBUFFER_DEPTH, taa_node_name, TaaNode::GBUFFER_DEPTH_INPUT);
       render_pipeline.add_texture_edge(
         gbuffer_node_name,
         GBufferGenerateNode::GBUFFER_MOTION_CURVE,

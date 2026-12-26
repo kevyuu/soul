@@ -34,7 +34,9 @@ namespace renderlab
     if (!enable_pass_)
     {
       RenderData outputs;
+      history_valid_ = false;
       outputs.textures.insert(String::From(OUTPUT), inputs.textures[COLOR_INPUT]);
+      outputs.textures.insert(String::From(HISTORY_OUTPUT), gpu::TextureNodeID());
       return outputs;
     }
     const auto viewport = scene.get_viewport();
@@ -82,11 +84,14 @@ namespace renderlab
           .motion_curve_gbuffer  = registry.get_srv_descriptor_id(parameter.motion_curve_gbuffer),
           .depth_gbuffer         = registry.get_srv_descriptor_id(parameter.depth_gbuffer),
           .output_texture        = registry.get_uav_descriptor_id(parameter.output_texture),
+          .sharpness             = sharpness_,
           .feedback_min          = feedback_min_,
-          .feedback_max          = feedback_max_,
-          .sharpen_enable        = sharpen_enable_,
+          .feedback_max          = math::clamp(feedback_max_, feedback_min_, 1.0f),
           .dilation_enable       = dilation_enable_,
+          .history_valid         = history_valid_,
         };
+
+        history_valid_ = true;
 
         const auto pipeline_state_id = registry.get_pipeline_state(desc);
         using Command                = gpu::RenderCommandDispatch;
@@ -94,7 +99,11 @@ namespace renderlab
           .pipeline_state_id  = pipeline_state_id,
           .push_constant_data = &push_constant,
           .push_constant_size = sizeof(TaaPC),
-          .group_count        = {viewport.x / WORK_GROUP_SIZE_X, viewport.y / WORK_GROUP_SIZE_Y, 1},
+          .group_count        = {
+            (viewport.x + WORK_GROUP_SIZE_X - 1) / WORK_GROUP_SIZE_X,
+            (viewport.y + WORK_GROUP_SIZE_Y - 1) / WORK_GROUP_SIZE_Y,
+            1
+          },
         });
       });
 
@@ -109,7 +118,7 @@ namespace renderlab
     gui->checkbox("Enable"_str, &enable_pass_);
     gui->slider_f32("Min Feedback"_str, &feedback_min_, 0.0f, 1.0f);
     gui->slider_f32("Max Feedback"_str, &feedback_max_, 0.0f, 1.0f);
-    gui->checkbox("Sharpen Enable"_str, &sharpen_enable_);
+    gui->slider_f32("Sharpness"_str, &sharpness_, 0.0f, 1.0f);
     gui->checkbox("Dilation Enable"_str, &dilation_enable_);
   }
 
@@ -126,11 +135,12 @@ namespace renderlab
     }
 
     viewport_ = viewport;
+    history_valid_ = false;
     for (gpu::TextureID& texture_id : color_textures_)
     {
       gpu_system_->destroy_texture(texture_id);
       texture_id = gpu_system_->create_texture(
-        "Moment Texture"_str,
+        "TAA Output Texture"_str,
         gpu::TextureDesc::d2(
 
           gpu::TextureFormat::RGBA16F,
@@ -149,5 +159,9 @@ namespace renderlab
   TaaNode::~TaaNode()
   {
     gpu_system_->destroy_program(program_id_);
+    for (const auto& color_texture: color_textures_)
+    {
+      gpu_system_->destroy_texture(color_texture);
+    }
   }
 } // namespace renderlab

@@ -32,12 +32,12 @@ namespace renderlab
     b8 enable_pass_       = true;
     f32 feedback_min_     = 0.88f;
     f32 feedback_max_     = 0.97f;
-    bool sharpen_enable_  = false;
-    bool dilation_enable_ = true;
+    f32 sharpness_        = 0.35f;
+    b8 dilation_enable_   = true;
+    b8 history_valid_     = false;
 
   public:
     static constexpr auto COLOR_INPUT                = "color"_str;
-    static constexpr auto DEPTH_INPUT                = "depth"_str;
     static constexpr auto GBUFFER_MOTION_CURVE_INPUT = "motion_curve"_str;
     static constexpr auto GBUFFER_DEPTH_INPUT        = "depth"_str;
 
@@ -46,7 +46,6 @@ namespace renderlab
 
     static constexpr auto INPUT_FIELDS = Array{
       RenderNodeField::Texture2D(COLOR_INPUT),
-      RenderNodeField::Texture2D(DEPTH_INPUT),
       RenderNodeField::Texture2D(GBUFFER_MOTION_CURVE_INPUT),
       RenderNodeField::Texture2D(GBUFFER_DEPTH_INPUT),
     };
