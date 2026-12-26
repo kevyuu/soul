@@ -4,11 +4,11 @@
 
 namespace renderlab::gui
 {
-  void WorldTree::draw(EditorStore& store)
+  auto WorldTree::collect(const EditorStore& store) -> int
   {
-    const auto& world        = store.world_cref();
-    const EntityId selection = store.get_selected_entity();
-    int selected             = -1;
+    const auto selection = store.get_selected_entity();
+    int selected         = -1;
+    const auto& world    = store.world_cref();
     rows_.clear();
     entities_.clear();
 
@@ -56,8 +56,13 @@ namespace renderlab::gui
         parent = rows_[parent].parent;
       }
     }
+    return selected;
+  }
 
-    const auto action = tree_.draw("entities", rows_, selected);
+  void WorldTree::draw(EditorStore& store)
+  {
+    const int selected = collect(store);
+    const auto action  = tree_.draw("entities", rows_, selected);
     if (action.type == TreeAction::NONE)
     {
       return;

@@ -21,7 +21,7 @@ namespace renderlab
       gui::apply_theme();
       theme_initialized_ = true;
     }
-    const bool reset         = menu_bar_.render(gui);
+    const bool reset         = menu_bar_.render(gui, scene_hierarchy_panel_.tree());
     const char* views[]      = {ViewportPanel::LABEL.c_str(), ComfyGraphEditorPanel::LABEL.c_str()};
     const char* tree[]       = {SceneHierarchyPanel::LABEL.c_str()};
     const char* inspectors[] = {

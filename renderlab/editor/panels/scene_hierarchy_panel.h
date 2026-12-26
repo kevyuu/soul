@@ -20,6 +20,7 @@ namespace renderlab
 
     explicit SceneHierarchyPanel(NotNull<EditorStore*> store);
 
+    auto tree() -> gui::WorldTree& { return tree_; }
     void on_gui_render(NotNull<soul::app::Gui*> gui) override;
 
     [[nodiscard]]

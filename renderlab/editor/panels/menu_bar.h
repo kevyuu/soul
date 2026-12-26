@@ -2,6 +2,7 @@
 
 #include "core/not_null.h"
 #include "core/path.h"
+#include "editor/gui/workbench.h"
 
 using namespace soul;
 
@@ -18,7 +19,8 @@ namespace renderlab
   {
   public:
     explicit MenuBar(NotNull<EditorStore*> store);
-    auto render(NotNull<app::Gui*> gui) -> bool;
+    gui::Workbench tools;
+    auto render(NotNull<app::Gui*> gui, gui::WorldTree& tree) -> bool;
 
   private:
     NotNull<EditorStore*> store_;

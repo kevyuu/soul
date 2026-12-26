@@ -1,4 +1,5 @@
 #include "widgets.h"
+#include "tools.h"
 
 #include <algorithm>
 #include <bit>
@@ -728,7 +729,7 @@ namespace renderlab::gui
       style.transparent_icons && !selected ? IM_COL32(239, 245, 255, 145) : color::TEXT);
     const bool clicked = icon_button(glyph, ImGui::GetFrameHeight() + 4);
     ImGui::PopStyleColor(2);
-    ImGui::SetItemTooltip("%.*s", tooltip.length(), tooltip.Begin);
+    item_help(id, tooltip);
     ImGui::PopID();
     return clicked;
   }

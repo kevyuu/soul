@@ -14,7 +14,7 @@ namespace renderlab
   {
   }
 
-  auto MenuBar::render(NotNull<app::Gui*> gui) -> bool
+  auto MenuBar::render(NotNull<app::Gui*> gui, gui::WorldTree& tree) -> bool
   {
     bool reset_layout = false;
     enum Action
@@ -33,7 +33,7 @@ namespace renderlab
     {
       if (gui->begin_menu("File"_str))
       {
-        if (gui->begin_menu("Import"_str))
+        if (!store_->activity().busy() && gui->begin_menu("Import"_str))
         {
           if (gui->menu_item("Import GLTF"_str))
           {
@@ -42,7 +42,9 @@ namespace renderlab
           gui->end_menu();
         }
         gui->end_menu();
-      } else if (gui->begin_menu("Setting"_str))
+      }
+      tools.menu(*store_);
+      if (gui->begin_menu("Setting"_str))
       {
         reset_layout = gui->menu_item("Reset workspace"_str);
         if (gui->menu_item("Edit UI Style"_str))
@@ -53,6 +55,10 @@ namespace renderlab
       }
       gui->end_main_menu_bar();
     }
+
+    bool import_scene = false;
+    tools.commands(*store_, tree, reset_layout, import_scene);
+    if (import_scene) action = ACTION_IMPORT_GLTF;
 
     if (gui->begin_popup_modal("Import GLTF"_str))
     {

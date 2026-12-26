@@ -30,8 +30,7 @@ namespace renderlab
     }
     import_path_ = path.clone();
     startup_     = startup;
-    retry_       = false;
-    message_.clear();
+    activity_.start(import_path_.string().c_str());
     importer_ = std::make_unique<GLTFImporter>(import_path_, world_, asset_registry_, !ready_);
   }
 
@@ -41,71 +40,41 @@ namespace renderlab
     {
       return false;
     }
-    retry_ = importer_->error() != nullptr;
-    if (retry_)
+    using Kind = gui::Activity::Kind;
+    const bool failed = importer_->error() != nullptr;
+    if (failed)
     {
-      message_ = String::From(importer_->error());
+      activity_.finish(importer_->error(), Kind::ERROR_MESSAGE, true);
     } else
     {
       ready_ = true;
       if (importer_->warnings())
       {
-        message_ = String::Format(
+        const auto message = String::Format(
           "Used fallback images for {} missing or unreadable textures.", importer_->warnings());
+        activity_.finish(message.c_str(), Kind::WARNING, false);
+      } else
+      {
+        activity_.finish("Scene imported", Kind::SUCCESS, false);
       }
     }
     importer_.reset();
-    return startup_ && !retry_;
+    return startup_ && !failed;
   }
 
-  void EditorStore::render_import(NotNull<app::Gui*> gui)
+  void EditorStore::render_import()
   {
-    if (!gui->is_popup_open("Scene import"_str))
+    const auto action = activity_.draw(
+      importer_ ? importer_->status().c_str() : "",
+      importer_ ? importer_->progress() : 0.f,
+      importer_ && !importer_->error());
+    if (action == gui::Activity::Action::CANCEL && importer_)
     {
-      if (!importer_ && message_.size() == 0)
-      {
-        return;
-      }
-      gui->open_popup("Scene import"_str);
+      importer_->cancel();
+    } else if (action == gui::Activity::Action::RETRY)
+    {
+      import(import_path_, startup_);
     }
-    if (!gui->begin_popup_modal(
-          "Scene import"_str, nullptr, {app::Gui::WindowFlag::ALWAYS_AUTO_RESIZE}))
-    {
-      return;
-    }
-    gui->push_text_wrap_pos(440);
-    gui->text(StringView(import_path_.string().c_str()));
-    if (importer_)
-    {
-      gui->text(importer_->status().cview());
-      gui->progress_bar(importer_->progress(), {430, 0});
-      if (!importer_->error() && gui->button("Cancel"_str))
-      {
-        importer_->cancel();
-      }
-    } else if (message_.size() == 0)
-    {
-      gui->progress_bar(1.f, {430, 0});
-      gui->close_current_popup();
-    } else
-    {
-      gui->text(message_.cview());
-      if (retry_)
-      {
-        if (gui->button("Retry"_str))
-        {
-          import(import_path_, startup_);
-        }
-        gui->same_line();
-      }
-      if (gui->button("Dismiss"_str))
-      {
-        message_.clear();
-        gui->close_current_popup();
-      }
-    }
-    gui->pop_text_wrap_pos();
-    gui->end_popup();
   }
 
   void EditorStore::set_world_transform(EntityId entity_id, const mat4f32& world_transform)

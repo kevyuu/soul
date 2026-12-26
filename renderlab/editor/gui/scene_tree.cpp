@@ -1,4 +1,5 @@
 #include "scene_tree.h"
+#include "tools.h"
 
 #include <algorithm>
 #include <cctype>
@@ -374,7 +375,28 @@ namespace renderlab::gui
       {
         if (ImGui::BeginPopupContextItem("commands"))
         {
-          if (ImGui::MenuItem("Rename", "F2"))
+          if (ImGui::MenuItem("Select", nullptr, active))
+          {
+            action = {TreeAction::SELECT, i};
+          }
+          if (ImGui::MenuItem("Copy name"))
+          {
+            ImGui::SetClipboardText(std::string(row.name).c_str());
+          }
+          if (row.visible && ImGui::MenuItem(*row.visible ? "Hide mesh" : "Show mesh"))
+          {
+            action = {TreeAction::VISIBILITY, i};
+          }
+          if (arrow && !filtered && ImGui::MenuItem(state.open ? "Collapse" : "Expand"))
+          {
+            storage.SetBool(state.open_id, !state.open);
+          }
+          ImGui::Separator();
+          if (row.parent > 0 && ImGui::MenuItem("Move to root"))
+          {
+            action = {TreeAction::REPARENT, i, 0};
+          }
+          if (ImGui::MenuItem("Rename", active ? "F2" : nullptr))
           {
             begin_rename(row);
           }
@@ -421,13 +443,19 @@ namespace renderlab::gui
         draw, text_pos, {end - 4, origin.y + line}, end - 4, end - 4, label, &text_size);
     }
     ImGui::PopStyleColor();
-    if (
-      text_pos.x + text_size.x > end - 4 && hovered &&
-      ImGui::IsItemHovered(ImGuiHoveredFlags_DelayNormal))
+    if (hovered)
     {
-      ImGui::BeginTooltip();
-      ImGui::TextUnformatted(label);
-      ImGui::EndTooltip();
+      constexpr const char* kinds[] = {"Scene", "Group", "Mesh", "Light", "Camera"};
+      std::string detail            = kinds[int(row.kind)];
+      if (row.visible)
+      {
+        detail += *row.visible ? "  /  Visible" : "  /  Hidden";
+      }
+      if (editable && row.parent >= 0)
+      {
+        detail += "\nDrag to reparent or right-click for actions.";
+      }
+      item_help(label, detail.c_str(), active && editable && row.parent >= 0 ? "F2" : "");
     }
     if (row.visible.has_value())
     {

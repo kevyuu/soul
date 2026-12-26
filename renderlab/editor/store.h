@@ -2,6 +2,7 @@
 
 #include "asset/asset_registry.h"
 #include "ecs.h"
+#include "editor/gui/tools.h"
 #include "gpu/render_graph.h"
 #include "handles.h"
 #include "importer/gltf_importer.h"
@@ -36,9 +37,8 @@ namespace renderlab
     EditorIcons icons_;
     std::unique_ptr<GLTFImporter> importer_;
     Path import_path_ = Path::From(""_str);
-    String message_;
+    gui::Activity activity_;
     bool ready_   = false;
-    bool retry_   = false;
     bool startup_ = false;
 
   public:
@@ -49,7 +49,8 @@ namespace renderlab
 
     void import(const Path& path, bool startup = false);
     auto update_import() -> bool;
-    void render_import(NotNull<app::Gui*> gui);
+    void render_import();
+    auto activity() -> gui::Activity& { return activity_; }
 
     auto ready() const -> bool
     {

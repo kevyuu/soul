@@ -18,6 +18,8 @@ set(RENDERLAB_SOURCES
     importer/gltf_importer.cpp
     demo/sponza_demo.cpp
     demo/pica_pica_demo.cpp
+    editor/gui/tools.cpp
+    editor/gui/workbench.cpp
     editor/gui/widgets.cpp
     editor/gui/controls.cpp
     editor/gui/materials.cpp

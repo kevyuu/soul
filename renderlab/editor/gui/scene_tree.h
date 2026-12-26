@@ -81,6 +81,7 @@ namespace renderlab::gui
       -> bool;
 
   public:
+    void reveal() { reveal_next_ = true; }
     auto draw(ImStrv id, std::span<const SceneRow> rows, int selected, bool editable = true)
       -> TreeAction;
   };
