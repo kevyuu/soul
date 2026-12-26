@@ -9,6 +9,12 @@ namespace renderlab::gui
     if (ImGui::BeginMenu("View"))
     {
       requested_ = ImGui::MenuItem("Command palette", "Ctrl+P");
+      ImGui::MenuItem("Texture viewer", nullptr, &viewer.open);
+      if (ImGui::MenuItem("Compare outputs", nullptr, viewer.open && viewer.compare))
+      {
+        viewer.compare = !viewer.open || !viewer.compare;
+        viewer.open    = true;
+      }
       ImGui::MenuItem("Activity", nullptr, &store.activity().open);
       ImGui::EndMenu();
     }
@@ -30,6 +36,8 @@ namespace renderlab::gui
       return;
     }
     std::vector<Command> actions{
+      {"viewer", "Open texture viewer", "Inspect"},
+      {"compare", "Compare render outputs", "Inspect"},
       {"activity", "Show activity", "Window"},
       {"reset", "Reset workspace", "Setting"}};
     if (!store.activity().busy())
@@ -77,6 +85,11 @@ namespace renderlab::gui
       store.select_entity(tree.entity(chosen - entity_begin));
       tree.reveal();
       ImGui::SetWindowFocus("Scene Hierarchy");
+    } else if (key == "viewer" || key == "compare")
+    {
+      viewer.open    = true;
+      viewer.compare = key == "compare";
+      ImGui::SetWindowFocus("Texture viewer");
     } else if (key == "activity")
     {
       store.activity().open = true;

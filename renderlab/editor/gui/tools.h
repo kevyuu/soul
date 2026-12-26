@@ -72,4 +72,15 @@ namespace renderlab::gui
     bool busy_  = false;
     bool retry_ = false;
   };
+
+  struct ImageView
+  {
+    ImVec2 origin{}, probe{.5f, .5f};
+    float zoom = 1, split = .5f;
+    bool pinned = false;
+    auto uv(ImVec2 point) const -> ImVec2;
+    void zoom_at(ImVec2 point, float factor);
+    void pan(ImVec2 delta);
+    void interact(bool compare);
+  };
 }

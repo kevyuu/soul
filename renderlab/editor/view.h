@@ -49,6 +49,6 @@ namespace renderlab
     {
     }
 
-    void render(NotNull<app::Gui*> gui);
+    void render(NotNull<app::Gui*> gui, NotNull<gpu::RenderGraph*> graph);
   };
 } // namespace renderlab

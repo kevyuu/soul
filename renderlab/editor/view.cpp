@@ -14,7 +14,7 @@
 namespace renderlab
 {
 
-  void EditorView::render(NotNull<app::Gui*> gui)
+  void EditorView::render(NotNull<app::Gui*> gui, NotNull<gpu::RenderGraph*> graph)
   {
     if (!theme_initialized_)
     {
@@ -36,6 +36,7 @@ namespace renderlab
     entity_property_panel_.on_gui_render(gui);
     render_pipeline_panel_.on_gui_render(gui);
     scene_setting_panel_.on_gui_render(gui);
+    menu_bar_.tools.viewer.draw(*store_, *gui, *graph);
   }
 
 } // namespace renderlab

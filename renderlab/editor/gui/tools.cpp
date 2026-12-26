@@ -297,4 +297,83 @@ namespace renderlab::gui
     }
     return action;
   }
+
+  auto ImageView::uv(ImVec2 p) const -> ImVec2
+  {
+    return {
+      std::clamp(origin.x + p.x / zoom, 0.f, 1.f), std::clamp(origin.y + p.y / zoom, 0.f, 1.f)};
+  }
+
+  void ImageView::pan(ImVec2 delta)
+  {
+    const float limit = 1 - 1 / zoom;
+    origin            = {
+      std::clamp(origin.x - delta.x / zoom, 0.f, limit),
+      std::clamp(origin.y - delta.y / zoom, 0.f, limit)};
+  }
+
+  void ImageView::zoom_at(ImVec2 point, float factor)
+  {
+    const auto before = uv(point);
+    zoom              = std::clamp(zoom * factor, 1.f, 128.f);
+    origin            = {before.x - point.x / zoom, before.y - point.y / zoom};
+    pan({});
+  }
+
+  void ImageView::interact(bool compare)
+  {
+    const auto p = ImGui::GetItemRectMin(), size = ImGui::GetItemRectSize();
+    auto& io = ImGui::GetIO();
+    const ImVec2 local{(io.MousePos.x - p.x) / size.x, (io.MousePos.y - p.y) / size.y};
+    const float half = std::min(8.f, size.x * .02f);
+    if (ImGui::IsItemHovered())
+    {
+      if (io.MouseWheel != 0)
+      {
+        zoom_at(local, std::pow(1.25f, io.MouseWheel));
+      }
+      if (ImGui::IsMouseDragging(2))
+      {
+        pan({io.MouseDelta.x / size.x, io.MouseDelta.y / size.y});
+      }
+      if (!pinned)
+      {
+        probe = uv(local);
+      }
+      if (ImGui::IsMouseClicked(0) && (!compare || std::abs(local.x - split) * size.x > half))
+      {
+        probe  = uv(local);
+        pinned = !pinned;
+      }
+    }
+    auto* d = ImGui::GetWindowDrawList();
+    if (compare)
+    {
+      const float x     = p.x + size.x * split;
+      const auto cursor = ImGui::GetCursorScreenPos();
+      ImGui::SetCursorScreenPos({x - half, p.y});
+      ImGui::InvisibleButton("##split", {2 * half, size.y});
+      if (ImGui::IsItemActive())
+      {
+        split = std::clamp(local.x, .02f, .98f);
+      }
+      if (ImGui::IsItemActive() || ImGui::IsItemHovered())
+      {
+        ImGui::SetMouseCursor(ImGuiMouseCursor_ResizeEW);
+      }
+      ImGui::SetCursorScreenPos(cursor);
+      d->AddLine({x, p.y}, {x, p.y + size.y}, color::TEXT, 2);
+      d->AddCircleFilled({x, p.y + size.y * .5f}, 8, color::BLUE);
+      d->AddCircle({x, p.y + size.y * .5f}, 8, color::TEXT);
+    }
+    if (pinned)
+    {
+      ImVec2 pt{
+        p.x + (probe.x - origin.x) * size.x * zoom, p.y + (probe.y - origin.y) * size.y * zoom};
+      d->PushClipRect(p, {p.x + size.x, p.y + size.y}, true);
+      d->AddCircle(pt, 6, IM_COL32_BLACK, 16, 3);
+      d->AddCircle(pt, 6, color::TEXT, 16, 1);
+      d->PopClipRect();
+    }
+  }
 }

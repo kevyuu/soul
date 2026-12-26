@@ -20,6 +20,7 @@ set(RENDERLAB_SOURCES
     demo/pica_pica_demo.cpp
     editor/gui/tools.cpp
     editor/gui/workbench.cpp
+    editor/gui/texture_viewer.cpp
     editor/gui/widgets.cpp
     editor/gui/controls.cpp
     editor/gui/materials.cpp
@@ -76,6 +77,8 @@ set(RENDERLAB_SHADERS
     scene.hlsl
     type.shared.hlsl
     render_pipeline.shared.hlsl
+    editor/gui/inspect.shared.hlsl
+    editor/gui/inspect.hlsl
     render_pipeline_main.hlsl
     math/matrix.hlsl
     utils/bnd_sampler.hlsl

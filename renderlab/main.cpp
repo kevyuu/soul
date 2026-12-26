@@ -65,7 +65,7 @@ namespace renderlab
         editor_store_.active_render_pipeline_ref().submit_passes(render_graph);
       }
       app::Gui& gui = gui_ref();
-      editor_view_.render(&gui);
+      editor_view_.render(&gui, render_graph);
       editor_store_.render_import();
     }
   };
