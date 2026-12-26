@@ -28,7 +28,7 @@ namespace renderlab
   }
 
   auto GBufferGenerateNode::submit_pass(
-    const Scene& scene,
+    const RenderScene& scene,
     const RenderConstant& constant,
     const RenderData& inputs,
     NotNull<gpu::RenderGraph*> render_graph) -> RenderData
@@ -121,7 +121,7 @@ namespace renderlab
             gpu_system_->get_ssbo_descriptor_id(registry.get_buffer(parameter.scene_buffer)),
         };
         const auto viewport                    = scene.get_viewport();
-        const Scene::RasterizeDesc raster_desc = {
+        const RenderScene::RasterizeDesc raster_desc = {
           .push_constant_data = &push_constant,
           .push_constant_size = sizeof(GBufferGeneratePushConstant),
           .program_id         = program_id_,

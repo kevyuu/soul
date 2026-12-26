@@ -13,7 +13,7 @@ namespace renderlab
     auto operator=(const SponzaDemo&) -> SponzaDemo& = default;
     auto operator=(SponzaDemo&&) -> SponzaDemo&      = default;
     auto asset_path() const -> Path override;
-    void configure_scene(NotNull<Scene*> scene) override;
+    void configure_scene(NotNull<World*> world) override;
 
   private:
     EntityId light_entity_id_ = EntityId::Null();

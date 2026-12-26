@@ -1,6 +1,8 @@
+#include "asset/asset_registry.h"
 #include "editor/store.h"
 #include "editor/view.h"
-#include "scene.h"
+#include "render/render_scene.h"
+#include "scene/world.h"
 
 #include "app/app.h"
 #include "demo/pica_pica_demo.h"
@@ -30,15 +32,19 @@ namespace renderlab
 #else
     SponzaDemo demo_;
 #endif
-    Scene scene_;
+    RenderScene render_scene_;
+    AssetRegistry asset_registry_;
+    World world_;
     EditorStore editor_store_;
     EditorView editor_view_;
 
   public:
     RenderlabApp()
         : app::App("Renderlab"_str),
-          scene_(Scene::Create(&gpu_system_ref())),
-          editor_store_(&scene_),
+          render_scene_(&gpu_system_ref()),
+          asset_registry_(&gpu_system_ref(), &render_scene_),
+          world_(&asset_registry_),
+          editor_store_(&world_, &asset_registry_, &render_scene_),
           editor_view_(&editor_store_)
     {
       editor_store_.import(demo_.asset_path(), true);
@@ -49,11 +55,13 @@ namespace renderlab
     {
       if (editor_store_.update_import())
       {
-        demo_.configure_scene(&scene_);
+        demo_.configure_scene(&world_);
       }
       if (editor_store_.ready())
       {
-        scene_.prepare_render_data(render_graph);
+        asset_registry_.sync_to_render_scene();
+        world_.sync_to_render_scene(&render_scene_);
+        render_scene_.prepare_frame(render_graph);
         editor_store_.active_render_pipeline_ref().submit_passes(render_graph);
       }
       app::Gui& gui = gui_ref();

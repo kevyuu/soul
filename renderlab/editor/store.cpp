@@ -1,42 +1,23 @@
-
 #include "editor/store.h"
 
 #include "app/gui.h"
 #include "core/compiler.h"
 #include "core/matrix.h"
-#include "render_node.h"
-#include "render_nodes/ddgi/ddgi_node.h"
-#include "render_nodes/deferred_shading/deferred_shading_node.h"
-#include "render_nodes/gbuffer_generate/gbuffer_generate_node.h"
-#include "render_nodes/render_constant_name.h"
-#include "render_nodes/rt_reflection/rt_reflection_node.h"
-#include "render_nodes/rtao/rtao_node.h"
-#include "render_nodes/shadow/shadow_node.h"
-#include "render_nodes/taa/taa_node.h"
-#include "render_nodes/tone_map/tone_map_node.h"
-
-#include "camera_controller.h"
-#include "ecs.h"
 #include "hybrid_render_pipeline.h"
 #include "render_pipeline.h"
-#include "scene.h"
 #include "type.h"
 #include "type.shared.hlsl"
 
 namespace renderlab
 {
-  static constexpr CompStr gbuffer_node_name          = "GBuffer Generation Node"_str;
-  static constexpr CompStr deferred_shading_node_name = "Deferred Shading Node"_str;
-  static constexpr CompStr shadow_node_name           = "Shadow Node"_str;
-  static constexpr CompStr rtao_node_name             = "Rtao Node"_str;
-  static constexpr CompStr ddgi_node_name             = "Ddgi Node"_str;
-  static constexpr CompStr rt_reflection_node_name    = "Rt Reflection Node"_str;
-  static constexpr CompStr taa_node_name              = "Taa Node"_str;
-  static constexpr CompStr tone_map_node_name         = "Tone Map Node"_str;
-
-  EditorStore::EditorStore(NotNull<Scene*> scene)
-      : scene_(scene),
-        render_pipeline_(HybridRenderPipeline::Create(scene)),
+  EditorStore::EditorStore(
+    NotNull<World*> world,
+    NotNull<AssetRegistry*> asset_registry,
+    NotNull<RenderScene*> render_scene)
+      : world_(world),
+        asset_registry_(asset_registry),
+        render_scene_(render_scene),
+        render_pipeline_(HybridRenderPipeline::Create(render_scene)),
         active_entity_id_(EntityId::Null())
   {
   }
@@ -51,7 +32,7 @@ namespace renderlab
     startup_     = startup;
     retry_       = false;
     message_.clear();
-    importer_ = std::make_unique<GLTFImporter>(import_path_, scene_, !ready_);
+    importer_ = std::make_unique<GLTFImporter>(import_path_, world_, asset_registry_, !ready_);
   }
 
   auto EditorStore::update_import() -> bool
@@ -127,19 +108,14 @@ namespace renderlab
     gui->end_popup();
   }
 
-  auto EditorStore::scene_ref() const -> const Scene&
-  {
-    return *scene_;
-  }
-
   void EditorStore::set_world_transform(EntityId entity_id, const mat4f32& world_transform)
   {
-    scene_->set_world_transform(entity_id, world_transform);
+    world_->set_world_transform(entity_id, world_transform);
   }
 
   void EditorStore::set_local_transform(EntityId entity_id, const mat4f32& local_transform)
   {
-    scene_->set_local_transform(entity_id, local_transform);
+    world_->set_local_transform(entity_id, local_transform);
   }
 
   auto EditorStore::active_render_pipeline_ref() -> RenderPipeline&
@@ -164,29 +140,75 @@ namespace renderlab
 
   auto EditorStore::get_selected_entity() const -> EntityId
   {
+    if (!world_->is_alive(active_entity_id_))
+    {
+      return EntityId::Null();
+    }
     return active_entity_id_;
   }
 
   void EditorStore::create_entity()
   {
-    scene_->create_entity(
-      EntityDesc{
-        .name            = "Entity"_str,
-        .local_transform = mat4f32::Identity(),
-        .parent_entity_id =
-          active_entity_id_.is_null() ? scene_->get_root_entity_id() : active_entity_id_,
-      });
+    const EntityId parent =
+      world_->is_alive(active_entity_id_) ? active_entity_id_ : world_->root_entity_id();
+    active_entity_id_ = world_->create_entity(EntityDesc{
+      .name             = "Entity"_str,
+      .local_transform  = mat4f32::Identity(),
+      .parent_entity_id = parent,
+    });
+  }
+
+  void EditorStore::create_renderable_entity(MeshAssetId mesh_id)
+  {
+    const EntityId parent =
+      world_->is_alive(active_entity_id_) ? active_entity_id_ : world_->root_entity_id();
+    const StringView mesh_name =
+      asset_registry_->is_valid_mesh(mesh_id) ? asset_registry_->mesh_cref(mesh_id).name.cview()
+                                              : "Renderable"_str;
+    const EntityId id = world_->create_entity(EntityDesc{
+      .name             = mesh_name,
+      .local_transform  = mat4f32::Identity(),
+      .parent_entity_id = parent,
+    });
+    RenderableComponent comp;
+    comp.mesh_id = mesh_id;
+    world_->add_renderable(id, comp);
+    active_entity_id_ = id;
+  }
+
+  void EditorStore::destroy_entity(EntityId entity_id)
+  {
+    if (entity_id == active_entity_id_)
+    {
+      active_entity_id_ = EntityId::Null();
+    }
+    world_->destroy_entity(entity_id);
+  }
+
+  void EditorStore::set_renderable_mesh(EntityId entity_id, MeshAssetId mesh_id)
+  {
+    world_->set_renderable_mesh(entity_id, mesh_id);
+  }
+
+  void EditorStore::set_renderable_visible(EntityId entity_id, b8 visible)
+  {
+    world_->set_renderable_visible(entity_id, visible);
+  }
+
+  void EditorStore::remove_renderable(EntityId entity_id)
+  {
+    world_->remove_renderable(entity_id);
   }
 
   void EditorStore::create_light_entity(LightRadiationType radiation_type)
   {
-    const auto entity_id = scene_->create_entity(
-      EntityDesc{
-        .name            = "Light"_str,
-        .local_transform = mat4f32::Identity(),
-        .parent_entity_id =
-          active_entity_id_.is_null() ? scene_->get_root_entity_id() : active_entity_id_,
-      });
+    const EntityId parent =
+      world_->is_alive(active_entity_id_) ? active_entity_id_ : world_->root_entity_id();
+    const auto entity_id = world_->create_entity(EntityDesc{
+      .name             = "Light"_str,
+      .local_transform  = mat4f32::Identity(),
+      .parent_entity_id = parent,
+    });
     const auto light_component = [&]()
     {
       switch (radiation_type)
@@ -197,34 +219,35 @@ namespace renderlab
         return LightComponent::Spot({1.0_f32, 1.0_f32, 1.0_f32}, 100.0_f32, 45.0_f32, 60.0_f32);
       case LightRadiationType::DIRECTIONAL:
         return LightComponent::Directional({1.0_f32, 1.0_f32, 1.0_f32}, 100.0_f32);
-      case LightRadiationType::COUNT: unreachable();
+      case LightRadiationType::COUNT: unreachable(); return LightComponent{};
       }
     }();
-    scene_->add_light_component(entity_id, light_component);
+    world_->add_light(entity_id, light_component);
+    active_entity_id_ = entity_id;
   }
 
   void EditorStore::set_light_component(EntityId entity_id, const LightComponent& light_comp)
   {
-    scene_->set_light_component(entity_id, light_comp);
+    world_->set_light(entity_id, light_comp);
   }
 
   auto EditorStore::get_env_map_setting() -> EnvMapSetting
   {
-    return scene_->get_env_map_setting();
+    return render_scene_->get_env_map_setting();
   }
 
   void EditorStore::set_env_map_setting(const EnvMapSetting& env_map_setting)
   {
-    scene_->set_env_map_setting(env_map_setting);
+    render_scene_->set_env_map_setting(env_map_setting);
   }
 
   auto EditorStore::get_render_setting() -> RenderSetting
   {
-    return scene_->get_render_setting();
+    return render_scene_->get_render_setting();
   }
 
   void EditorStore::set_render_setting(const RenderSetting& render_setting)
   {
-    scene_->set_render_setting(render_setting);
+    render_scene_->set_render_setting(render_setting);
   }
 } // namespace renderlab

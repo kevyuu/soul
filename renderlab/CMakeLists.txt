@@ -1,7 +1,9 @@
 set(RENDERLAB_SOURCES
     main.cpp
+    asset/asset_registry.cpp
     asset/asset_system.cpp
-    scene.cpp
+    render/render_scene.cpp
+    scene/world.cpp
     camera_controller.cpp
     mesh_preprocessor.cpp
     render_pipeline.cpp

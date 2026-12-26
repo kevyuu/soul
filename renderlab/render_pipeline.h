@@ -11,7 +11,7 @@
 #include "gpu/type.h"
 #include "render_node.h"
 #include "runtime/runtime.h"
-#include "scene.h"
+#include "render/render_scene.h"
 
 #include "render_pipeline.shared.hlsl"
 
@@ -56,7 +56,7 @@ namespace renderlab
 
     memory::Allocator* allocator_;
     NotNull<gpu::System*> gpu_system_;
-    NotNull<const Scene*> scene_;
+    NotNull<const RenderScene*> scene_;
     RenderConstant render_constant_;
     Vector<String> render_constant_texture_names_;
     Vector<RenderNodeContext> render_node_contexts_;
@@ -73,7 +73,8 @@ namespace renderlab
 
   public:
     explicit RenderPipeline(
-      NotNull<const Scene*> scene, NotNull<memory::Allocator*> allocator = get_default_allocator());
+      NotNull<const RenderScene*> scene,
+      NotNull<memory::Allocator*> allocator = get_default_allocator());
 
     RenderPipeline(const RenderPipeline&) = delete;
 

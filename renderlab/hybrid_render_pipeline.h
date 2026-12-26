@@ -73,7 +73,7 @@ namespace renderlab
     static constexpr CompStr taa_node_name              = "Taa Node"_str;
     static constexpr CompStr tone_map_node_name         = "Tone Map Node"_str;
 
-    static auto Create(NotNull<Scene*> scene) -> RenderPipeline
+    static auto Create(NotNull<const RenderScene*> scene) -> RenderPipeline
     {
       NotNull<gpu::System*> gpu_system = scene->get_gpu_system();
       RenderPipeline render_pipeline(scene);

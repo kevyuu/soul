@@ -67,6 +67,9 @@ target_link_libraries(test_soa_vector PRIVATE GTest::gtest GTest::gtest_main sou
 add_executable(test_chunked_sparse_pool test_chunked_sparse_pool.cpp util.cpp)
 target_link_libraries(test_chunked_sparse_pool PRIVATE GTest::gtest GTest::gtest_main soul)
 
+add_executable(test_sparse_pool test_sparse_pool.cpp util.cpp)
+target_link_libraries(test_sparse_pool PRIVATE GTest::gtest GTest::gtest_main soul)
+
 add_test(gtest_meta test_meta)
 add_test(gtest_core_util test_core_util)
 add_test(gtest_array test_array)
@@ -90,6 +93,7 @@ add_test(gtest_comp_str test_comp_str)
 add_test(gtest_deque test_deque)
 add_test(gtest_soa_vector test_soa_vector)
 add_test(gtest_chunked_sparse_pool test_chunked_sparse_pool)
+add_test(gtest_sparse_pool test_sparse_pool)
 
 add_executable(test_load_batch test_load_batch.cpp ../renderlab/asset/asset_system.cpp)
 target_include_directories(test_load_batch PRIVATE ../renderlab)
@@ -97,6 +101,10 @@ target_link_libraries(test_load_batch PRIVATE GTest::gtest_main soul_app)
 add_test(NAME test_load_batch COMMAND test_load_batch)
 set_tests_properties(test_load_batch PROPERTIES TIMEOUT 30)
 
+add_executable(test_scene_representation test_scene_representation.cpp util.cpp)
+target_include_directories(test_scene_representation PRIVATE ../renderlab)
+target_link_libraries(test_scene_representation PRIVATE GTest::gtest GTest::gtest_main soul)
+add_test(NAME test_scene_representation COMMAND test_scene_representation)
 if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
   # ELF links pull in references to the application allocator even for these
   # suites that don't provide their own implementation.

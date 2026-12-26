@@ -18,7 +18,9 @@
 #include "runtime/scope_allocator.h"
 #include "stb_image.h"
 
-#include "scene.h"
+#include "asset/asset_registry.h"
+#include "render/render_scene.h"
+#include "scene/world.h"
 #include "type.h"
 #include "type.shared.hlsl"
 
@@ -334,11 +336,11 @@ namespace renderlab
 
   auto GLTFImporter::material_texture(
     const cgltf_texture* src_texture, gpu::TextureFormat format, ImportContext import_context)
-    -> MaterialTextureID
+    -> TextureAssetId
   {
     if (src_texture == nullptr)
     {
-      return MaterialTextureID();
+      return TextureAssetId::Null();
     }
     const auto cgltf_texture_index = src_texture - import_context.asset->textures;
     const auto& ids                = texture_map_[cgltf_texture_index];
@@ -346,11 +348,11 @@ namespace renderlab
   }
 
   auto GLTFImporter::create_material(
-    const cgltf_material& src_material, ImportContext import_context) -> MaterialID
+    const cgltf_material& src_material, ImportContext import_context) -> MaterialAssetId
   {
 
     const auto mr_config = src_material.pbr_metallic_roughness;
-    MaterialDesc material_desc;
+    MaterialAssetDesc material_desc;
     material_desc.name =
       src_material.name == nullptr ? "Unnamed"_str : StringView(src_material.name);
 
@@ -373,17 +375,17 @@ namespace renderlab
     cgltf_texture_view normal_texture             = src_material.normal_texture;
     cgltf_texture_view emissive_texture           = src_material.emissive_texture;
 
-    material_desc.base_color_texture_id =
+    material_desc.base_color_texture =
       material_texture(base_color_texture.texture, gpu::TextureFormat::SRGBA8, import_context);
-    material_desc.metallic_roughness_texture_id = material_texture(
+    material_desc.metallic_roughness_texture = material_texture(
       metallic_roughness_texture.texture, gpu::TextureFormat::RGBA8, import_context);
-    material_desc.normal_texture_id =
+    material_desc.normal_texture =
       material_texture(normal_texture.texture, gpu::TextureFormat::RGBA8, import_context);
-    material_desc.emissive_texture_id =
+    material_desc.emissive_texture =
       material_texture(emissive_texture.texture, gpu::TextureFormat::SRGBA8, import_context);
 
-    const auto cgltf_material_index = cast<u32>(&src_material - import_context.asset->materials);
-    const auto material_id          = import_context.scene->create_material(material_desc);
+    const auto cgltf_material_index     = cast<u32>(&src_material - import_context.asset->materials);
+    const auto material_id              = import_context.asset_registry->create_material(material_desc);
     material_map_[cgltf_material_index] = material_id;
     return material_id;
   };
@@ -459,7 +461,7 @@ namespace renderlab
       }
     }(src_node);
 
-    EntityId entity_id = import_context.scene->create_entity({
+    EntityId entity_id = import_context.world->create_entity({
       .name             = get_entity_name(src_node, "Unnamed"_str),
       .local_transform  = local_transform,
       .parent_entity_id = parent_entity_id,
@@ -469,11 +471,10 @@ namespace renderlab
 
     if (src_node.mesh != nullptr)
     {
-      const auto mesh_group_index     = src_node.mesh - import_context.asset->meshes;
-      const RenderComponent component = {
-        .mesh_group_id = mesh_group_map_[mesh_group_index],
-      };
-      import_context.scene->add_render_component(entity_id, component);
+      const auto mesh_index = src_node.mesh - import_context.asset->meshes;
+      RenderableComponent component;
+      component.mesh_id = mesh_map_[mesh_index];
+      import_context.world->add_renderable(entity_id, component);
     }
 
     return entity_id;
@@ -521,7 +522,8 @@ namespace renderlab
     };
 
     Path path;
-    NotNull<Scene*> scene;
+    NotNull<World*> world;
+    NotNull<AssetRegistry*> asset_registry;
     bool environment;
     std::unique_ptr<cgltf_data, decltype(&cgltf_free)> asset{nullptr, cgltf_free};
     Vector<Image> images;
@@ -533,8 +535,12 @@ namespace renderlab
     bool parsed = false, finalizing = false;
     LoadBatch batch;
 
-    State(const Path& source, NotNull<Scene*> target, bool hdr)
-        : path(source.clone()), scene(target), environment(hdr)
+    State(
+      const Path& source,
+      NotNull<World*> target_world,
+      NotNull<AssetRegistry*> target_registry,
+      bool hdr)
+        : path(source.clone()), world(target_world), asset_registry(target_registry), environment(hdr)
     {
     }
 
@@ -709,15 +715,15 @@ namespace renderlab
             const auto* data = static_cast<const byte*>(image.pixels.get());
             if (image.texture)
             {
-              image.uploaded = scene->upload_material_texture(
+              image.uploaded = asset_registry->upload_gpu_texture(
                 {.name      = image.texture->name ? StringView(image.texture->name) : "Texture"_str,
                  .format    = image.format,
                  .dimension = size,
                  .data      = data ? data : white});
             } else
             {
-              image.uploaded =
-                scene->upload_environment(size, data ? data : reinterpret_cast<const byte*>(sky));
+              image.uploaded = asset_registry->get_render_scene()->upload_environment(
+                size, data ? data : reinterpret_cast<const byte*>(sky));
             }
             image.pixels.reset();
             ++uploaded;
@@ -742,8 +748,12 @@ namespace renderlab
     }
   };
 
-  GLTFImporter::GLTFImporter(const Path& path, NotNull<Scene*> scene, bool load_environment)
-      : state_(std::make_unique<State>(path, scene, load_environment))
+  GLTFImporter::GLTFImporter(
+    const Path& path,
+    NotNull<World*> world,
+    NotNull<AssetRegistry*> asset_registry,
+    bool load_environment)
+      : state_(std::make_unique<State>(path, world, asset_registry, load_environment))
   {
     auto& s = *state_;
     s.batch.add(
@@ -766,7 +776,7 @@ namespace renderlab
     {
       if (!image.uploaded.is_null())
       {
-        s.scene->get_gpu_system()->destroy_texture(image.uploaded);
+        s.asset_registry->get_gpu_system()->destroy_texture(image.uploaded);
       }
     }
   }
@@ -851,18 +861,19 @@ namespace renderlab
   {
     auto& s     = *state_;
     auto* asset = s.asset.get();
-    const ImportContext context{asset, s.scene};
+    const ImportContext context{asset, s.world, s.asset_registry};
     texture_map_.resize(asset->textures_count);
     for (auto& image : s.images)
     {
       if (!image.texture)
       {
-        s.scene->set_environment(image.uploaded);
+        s.asset_registry->get_render_scene()->set_environment(image.uploaded);
       } else
       {
         auto& ids = texture_map_[image.texture - asset->textures];
         auto& id  = image.format == gpu::TextureFormat::SRGBA8 ? ids.srgb : ids.linear;
-        id        = s.scene->adopt_material_texture(image.uploaded);
+        const auto name = image.texture->name ? StringView(image.texture->name) : "Texture"_str;
+        id        = s.asset_registry->adopt_texture(name, image.uploaded);
       }
       image.uploaded = {};
     }
@@ -871,24 +882,28 @@ namespace renderlab
     {
       create_material(material, context);
     }
-    MaterialID fallback;
-    mesh_group_map_.resize(asset->meshes_count);
+    MaterialAssetId fallback = MaterialAssetId::Null();
+    mesh_map_.resize(asset->meshes_count);
     for (size_t i = 0; i < s.meshes.size(); ++i)
     {
       auto& group      = s.meshes[i];
       const auto& mesh = asset->meshes[i];
+      Vector<MaterialAssetId> sub_materials;
+      sub_materials.reserve(group.size());
       for (size_t j = 0; j < group.size(); ++j)
       {
         auto* material = mesh.primitives[j].material;
         if (!material && fallback.is_null())
         {
-          fallback =
-            s.scene->create_material({.base_color_factor = vec4f32(1), .roughness_factor = 1});
+          fallback = s.asset_registry->create_material(
+            {.name = "Fallback"_str, .base_color_factor = vec4f32(1), .roughness_factor = 1});
         }
-        group[j].material_id = material ? material_map_[material - asset->materials] : fallback;
+        sub_materials.push_back(material ? material_map_[material - asset->materials] : fallback);
       }
-      mesh_group_map_[i] = s.scene->create_mesh_group(
-        mesh.name ? StringView(mesh.name) : "Unnamed"_str, {group.data(), cast<u32>(group.size())});
+      mesh_map_[i] = s.asset_registry->create_mesh(
+        mesh.name ? StringView(mesh.name) : "Unnamed"_str,
+        {group.data(), cast<u32>(group.size())},
+        {sub_materials.data(), cast<u32>(sub_materials.size())});
       group.clear();
     }
     for (const auto& node : u64span(asset->nodes, asset->nodes_count))

@@ -13,7 +13,7 @@ namespace renderlab
     void render_entity_tree_node(
       EntityId entity_id, NotNull<EditorStore*> store, NotNull<app::Gui*> gui)
     {
-      if (entity_id.is_null())
+      if (entity_id.is_null() || !store->world_cref().is_alive(entity_id))
       {
         return;
       }
@@ -26,7 +26,7 @@ namespace renderlab
       {
         flags.set(app::Gui::TreeNodeFlag::SELECTED);
       }
-      const EntityId first_child = store->scene_ref().get_entity_first_child(entity_id);
+      const EntityId first_child = store->world_cref().first_child_of(entity_id);
       const b8 has_any_child     = !first_child.is_null();
       if (!has_any_child)
       {
@@ -35,7 +35,7 @@ namespace renderlab
           app::Gui::TreeNodeFlag::NO_TREE_PUSH_ON_OPEN,
         };
       }
-      const StringView entity_name = store->scene_ref().get_entity_name(entity_id);
+      const StringView entity_name = store->world_cref().entity_name(entity_id);
       const b8 is_node_open        = gui->tree_node(entity_id.to_underlying(), flags, entity_name);
       if (gui->is_item_clicked())
       {
@@ -46,7 +46,7 @@ namespace renderlab
         render_entity_tree_node(first_child, store, gui);
         gui->tree_pop();
       }
-      render_entity_tree_node(store->scene_ref().get_entity_next_sibling(entity_id), store, gui);
+      render_entity_tree_node(store->world_cref().next_sibling_of(entity_id), store, gui);
     }
   } // namespace impl
 
@@ -57,7 +57,15 @@ namespace renderlab
     if (gui->begin_window(LABEL, vec2f32(1400, 1040), vec2f32(20, 40)))
     {
       gui->input_text(ICON_MD_SEARCH, &search_text_);
-      impl::render_entity_tree_node(store_->scene_ref().get_root_entity_id(), store_, gui);
+      const EntityId selected = store_->get_selected_entity();
+      if (!selected.is_null() && selected != store_->world_cref().root_entity_id())
+      {
+        if (gui->button("Delete Selected"_str))
+        {
+          store_->destroy_entity(selected);
+        }
+      }
+      impl::render_entity_tree_node(store_->world_cref().root_entity_id(), store_, gui);
     }
     gui->end_window();
   }

@@ -3,7 +3,7 @@
 #include "core/string.h"
 #include "gpu/id.h"
 #include "gpu/render_graph.h"
-#include "scene.h"
+#include "render/render_scene.h"
 
 using namespace soul;
 
@@ -91,7 +91,7 @@ namespace renderlab
     virtual auto get_output_fields() const -> Span<const RenderNodeField*> = 0;
 
     virtual auto submit_pass(
-      const Scene& scene,
+      const RenderScene& scene,
       const RenderConstant& constant,
       const RenderData& inputs,
       NotNull<gpu::RenderGraph*> render_graph) -> RenderData = 0;

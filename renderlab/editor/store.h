@@ -1,10 +1,13 @@
 #pragma once
 
+#include "asset/asset_registry.h"
 #include "ecs.h"
 #include "gpu/render_graph.h"
+#include "handles.h"
 #include "importer/gltf_importer.h"
-
+#include "render/render_scene.h"
 #include "render_pipeline.h"
+#include "scene/world.h"
 #include "type.h"
 
 using namespace soul;
@@ -16,9 +19,6 @@ namespace soul::app
 
 namespace renderlab
 {
-  class Scene;
-  class OrbitCameraController;
-
   struct EditorIcons
   {
     gpu::TextureID gear;
@@ -28,7 +28,9 @@ namespace renderlab
   class EditorStore
   {
   private:
-    NotNull<Scene*> scene_;
+    NotNull<World*> world_;
+    NotNull<AssetRegistry*> asset_registry_;
+    NotNull<RenderScene*> render_scene_;
     RenderPipeline render_pipeline_;
     EntityId active_entity_id_;
     EditorIcons icons_;
@@ -40,7 +42,10 @@ namespace renderlab
     bool startup_ = false;
 
   public:
-    explicit EditorStore(NotNull<Scene*> scene);
+    EditorStore(
+      NotNull<World*> world,
+      NotNull<AssetRegistry*> asset_registry,
+      NotNull<RenderScene*> render_scene);
 
     void import(const Path& path, bool startup = false);
     auto update_import() -> bool;
@@ -51,43 +56,38 @@ namespace renderlab
       return ready_;
     }
 
-    [[nodiscard]]
-    auto scene_ref() const -> const Scene&;
+    [[nodiscard]] auto world_cref() const -> const World& { return *world_; }
+    [[nodiscard]] auto asset_registry_cref() const -> const AssetRegistry&
+    {
+      return *asset_registry_;
+    }
+    [[nodiscard]] auto render_scene_cref() const -> const RenderScene& { return *render_scene_; }
 
     void set_world_transform(EntityId entity_id, const mat4f32& world_transform);
-
     void set_local_transform(EntityId entity_id, const mat4f32& local_transform);
 
-    [[nodiscard]]
-    auto entity_name_ref() -> String&;
-
-    [[nodiscard]]
-    auto active_render_pipeline_ref() -> RenderPipeline&;
-
-    [[nodiscard]]
-    auto active_render_pipeline_ref() const -> const RenderPipeline&;
-
-    [[nodiscard]]
-    auto get_render_output() const -> gpu::TextureNodeID;
+    [[nodiscard]] auto active_render_pipeline_ref() -> RenderPipeline&;
+    [[nodiscard]] auto active_render_pipeline_ref() const -> const RenderPipeline&;
+    [[nodiscard]] auto get_render_output() const -> gpu::TextureNodeID;
 
     void select_entity(EntityId entity_id);
-
-    [[nodiscard]]
-    auto get_selected_entity() const -> EntityId;
+    [[nodiscard]] auto get_selected_entity() const -> EntityId;
 
     void create_entity();
+    void create_renderable_entity(MeshAssetId mesh_id);
+    void destroy_entity(EntityId entity_id);
 
-    void create_light_entity(LightRadiationType radation_type);
+    void set_renderable_mesh(EntityId entity_id, MeshAssetId mesh_id);
+    void set_renderable_visible(EntityId entity_id, b8 visible);
+    void remove_renderable(EntityId entity_id);
 
+    void create_light_entity(LightRadiationType radiation_type);
     void set_light_component(EntityId entity_id, const LightComponent& light_component);
 
     auto get_env_map_setting() -> EnvMapSetting;
-
     void set_env_map_setting(const EnvMapSetting& env_map_setting);
 
     auto get_render_setting() -> RenderSetting;
-
     void set_render_setting(const RenderSetting& render_setting);
   };
-
 } // namespace renderlab

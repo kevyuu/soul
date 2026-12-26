@@ -63,7 +63,7 @@ namespace renderlab
   }
 
   auto RtReflectionNode::submit_pass(
-    const Scene& scene,
+    const RenderScene& scene,
     const RenderConstant& constant,
     const RenderData& inputs,
     NotNull<gpu::RenderGraph*> render_graph) -> RenderData
