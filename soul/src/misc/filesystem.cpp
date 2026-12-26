@@ -9,10 +9,9 @@ namespace soul::fs
 {
   auto get_file_content(const Path& path, memory::Allocator* allocator) -> String
   {
-    FILE* file = nullptr;
-    auto err   = fopen_s(&file, path.string().data(), "rb");
-    SOUL_ASSERT(0, err == 0);
-    err = fseek(file, 0, SEEK_END); // seek to end of file
+    auto* file = std::fopen(path.string().c_str(), "rb");
+    SOUL_ASSERT(0, file != nullptr);
+    auto err = fseek(file, 0, SEEK_END); // seek to end of file
     SOUL_ASSERT(0, err == 0);
     const auto size = ftell(file); // get current file pointer
     SOUL_LOG_INFO("Size : {}", size);
@@ -33,12 +32,11 @@ namespace soul::fs
   {
     SOUL_ASSERT(0, string.is_null_terminated());
 
-    FILE* file = nullptr; // Create a file
-    auto err   = fopen_s(&file, path.string().data(), "w");
-    SOUL_ASSERT(0, err == 0);
+    auto* file = std::fopen(path.string().c_str(), "w");
+    SOUL_ASSERT(0, file != nullptr);
 
-    err = fputs(string.data(), file);
-    SOUL_ASSERT(0, err == 0);
+    auto err = fputs(string.data(), file);
+    SOUL_ASSERT(0, err >= 0);
 
     err = fclose(file);
     SOUL_ASSERT(0, err == 0);

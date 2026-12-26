@@ -26,6 +26,10 @@ namespace renderlab
   class RenderlabApp : public soul::app::App
   {
   private:
+#ifdef __linux__
+    // Use the bundled scene instead of the Windows-only Sponza asset path.
+    PicaPicaDemo demo_;
+#else
     SponzaDemo demo_;
     RenderScene render_scene_;
     AssetRegistry asset_registry_;

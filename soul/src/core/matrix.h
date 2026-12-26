@@ -1,5 +1,6 @@
 #pragma once
 
+#include <cstring>
 #include "core/boolean.h"
 #include "core/compiler.h"
 #include "core/floating_point.h"

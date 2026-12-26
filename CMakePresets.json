@@ -144,6 +144,21 @@
       "hidden": true
     },
     {
+      "name": "linux-clang",
+      "description": "Linux x64 with Clang and Ninja",
+      "condition": { "type": "equals", "lhs": "${hostSystemName}", "rhs": "Linux" },
+      "inherits": ["base", "x64", "VCPKG"],
+      "cacheVariables": {
+        "CMAKE_CXX_COMPILER": "clang++",
+        "CMAKE_CXX_SCAN_FOR_MODULES": false,
+        "CMAKE_BUILD_TYPE": "Debug",
+        "VCPKG_TARGET_TRIPLET": "x64-linux",
+        "SOUL_ASSERT_ENABLE": true,
+        "SOUL_ASSERT_PARANOIA_LEVEL": "1",
+        "SOUL_TIME_TRACE_ENABLE": false
+      }
+    },
+    {
       "name": "x64-Debug-Clang",
       "description": "x64(Debug) with Clang",
       "inherits": [

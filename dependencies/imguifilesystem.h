@@ -16,7 +16,9 @@
 #define IMGUI_FILESYSTEM_H_
 
 // TODO(kevyuu): check why we need to include it here
-#include <Windows.h>
+#ifdef _WIN32
+#  include <Windows.h>
+#endif
 
 // USAGE EXAMPLE:
 /*

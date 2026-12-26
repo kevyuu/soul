@@ -2,6 +2,38 @@
 
 #include "util.h"
 
+#ifdef __linux__
+#  include <unistd.h>
+#  include "memory/allocators/malloc_allocator.h"
+#  include "memory/allocators/page_allocator.h"
+
+TEST(TestCoreUtil, LinuxMallocSizeExcludesPadding)
+{
+  using namespace soul::literals;
+  soul::memory::MallocAllocator allocator("Malloc test"_str);
+  const auto block = allocator.try_allocate(37, 64, "aligned"_str);
+  ASSERT_NE(block.addr, nullptr);
+  EXPECT_EQ(reinterpret_cast<uintptr_t>(block.addr) % 64, 0u);
+  EXPECT_EQ(allocator.get_allocation_size(block.addr), 37u);
+  allocator.deallocate(block.addr);
+}
+
+TEST(TestCoreUtil, LinuxPageAllocation)
+{
+  using namespace soul::literals;
+  soul::memory::PageAllocator allocator("Page test"_str);
+  const auto page = static_cast<usize>(getpagesize());
+  const auto block = allocator.try_allocate(page + 1, page * 2, "aligned"_str);
+  ASSERT_NE(block.addr, nullptr);
+  EXPECT_EQ(reinterpret_cast<uintptr_t>(block.addr) % (2 * page), 0u);
+  EXPECT_EQ(block.size, 2 * page);
+  EXPECT_EQ(allocator.get_allocation_size(block.addr), block.size);
+  allocator.deallocate(block.addr);
+  EXPECT_EQ(allocator.get_allocation_size(nullptr), 0u);
+  EXPECT_EQ(allocator.try_allocate(SIZE_MAX, page, "overflow"_str).addr, nullptr);
+}
+#endif
+
 TEST(TestCoreUtil, TestNextPowerOfTwo)
 {
   SOUL_TEST_ASSERT_EQ(soul::util::next_power_of_two(0), 1);

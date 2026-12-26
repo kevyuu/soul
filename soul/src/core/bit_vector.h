@@ -1,6 +1,7 @@
 #pragma once
 
 #include <ranges>
+#include <utility>
 
 #include "core/bit_ref.h"
 #include "core/config.h"

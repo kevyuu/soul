@@ -18,7 +18,9 @@
 #include "imgui_pass.h"
 #include "memory/allocators/proxy_allocator.h"
 
-#include <windows.h>
+#ifdef _WIN32
+#  include <windows.h>
+#endif
 
 #include <iostream>
 
@@ -227,9 +229,13 @@ auto App::get_exe_path() -> soul::Path
   static auto s_exe_path_init = false;
   if (!s_exe_path_init)
   {
+#if defined(__linux__)
+    s_exe_path = std::filesystem::read_symlink("/proc/self/exe").string();
+#else
     char module_path[MAX_PATH];
     const size_t module_path_length = GetModuleFileNameA(nullptr, module_path, MAX_PATH);
     s_exe_path                      = std::string(module_path, module_path_length);
+#endif
     s_exe_path_init                 = true;
   }
 
