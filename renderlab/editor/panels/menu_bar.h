@@ -18,7 +18,7 @@ namespace renderlab
   {
   public:
     explicit MenuBar(NotNull<EditorStore*> store);
-    void render(NotNull<app::Gui*> gui);
+    auto render(NotNull<app::Gui*> gui) -> bool;
 
   private:
     NotNull<EditorStore*> store_;

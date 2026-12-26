@@ -27,6 +27,7 @@ namespace renderlab
   {
   private:
     NotNull<EditorStore*> store_;
+    bool theme_initialized_ = false;
     MenuBar menu_bar_;
     ViewportPanel viewport_panel_;
     ComfyGraphEditorPanel comfy_graph_editor_panel_;

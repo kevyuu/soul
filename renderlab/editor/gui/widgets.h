@@ -1,0 +1,117 @@
+#pragma once
+
+#include <span>
+
+#include <imgui/imgui.h>
+
+namespace renderlab::gui
+{
+  namespace color
+  {
+    inline constexpr ImU32 PANEL   = IM_COL32(25, 27, 33, 255);
+    inline constexpr ImU32 SURFACE = IM_COL32(39, 42, 51, 255);
+    inline constexpr ImU32 LINE    = IM_COL32(55, 59, 70, 255);
+    inline constexpr ImU32 TEXT    = IM_COL32(240, 243, 250, 255);
+    inline constexpr ImU32 MUTED   = IM_COL32(164, 172, 189, 255);
+    inline constexpr ImU32 BLUE    = IM_COL32(48, 116, 241, 255);
+    inline constexpr ImU32 AXIS[]  = {
+      IM_COL32(255, 92, 105, 255), IM_COL32(99, 224, 149, 255), IM_COL32(87, 161, 255, 255)};
+  }
+
+  void apply_theme();
+
+  namespace section_icon
+  {
+    inline constexpr auto LOCAL    = "\xee\xa2\x9f";
+    inline constexpr auto WORLD    = "\xee\xa0\x8b";
+    inline constexpr auto MESH     = "\xee\xa7\xbe";
+    inline constexpr auto LIGHT    = "\xee\x83\xb0";
+    inline constexpr auto LAYERS   = "\xee\x94\xbb";
+    inline constexpr auto MATERIAL = "\xee\x90\x8a";
+    inline constexpr auto SETTINGS = "\xee\x90\xa9";
+    inline constexpr auto KEYBOARD = "\xee\x8c\x92";
+  }
+
+  enum class SectionState
+  {
+    COLLAPSED,
+    EXPANDED,
+    EMPTY
+  };
+  auto section(ImStrv label, ImStrv glyph, SectionState initial = SectionState::COLLAPSED) -> bool;
+  auto color_field(ImStrv label, std::span<float, 3> rgb) -> bool;
+
+  struct Choice
+  {
+    ImStrv label;
+    ImTextureID texture{};
+    ImU32 tint    = IM_COL32_WHITE;
+    bool material = false;
+  };
+
+  struct SearchPicker
+  {
+    char query[128]{};
+    int cursor = 0;
+    auto draw(ImStrv label, std::span<const Choice> options, int& selected) -> bool;
+    auto results(std::span<const Choice> options, int& selected) -> bool;
+  };
+
+  auto segments(ImStrv id, std::span<const char* const> labels, int& selected, float width) -> bool;
+
+  struct PassTiming
+  {
+    ImStrv name;
+    float milliseconds;
+  };
+
+  void timing_bars(std::span<const PassTiming> passes);
+
+  auto begin_dropdown(
+    ImStrv label, ImStrv preview, float min_field_em = 7.f, const Choice* choice = nullptr) -> bool;
+  auto dropdown_option(
+    ImStrv label, bool selected, const Choice* choice = nullptr, bool highlighted = false) -> bool;
+  void end_dropdown();
+  void draw_field_chevron(ImDrawList* draw, ImVec2 end, bool open, bool hovered);
+
+  auto property_label(ImStrv label, float min_field_em = 7.f) -> float;
+  auto property(ImStrv label, float& value) -> bool;
+  auto property(ImStrv label, int& value) -> bool;
+  auto property(ImStrv label, bool& value) -> bool;
+  auto property_range(ImStrv label, int& value, int low, int high) -> bool;
+  auto property_range(ImStrv label, float& value, float low, float high) -> bool;
+  void property_text(ImStrv label, ImStrv value);
+
+  auto slider(ImStrv label, float& value, float low, float high, const char* format = "%.2f")
+    -> bool;
+
+  struct OverlayStyle
+  {
+    bool transparent       = true;
+    bool transparent_icons = false;
+  };
+
+  auto begin_overlay(ImStrv id, ImVec2 position, ImVec2 size, const OverlayStyle& style) -> bool;
+  void end_overlay();
+  auto icon_button(ImStrv glyph, float side) -> bool;
+  auto icon_button(
+    ImStrv id, ImStrv glyph, ImStrv tooltip, bool selected, const OverlayStyle& style) -> bool;
+
+  struct PieItem
+  {
+    const char* label;
+    const char* glyph = "";
+    bool enabled      = true;
+  };
+
+  auto pie_menu(ImStrv id, std::span<const PieItem> items) -> int;
+
+  struct Workspace
+  {
+    std::span<const char* const> viewports;
+    std::span<const char* const> hierarchy;
+    std::span<const char* const> inspectors;
+  };
+
+  void dock_workspace(ImGuiID id, const Workspace& windows, bool reset = false);
+}

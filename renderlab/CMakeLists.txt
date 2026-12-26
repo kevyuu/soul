@@ -18,6 +18,10 @@ set(RENDERLAB_SOURCES
     importer/gltf_importer.cpp
     demo/sponza_demo.cpp
     demo/pica_pica_demo.cpp
+    editor/gui/widgets.cpp
+    editor/gui/controls.cpp
+    editor/gui/color_field.cpp
+    editor/gui/workspace.cpp
     editor/store.cpp
     editor/view.cpp
     editor/panels/comfy_graph_editor_panel.cpp
@@ -29,6 +33,8 @@ set(RENDERLAB_SOURCES
     editor/panels/viewport_panel.cpp)
 
 add_executable(renderlab ${RENDERLAB_SOURCES})
+target_compile_definitions(renderlab PRIVATE IMGUI_USER_CONFIG="app/impl/soul_imconfig.h"
+                                             IMGUI_DEFINE_MATH_OPERATORS)
 target_link_libraries(renderlab PRIVATE soul_app cgltf mikktspace)
 
 target_include_directories(renderlab PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})

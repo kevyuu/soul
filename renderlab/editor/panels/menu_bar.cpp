@@ -14,8 +14,9 @@ namespace renderlab
   {
   }
 
-  void MenuBar::render(NotNull<app::Gui*> gui)
+  auto MenuBar::render(NotNull<app::Gui*> gui) -> bool
   {
+    bool reset_layout = false;
     enum Action
     {
       ACTION_NONE,
@@ -43,6 +44,7 @@ namespace renderlab
         gui->end_menu();
       } else if (gui->begin_menu("Setting"_str))
       {
+        reset_layout = gui->menu_item("Reset workspace"_str);
         if (gui->menu_item("Edit UI Style"_str))
         {
           action = ACTION_EDIT_UI_STYLE;
@@ -55,9 +57,11 @@ namespace renderlab
     if (gui->begin_popup_modal("Import GLTF"_str))
     {
 
-      const b8 browse_gltf_file = gui->button("Browse##gltf"_str);
+      gui->text("GLTF File"_str);
       gui->same_line();
-      gui->input_text("GLTF File"_str, &gltf_file_path_);
+      gui->input_text("##GLTF File"_str, &gltf_file_path_);
+      gui->same_line();
+      const b8 browse_gltf_file = gui->button("Browse##gltf"_str);
 
       if (browse_gltf_file)
       {
@@ -100,5 +104,6 @@ namespace renderlab
     case ACTION_EDIT_UI_STYLE: gui->open_popup("Edit UI Style"_str); break;
     default: SOUL_ASSERT(0, false, "Invalid menu bar action"); break;
     }
+    return reset_layout;
   }
 } // namespace renderlab

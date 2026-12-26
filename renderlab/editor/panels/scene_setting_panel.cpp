@@ -2,6 +2,7 @@
 
 #include "app/gui.h"
 
+#include "editor/gui/widgets.h"
 #include "editor/store.h"
 #include "type.h"
 
@@ -22,8 +23,9 @@ namespace renderlab
           EnvMapSetting setting = store_->get_env_map_setting();
 
           b8 is_env_map_setting_changed = false;
-          is_env_map_setting_changed |= gui->input_f32("Intensity"_str, &setting.intensity);
-          is_env_map_setting_changed |= gui->color_edit3("Tint"_str, &setting.tint);
+          is_env_map_setting_changed |=
+            gui::slider("Intensity", setting.intensity, 0.f, 10.f, "%.3f");
+          is_env_map_setting_changed |= gui::color_field("Tint", setting.tint.data);
 
           if (is_env_map_setting_changed)
           {
@@ -35,7 +37,7 @@ namespace renderlab
         if (gui->begin_tab_item("Render"_str))
         {
           RenderSetting setting = store_->get_render_setting();
-          if (gui->checkbox("Enable jitter"_str, &setting.enable_jitter))
+          if (gui::property("Enable jitter", setting.enable_jitter))
           {
             store_->set_render_setting(setting);
           }
