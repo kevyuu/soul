@@ -66,6 +66,16 @@ namespace soul::app
     return widgets::property(label, *value);
   }
 
+  auto Gui::property(StringView label, NotNull<vec3i32*> value) -> b8
+  {
+    return widgets::property(label, value->data);
+  }
+
+  auto Gui::property(StringView label, NotNull<vec3f32*> value) -> b8
+  {
+    return widgets::property(label, value->data);
+  }
+
   auto Gui::slider(StringView label, NotNull<i32*> value, i32 low, i32 high) -> b8
   {
     return widgets::property_range(label, *value, low, high);
@@ -79,6 +89,11 @@ namespace soul::app
   auto Gui::color_field(StringView label, NotNull<vec3f32*> rgb) -> b8
   {
     return widgets::color_field(label, rgb->data);
+  }
+
+  auto Gui::direction(StringView label, NotNull<vec3f32*> value) -> b8
+  {
+    return coordinates(label, value, CoordinateKind::DIRECTION);
   }
 
   auto Gui::icon_button(StringView glyph, f32 side) -> b8
@@ -100,6 +115,14 @@ namespace soul::app
   auto Gui::pie_menu(StringView id, std::span<const PieItem> items) -> i32
   {
     return widgets::pie_menu(id, items);
+  }
+
+  auto Gui::dropdown(StringView label,
+                     NotNull<i32*> selected,
+                     std::span<const CompStr> names,
+                     f32 min_field_em) -> b8
+  {
+    return widgets::dropdown(label, *selected, names, min_field_em);
   }
 
   auto Gui::begin_dropdown(StringView label, StringView preview, f32 min_field_em) -> b8

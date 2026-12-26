@@ -5,8 +5,10 @@
 #include "app/input_state.h"
 
 #include <memory>
+#include <type_traits>
 
 #include "core/comp_str.h"
+#include "core/flag_map.h"
 #include "core/floating_point.h"
 #include "core/string_view.h"
 #include "gpu/render_graph.h"
@@ -337,14 +339,37 @@ namespace soul::app
     auto property(StringView label, NotNull<b8*> value) -> b8;
     auto property(StringView label, NotNull<i32*> value) -> b8;
     auto property(StringView label, NotNull<f32*> value) -> b8;
+    auto property(StringView label, NotNull<vec3i32*> value) -> b8;
+    auto property(StringView label, NotNull<vec3f32*> value) -> b8;
     auto slider(StringView label, NotNull<i32*> value, i32 low, i32 high) -> b8;
     auto slider(
       StringView label, NotNull<f32*> value, f32 low, f32 high, CompStr format = "%.3f"_str) -> b8;
     auto color_field(StringView label, NotNull<vec3f32*> rgb) -> b8;
+    auto direction(StringView label, NotNull<vec3f32*> value) -> b8;
     auto icon_button(StringView glyph, f32 side) -> b8;
     auto segments(StringView id, std::span<const char* const> labels, NotNull<i32*> selected) -> b8;
     void timing_bars(std::span<const PassTiming> passes);
     auto pie_menu(StringView id, std::span<const PieItem> items) -> i32;
+    auto dropdown(StringView label,
+                  NotNull<i32*> selected,
+                  std::span<const CompStr> names,
+                  f32 min_field_em = 7.f) -> b8;
+
+    template <ts_flag Enum>
+    auto dropdown(StringView label,
+                  NotNull<std::type_identity_t<Enum>*> selected,
+                  const FlagMap<Enum, CompStr>& names,
+                  f32 min_field_em = 7.f) -> b8
+    {
+      auto index = static_cast<i32>(*selected);
+      if (!dropdown(label, &index, {names.begin(), names.size()}, min_field_em))
+      {
+        return false;
+      }
+      *selected = static_cast<Enum>(index);
+      return true;
+    }
+
     auto begin_dropdown(StringView label, StringView preview, f32 min_field_em = 7.f) -> b8;
     auto begin_dropdown(StringView label, const Choice& preview, f32 min_field_em = 9.f) -> b8;
     auto dropdown_option(StringView label, b8 selected) -> b8;

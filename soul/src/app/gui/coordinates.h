@@ -8,6 +8,8 @@
 
 namespace soul::app::widgets
 {
+  auto axis_button(int i, float width, bool direction) -> bool;
+
   auto coordinates(ImStrv label,
                    std::span<float, 3> xyz,
                    CoordinateKind kind = CoordinateKind::POSITION) -> bool;

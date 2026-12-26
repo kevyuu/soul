@@ -7,6 +7,28 @@ input, layout and drawing. Soul handles the backend configuration and texture co
 The C++ examples below can share one translation unit. Keep the example state objects on
 your panel so values, search text and selection survive across frames.
 
+## Choose a widget
+
+Use `gui.property(label, &value)` for the default editor. C++ picks the overload from
+the pointer type. The widget draws the label and field together, so callers need no
+separate `property_label` or type-specific input call.
+
+| Value or intent | Call | Behavior |
+| --- | --- | --- |
+| `b8` | `gui.property("Enabled"_str, &enabled)` | Checkbox with a clickable label |
+| `i32` or `f32` | `gui.property("Intensity"_str, &intensity)` | Drag or type a number or expression |
+| `vec3i32` or `vec3f32` | `gui.property("Grid Step"_str, &step)` | Edit X, Y and Z independently |
+| Bounded number | `gui.slider("Roughness"_str, &roughness, 0.f, 1.f)` | Track and numeric input share the same limits |
+| RGB color | `gui.color_field("Tint"_str, &tint)` | Swatch and color picker |
+| Unit vector | `gui.direction("Direction"_str, &direction)` | Adjust the other components to keep unit length |
+| Fixed choices | `gui.dropdown("Light Type"_str, &type, names)` | Select an enum value or integer index |
+
+For example, grid spacing, tint and direction can all use `vec3f32`. Choose the widget
+according to what the value means. A generic vector property changes only the edited
+component. Click an axis letter to restore that component's first
+value in the current ID scope. Integer fields accept expressions only when the result
+is a whole number.
+
 ## Draw an inspector
 
 ```cpp
@@ -35,7 +57,7 @@ auto draw_inspector(Gui& gui, u64 entity, LightSettings& light) -> b8
       changed |= gui.property("Enabled"_str, &light.enabled);
       changed |= gui.slider("Intensity"_str, &light.intensity, 0.f, 10.f);
       changed |= gui.color_field("Tint"_str, &light.tint);
-      changed |= gui.coordinates("Direction"_str, &light.direction, Gui::CoordinateKind::DIRECTION);
+      changed |= gui.direction("Direction"_str, &light.direction);
     }
     gui.pop_id();
   }
@@ -52,7 +74,7 @@ drawing the remaining controls after one changes. Use the result to update your 
   such as `"Intensity##sky"_str` distinguishes controls with the same visible label.
 - A section starts collapsed by default. Use `SectionState::EMPTY` for a disabled header
   when there are no controls. Sections need no closing call.
-- `property` accepts `b8`, `i32` and `f32`. Use `property_text` for a read-only value.
+- Use `property_text` for a read-only value.
   Both `slider` overloads clamp typed and dragged values to the supplied range.
   The optional float format accepts a numeric format such as `"%.2f"_str`.
 - `color_field` edits RGB components in [0, 1]. Hex entry uses the same channels
@@ -64,41 +86,44 @@ drawing the remaining controls after one changes. Use the result to update your 
 
 ## Choose a value
 
-Call these controls inside a visible window. Close a dropdown only when it opens.
-Keep a separate `SearchPicker` for each searchable field. Selection indexes refer to
-the original choices, even when search narrows the list.
+For a zero-based enum ending in `COUNT`, supply a `FlagMap<Enum, CompStr>` in enum
+order. For an `i32` index, supply an array or span of `CompStr`. An out-of-range
+index shows a placeholder until the user chooses a value. An empty list disables
+the dropdown. The return value is true only when the selection changes.
 
 ```cpp
+enum class LightType { POINT, DIRECTIONAL, SPOT, COUNT };
+
 struct Appearance
 {
+  LightType type = LightType::POINT;
   i32 mode = 0;
   i32 material = 0;
+  vec3f32 step = {1.f, 1.f, 1.f};
+  vec3i32 count = {24, 14, 20};
   Gui::SearchPicker search;
 };
 
 void draw_appearance(Gui& gui, Appearance& state)
 {
+  constexpr FlagMap<LightType, CompStr> names = {"Point"_str, "Directional"_str, "Spot"_str};
   constexpr CompStr modes[] = {"Solid"_str, "Wireframe"_str};
-  if (gui.begin_dropdown("Mode"_str, modes[state.mode]))
-  {
-    for (i32 i = 0; i < 2; ++i)
-    {
-      if (gui.dropdown_option(modes[i], state.mode == i))
-      {
-        state.mode = i;
-      }
-    }
-    gui.end_dropdown();
-  }
+  gui.dropdown("Light Type"_str, &state.type, names);
+  gui.dropdown("Mode"_str, &state.mode, modes);
+  gui.property("Grid Step"_str, &state.step);
+  gui.property("Probe Count"_str, &state.count);
   const Gui::Choice choices[] = {{"Oak"_str}, {"Copper"_str}, {"Glass"_str}};
   gui.search_picker("Material"_str, state.search, choices, &state.material);
 }
 ```
 
-`Gui::Choice` also accepts a `gpu::TextureID`, RGB tint and sphere preview flag.
-For expensive lists, open a dropdown with the current choice and build the list for
-`search_results` only inside the open block. Use `segments` for a short row of
-mutually exclusive labels.
+Keep a separate `SearchPicker` for each searchable field. Selection indexes refer
+to the original choices, even when filtered. `Gui::Choice` also accepts a
+`gpu::TextureID`, RGB tint and sphere preview flag.
+
+Use `begin_dropdown` for dynamic options or custom previews. When it returns true,
+submit each `dropdown_option` or build a list for `search_results`, then call
+`end_dropdown` inside that block. The one-call `dropdown` handles this scope for you.
 
 ## Open a pie menu
 

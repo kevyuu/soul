@@ -65,12 +65,44 @@ namespace soul::app::widgets
                        const Choice* choice = nullptr,
                        bool highlighted     = false) -> bool;
   void end_dropdown();
+
+  template <typename Name>
+  auto dropdown(ImStrv label, int& selected, std::span<const Name> names, float min_field_em = 7.f)
+    -> bool
+  {
+    const auto name = [&](int i)
+    {
+      const auto& text = names[i];
+      return ImStrv(text.data(), text.data() + text.size());
+    };
+    const int before = selected;
+    const bool valid = before >= 0 && size_t(before) < names.size();
+    ImGui::BeginDisabled(names.empty());
+    if (begin_dropdown(label, valid ? name(before) : ImStrv(""), min_field_em))
+    {
+      for (int i = 0; i < int(names.size()); ++i)
+      {
+        ImGui::PushID(i);
+        if (dropdown_option(name(i), i == before))
+        {
+          selected = i;
+        }
+        ImGui::PopID();
+      }
+      end_dropdown();
+    }
+    ImGui::EndDisabled();
+    return before != selected;
+  }
+
   void draw_field_chevron(ImDrawList* draw, ImVec2 end, bool open, bool hovered);
 
   auto property_label(ImStrv label, float min_field_em = 7.f) -> float;
   auto property(ImStrv label, float& value) -> bool;
   auto property(ImStrv label, int& value) -> bool;
   auto property(ImStrv label, bool& value) -> bool;
+  auto property(ImStrv label, std::span<int, 3> value) -> bool;
+  auto property(ImStrv label, std::span<float, 3> value) -> bool;
   auto property_range(ImStrv label, int& value, int low, int high) -> bool;
   auto property_range(
     ImStrv label, float& value, float low, float high, const char* format = "%.3f") -> bool;

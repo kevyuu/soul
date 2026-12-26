@@ -1,4 +1,5 @@
 #include "widgets.h"
+#include "coordinates.h"
 
 #include <algorithm>
 #include <bit>
@@ -100,11 +101,17 @@ namespace soul::app::widgets
     }
 
     template <class T>
+    auto initial_value(T value) -> T
+    {
+      auto* storage  = ImGui::GetStateStorage();
+      const auto key = ImGui::GetID("initial");
+      return std::bit_cast<T>(*storage->GetIntRef(key, std::bit_cast<int>(value)));
+    }
+
+    template <class T>
     auto numeric_label(ImStrv label, T& value) -> float
     {
-      auto* storage     = ImGui::GetStateStorage();
-      const auto key    = ImGui::GetID("initial");
-      const T initial   = std::bit_cast<T>(*storage->GetIntRef(key, std::bit_cast<int>(value)));
+      const T initial   = initial_value(value);
       const float width = property_label(label);
       if (initial == value)
       {
@@ -194,6 +201,46 @@ namespace soul::app::widgets
         ImGui::SetItemTooltip(
           "Drag to adjust / Shift for precision\nClick to type a value or expression (1/3)");
       }
+    }
+
+    template <class T>
+    auto vector_property(ImStrv label, std::span<T, 3> value) -> bool
+    {
+      ImGui::PushID(label);
+      ImGui::BeginGroup();
+      const float width = property_label(label, 15.f);
+      const float gap   = ImGui::GetStyle().ItemSpacing.x;
+      const bool stack  = width < 14.f * ImGui::GetFontSize() + 2 * gap;
+      const float field = stack ? width : std::floor((width - 2 * gap) / 3);
+      bool changed      = false;
+      for (int i = 0; i < 3; ++i)
+      {
+        if (i && !stack)
+        {
+          ImGui::SameLine();
+        }
+        ImGui::PushID(i);
+        const T before  = value[i];
+        const T initial = initial_value(before);
+        if (axis_button(i, field, false))
+        {
+          value[i] = initial;
+        }
+        ImGui::PushStyleColor(ImGuiCol_FrameBg, 0u);
+        if constexpr (std::is_integral_v<T>)
+        {
+          number(value[i], "%d", .2f);
+        } else
+        {
+          number(value[i], "%.3f", .01f);
+        }
+        ImGui::PopStyleColor();
+        changed |= value[i] != before;
+        ImGui::PopID();
+      }
+      ImGui::EndGroup();
+      ImGui::PopID();
+      return changed;
     }
 
     template <class T>
@@ -698,6 +745,16 @@ namespace soul::app::widgets
     const bool changed = ImGui::Checkbox("##value", &value);
     ImGui::PopID();
     return label_clicked || changed;
+  }
+
+  auto property(ImStrv label, std::span<int, 3> value) -> bool
+  {
+    return vector_property(label, value);
+  }
+
+  auto property(ImStrv label, std::span<float, 3> value) -> bool
+  {
+    return vector_property(label, value);
   }
 
   void property_text(ImStrv label, ImStrv value)

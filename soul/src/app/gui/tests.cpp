@@ -88,6 +88,10 @@ namespace
     int radius = 2, iterations = 4;
     float feedback  = .25f;
     bool enabled    = false;
+    float step[]    = {1, 2, 3};
+    int count[]     = {8, 12, 16};
+    int step_edits  = 0;
+    int count_edits = 0;
     auto& io        = ImGui::GetIO();
     const auto draw = [&]
     {
@@ -105,6 +109,8 @@ namespace
       property_range("Filter Iterations", iterations, 1, 5);
       property_range("Feedback", feedback, 0.f, 1.f);
       property("Enable", enabled);
+      step_edits += property("Grid Step", step);
+      count_edits += property("Probe Count", count);
       ImGui::PopID();
       ImGui::PopItemWidth();
     };
@@ -171,6 +177,17 @@ namespace
     check(enabled, "property checkbox");
     click(30, 173);
     check(!enabled, "property label toggles checkbox");
+    type(460, 203, "1/4");
+    check(step_edits == 1 && step[0] == 1 && step[1] == .25f && step[2] == 3,
+          "vector property edits only the requested float component");
+    type(720, 233, "13/2");
+    check(count_edits == 0 && count[2] == 16, "integer vector rejects fractions");
+    type(720, 233, "7*3");
+    check(count_edits == 1 && count[0] == 8 && count[1] == 12 && count[2] == 21,
+          "integer vector accepts whole expressions");
+    click(390, 203);
+    check(step_edits == 2 && step[1] == 2 && count[2] == 21,
+          "axis reset restores the original component independently");
     frame(
       [&]
       {
@@ -179,6 +196,9 @@ namespace
         property("Trace Normal Bias", ao);
         check(ImGui::GetItemRectMin().x == start.x && ImGui::GetItemRectMin().y > start.y,
               "stack narrow property without clipping its label");
+        property("Probe Count", count);
+        check(ImGui::GetItemRectSize().y > 3 * ImGui::GetFrameHeight(),
+              "narrow vector property stacks all three components below its label");
         ImGui::EndChild();
       });
   }
@@ -188,9 +208,12 @@ namespace
     auto& io         = ImGui::GetIO();
     const auto flags = io.ConfigFlags;
     io.ConfigFlags |= ImGuiConfigFlags_NavEnableKeyboard;
-    const char* choices[] = {"Point", "Directional", "Spot"};
-    int selected          = 0;
-    bool disabled         = false;
+    constexpr std::string_view choices[]      = {"Point", "Directional", "Spot"};
+    std::span<const std::string_view> options = choices;
+    int selected                              = 0;
+    bool disabled                             = false;
+    bool indexed                              = false;
+    int edits                                 = 0;
     ImVec2 second;
     const auto draw = [&]
     {
@@ -198,11 +221,14 @@ namespace
             "empty header stays closed");
       check(!ImGui::IsItemActive() && !ImGui::IsItemFocused(), "empty header cannot take focus");
       ImGui::BeginDisabled(disabled);
-      if (begin_dropdown("Light Type", choices[selected]))
+      if (indexed)
+      {
+        edits += dropdown("Light Type", selected, options);
+      } else if (begin_dropdown("Light Type", choices[selected].data()))
       {
         for (int i = 0; i < 3; ++i)
         {
-          if (dropdown_option(choices[i], selected == i))
+          if (dropdown_option(choices[i].data(), selected == i))
           {
             selected = i;
           }
@@ -240,16 +266,28 @@ namespace
     check(!popups.empty(), "chevron opens dropdown");
     click(second.x, second.y);
     check(popups.empty() && selected == 1, "dropdown commits a mouse selection");
+    indexed = true;
     click(250, 60);
     key(ImGuiKey_Escape);
     check(popups.empty() && selected == 1, "Escape dismisses without changes");
     click(250, 60);
     key(ImGuiKey_DownArrow);
     key(ImGuiKey_Enter);
-    check(popups.empty() && selected == 2, "keyboard starts at the selected option");
+    check(popups.empty() && selected == 2 && edits == 1, "keyboard starts at the selected option");
+    selected = -1;
+    click(250, 60);
+    click(second.x, second.y);
+    check(selected == 1 && edits == 2, "indexed dropdown accepts an unset selection");
+    click(250, 60);
+    click(second.x, second.y);
+    check(popups.empty() && edits == 2, "reselecting the current option reports no change");
     disabled = true;
     click(770, 60);
     check(popups.empty(), "disabled dropdown cannot open");
+    disabled = false;
+    options  = {};
+    click(770, 60);
+    check(popups.empty() && selected == 1 && edits == 2, "empty dropdown preserves selection");
     io.ConfigFlags = flags;
   }
 

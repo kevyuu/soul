@@ -73,30 +73,9 @@ namespace soul::app::widgets
       constexpr const char* LABELS[] = {"X", "Y", "Z"};
       const bool direction           = kind == CoordinateKind::DIRECTION;
       const bool degrees             = kind == CoordinateKind::ROTATION_DEGREES;
-      const auto start               = ImGui::GetCursorScreenPos();
-      const float h                  = ImGui::GetFrameHeight();
-      const float chip               = std::floor(h * .87f);
-      const float radius             = ImGui::GetStyle().FrameRounding;
-      auto* draw                     = ImGui::GetWindowDrawList();
-      draw->AddRectFilled(
-        start, start + ImVec2(width, h), ImGui::GetColorU32(ImGuiCol_FrameBg), radius);
-      draw->AddRectFilled(start,
-                          start + ImVec2(chip, h),
-                          ImGui::GetColorU32(color::AXIS[i], .15f),
-                          radius,
-                          ImDrawFlags_RoundCornersLeft);
       ImGui::PushID(i);
-      ImGui::PushStyleColor(ImGuiCol_Button, 0u);
-      ImGui::PushStyleColor(ImGuiCol_ButtonHovered, ImGui::GetColorU32(color::AXIS[i], .2f));
-      ImGui::PushStyleColor(ImGuiCol_ButtonActive, ImGui::GetColorU32(color::AXIS[i], .32f));
-      ImGui::PushStyleColor(ImGuiCol_Text, color::AXIS[i]);
-      const bool pressed = ImGui::Button(LABELS[i], {chip, h});
-      ImGui::PopStyleColor(4);
-      ImGui::SetItemTooltip(direction ? "Point along %s. Click again to reverse." : "Reset %s",
-                            LABELS[i]);
-      ImGui::SameLine(0, 0);
+      const bool pressed = axis_button(i, width, direction);
       ImGui::PushStyleColor(ImGuiCol_FrameBg, 0u);
-      ImGui::SetNextItemWidth(std::max(1.f, width - chip));
       auto& io                      = ImGui::GetIO();
       const bool click_to_type      = io.ConfigDragClickToInputText;
       io.ConfigDragClickToInputText = true;
@@ -131,6 +110,34 @@ namespace soul::app::widgets
       }
       return edited ? AxisEdit::NUMBER : AxisEdit::NONE;
     }
+  }
+
+  auto axis_button(int i, float width, bool direction) -> bool
+  {
+    constexpr const char* LABELS[] = {"X", "Y", "Z"};
+    const auto start               = ImGui::GetCursorScreenPos();
+    const float h                  = ImGui::GetFrameHeight();
+    const float chip               = std::floor(h * .87f);
+    const float radius             = ImGui::GetStyle().FrameRounding;
+    auto* draw                     = ImGui::GetWindowDrawList();
+    draw->AddRectFilled(
+      start, start + ImVec2(width, h), ImGui::GetColorU32(ImGuiCol_FrameBg), radius);
+    draw->AddRectFilled(start,
+                        start + ImVec2(chip, h),
+                        ImGui::GetColorU32(color::AXIS[i], .15f),
+                        radius,
+                        ImDrawFlags_RoundCornersLeft);
+    ImGui::PushStyleColor(ImGuiCol_Button, 0u);
+    ImGui::PushStyleColor(ImGuiCol_ButtonHovered, ImGui::GetColorU32(color::AXIS[i], .2f));
+    ImGui::PushStyleColor(ImGuiCol_ButtonActive, ImGui::GetColorU32(color::AXIS[i], .32f));
+    ImGui::PushStyleColor(ImGuiCol_Text, color::AXIS[i]);
+    const bool pressed = ImGui::Button(LABELS[i], {chip, h});
+    ImGui::PopStyleColor(4);
+    ImGui::SetItemTooltip(direction ? "Point along %s. Click again to reverse." : "Reset %s",
+                          LABELS[i]);
+    ImGui::SameLine(0, 0);
+    ImGui::SetNextItemWidth(std::max(1.f, width - chip));
+    return pressed;
   }
 
   auto coordinates(ImStrv label, std::span<float, 3> xyz, CoordinateKind kind) -> bool
