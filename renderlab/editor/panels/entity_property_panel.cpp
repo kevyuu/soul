@@ -69,6 +69,13 @@ namespace renderlab
               store_->remove_renderable(active_entity_id);
             }
           }
+          if (
+            store_->world_cref().try_get_renderable(active_entity_id).is_some() &&
+            store_->asset_registry_cref().is_valid_mesh(renderable_opt.some_ref()->mesh_id) &&
+            gui::section("Materials", gui::section_icon::MATERIAL))
+          {
+            materials_.draw(*store_, active_entity_id);
+          }
         }
 
         const MaybeNull<const LightComponent*> light_comp_opt =
@@ -115,7 +122,6 @@ namespace renderlab
 
             ImGui::PushID(entity);
             is_light_component_change |= gui::color_field("Color", light_component.color.data);
-            ImGui::PopID();
             is_light_component_change |= gui::property("Intensity", light_component.intensity);
 
             if (light_component.type == LightRadiationType::SPOT)
@@ -126,6 +132,7 @@ namespace renderlab
                 gui::property("Inner Angle", light_component.inner_angle);
             }
 
+            ImGui::PopID();
             if (is_light_component_change)
             {
               store_->set_light_component(active_entity_id, light_component);

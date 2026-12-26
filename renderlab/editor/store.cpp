@@ -201,6 +201,18 @@ namespace renderlab
     world_->set_renderable_mesh(entity_id, mesh_id);
   }
 
+  void EditorStore::set_material_override(EntityId entity, u32 slot, MaterialAssetId material)
+  {
+    world_->set_renderable_material_override(entity, slot, material);
+  }
+
+  void EditorStore::set_local_material(EntityId entity, u32 slot, const MaterialAssetDesc& material)
+  {
+    const auto id = asset_registry_->create_material(material);
+    set_material_override(entity, slot, id);
+    asset_registry_->release_material(id);
+  }
+
   void EditorStore::set_renderable_visible(EntityId entity_id, b8 visible)
   {
     world_->set_renderable_visible(entity_id, visible);

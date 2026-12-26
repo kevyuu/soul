@@ -20,6 +20,7 @@ set(RENDERLAB_SOURCES
     demo/pica_pica_demo.cpp
     editor/gui/widgets.cpp
     editor/gui/controls.cpp
+    editor/gui/materials.cpp
     editor/gui/color_field.cpp
     editor/gui/coordinates.cpp
     editor/gui/scene_tree.cpp

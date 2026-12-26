@@ -80,6 +80,8 @@ namespace renderlab
     void reparent_entity(EntityId entity_id, EntityId parent);
 
     void set_renderable_mesh(EntityId entity_id, MeshAssetId mesh_id);
+    void set_material_override(EntityId entity, u32 slot, MaterialAssetId material);
+    void set_local_material(EntityId entity, u32 slot, const MaterialAssetDesc& material);
     void set_renderable_visible(EntityId entity_id, b8 visible);
     void remove_renderable(EntityId entity_id);
 
