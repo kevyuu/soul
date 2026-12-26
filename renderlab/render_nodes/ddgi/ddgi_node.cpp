@@ -618,42 +618,25 @@ namespace renderlab
       "Manual"_str,
     };
 
-    if (gui->begin_dropdown(
-          "Probe Placement"_str, PROBE_PLACEMENT_MODE_STR[probe_placement_update_mode_], 12.f))
-    {
-      for (const auto option : FlagIter<ProbePlacementUpdateMode>())
-      {
-        const b8 is_selected = probe_placement_update_mode_ == option;
-        if (gui->dropdown_option(PROBE_PLACEMENT_MODE_STR[option], is_selected))
-        {
-          probe_placement_update_mode_ = option;
-        }
-      }
-      gui->end_dropdown();
-    }
+    gui->dropdown("Probe Placement"_str, &probe_placement_update_mode_, PROBE_PLACEMENT_MODE_STR, 12.f);
 
     switch (probe_placement_update_mode_)
     {
     case ProbePlacementUpdateMode::GRID_STEP_AND_SCENE_AABB:
     {
-      gui->property_label("Grid Step"_str, 11.f);
-      gui->input_vec3f32("##Grid Step"_str, &grid_step_);
+      gui->property("Grid Step"_str, &grid_step_);
       break;
     }
     case ProbePlacementUpdateMode::PROBE_COUNT_AND_SCENE_AABB:
     {
-      gui->property_label("Probe Count"_str, 11.f);
-      gui->input_vec3i32("##Probe Count"_str, &probe_count_);
+      gui->property("Probe Count"_str, &probe_count_);
       break;
     }
     case ProbePlacementUpdateMode::MANUAL:
     {
-      gui->property_label("Grid Step"_str, 11.f);
-      gui->input_vec3f32("##Grid Step"_str, &grid_step_);
-      gui->property_label("Probe Count"_str, 11.f);
-      gui->input_vec3i32("##Probe Count"_str, &probe_count_);
-      gui->property_label("Start Position"_str, 11.f);
-      gui->input_vec3f32("##Start Position"_str, &grid_start_position_);
+      gui->property("Grid Step"_str, &grid_step_);
+      gui->property("Probe Count"_str, &probe_count_);
+      gui->property("Start Position"_str, &grid_start_position_);
       break;
     }
     default:

@@ -86,20 +86,8 @@ namespace renderlab
               "Directional"_str,
               "Spot"_str,
             };
-            b8 is_light_component_change = false;
-            if (gui->begin_dropdown("Light Type"_str, light_radiation_label[light_component.type]))
-            {
-              for (const auto light_type : FlagIter<LightRadiationType>())
-              {
-                const b8 is_selected = (light_component.type == light_type);
-                if (gui->dropdown_option(light_radiation_label[light_type], is_selected))
-                {
-                  is_light_component_change = true;
-                  light_component.type      = light_type;
-                }
-              }
-              gui->end_dropdown();
-            }
+            b8 is_light_component_change =
+              gui->dropdown("Light Type"_str, &light_component.type, light_radiation_label);
 
             if (
               light_component.type == LightRadiationType::DIRECTIONAL ||

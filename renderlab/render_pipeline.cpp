@@ -355,18 +355,7 @@ namespace renderlab
     for (i32 channel_i = 0; channel_i < value_options_.size(); channel_i++)
     {
       gui->push_id(channel_i);
-      if (gui->begin_dropdown(CHANNELS[channel_i], VALUE_OPTION_STR[value_options_[channel_i]]))
-      {
-        for (const auto option : FlagIter<ValueOption>())
-        {
-          const b8 is_selected = value_options_[channel_i] == option;
-          if (gui->dropdown_option(VALUE_OPTION_STR[option], is_selected))
-          {
-            value_options_[channel_i] = option;
-          }
-        }
-        gui->end_dropdown();
-      }
+      gui->dropdown(CHANNELS[channel_i], &value_options_[channel_i], VALUE_OPTION_STR);
       gui->pop_id();
     }
   }
