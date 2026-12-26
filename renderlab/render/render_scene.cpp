@@ -12,10 +12,10 @@
 
 namespace
 {
-  auto halton_sequence(soul::i32 base, soul::i32 index) -> soul::f32
+  auto halton_sequence(i32 base, i32 index) -> f32
   {
-    soul::f32 result = 0;
-    soul::f32 f      = 1;
+    f32 result = 0;
+    f32 f      = 1;
     while (index > 0)
     {
       f /= base;
@@ -120,7 +120,7 @@ namespace renderlab
       MeshInstanceFlags flags = {};
       u32 index_count         = 0;
 
-      const auto upload_indices = soul::VisitorSet{
+      const auto upload_indices = VisitorSet{
         [&](const u32IndexSpan& indices)
         {
           index_count = cast<u32>(indices.size());
@@ -594,12 +594,12 @@ namespace renderlab
               };
               command_list.push(gpu::RenderCommandUpdateBuffer{
                 .dst_buffer = curr_w,
-                .data       = soul::cast<void*>(&u.world),
+                .data       = cast<void*>(&u.world),
                 .regions    = u32cspan(&region, 1),
               });
               command_list.push(gpu::RenderCommandUpdateBuffer{
                 .dst_buffer = curr_n,
-                .data       = soul::cast<void*>(&u.normal),
+                .data       = cast<void*>(&u.normal),
                 .regions    = u32cspan(&region, 1),
               });
             }
@@ -612,12 +612,12 @@ namespace renderlab
               };
               command_list.push(gpu::RenderCommandUpdateBuffer{
                 .dst_buffer = prev_w,
-                .data       = soul::cast<void*>(&u.world),
+                .data       = cast<void*>(&u.world),
                 .regions    = u32cspan(&region, 1),
               });
               command_list.push(gpu::RenderCommandUpdateBuffer{
                 .dst_buffer = prev_n,
-                .data       = soul::cast<void*>(&u.normal),
+                .data       = cast<void*>(&u.normal),
                 .regions    = u32cspan(&region, 1),
               });
             }
@@ -713,7 +713,7 @@ namespace renderlab
           };
           command_list.push(gpu::RenderCommandUpdateBuffer{
             .dst_buffer = dst,
-            .data       = soul::cast<void*>(&u.material),
+            .data       = cast<void*>(&u.material),
             .regions    = u32cspan(&region, 1),
           });
         }
@@ -1213,7 +1213,7 @@ namespace renderlab
         };
         command_list.push(gpu::RenderCommandUpdateBuffer{
           .dst_buffer = registry.get_buffer(param.scene_buffer),
-          .data       = soul::cast<void*>(&gpu_scene),
+          .data       = cast<void*>(&gpu_scene),
           .regions    = {&region_copy, 1},
         });
       });

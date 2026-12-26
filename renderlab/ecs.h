@@ -18,31 +18,31 @@
 
 #include "handles.h"
 
-using namespace soul::builtin;
+using namespace soul;
 
 namespace renderlab
 {
   struct EntityDesc
   {
-    soul::StringView name   = ""_str;
-    soul::mat4f32 local_transform = soul::mat4f32::Identity();
+    StringView name   = ""_str;
+    mat4f32 local_transform = mat4f32::Identity();
     EntityId parent_entity_id     = EntityId::Null();
   };
 
   class EntityView
   {
   private:
-    soul::NotNull<soul::String*> name_view_;
-    soul::NotNull<soul::mat4f32*> local_transform_view_;
-    soul::NotNull<soul::mat4f32*> world_transform_view_;
+    NotNull<String*> name_view_;
+    NotNull<mat4f32*> local_transform_view_;
+    NotNull<mat4f32*> world_transform_view_;
 
     template <typename... ComponentTs>
     friend class EntityManager;
 
     EntityView(
-      soul::NotNull<soul::String*> name_view,
-      soul::NotNull<soul::mat4f32*> local_transform_view,
-      soul::NotNull<soul::mat4f32*> world_transform_view)
+      NotNull<String*> name_view,
+      NotNull<mat4f32*> local_transform_view,
+      NotNull<mat4f32*> world_transform_view)
         : name_view_(name_view),
           local_transform_view_(local_transform_view),
           world_transform_view_(world_transform_view)
@@ -50,54 +50,54 @@ namespace renderlab
     }
 
   public:
-    auto name_ref() -> soul::String&
+    auto name_ref() -> String&
     {
       return *name_view_;
     }
 
     [[nodiscard]]
-    auto name_ref() const -> const soul::String&
+    auto name_ref() const -> const String&
     {
       return *name_view_;
     }
 
-    auto local_transform_ref() -> soul::mat4f32&
+    auto local_transform_ref() -> mat4f32&
     {
       return *local_transform_view_;
     }
 
     [[nodiscard]]
-    auto local_transform_ref() const -> const soul::mat4f32&
+    auto local_transform_ref() const -> const mat4f32&
     {
       return *local_transform_view_;
     }
 
-    auto world_transform_ref() -> soul::mat4f32&
+    auto world_transform_ref() -> mat4f32&
     {
       return *world_transform_view_;
     }
 
     [[nodiscard]]
-    auto world_transform_ref() const -> const soul::mat4f32&
+    auto world_transform_ref() const -> const mat4f32&
     {
       return *world_transform_view_;
     }
   };
 
-  template <typename ComponentT, soul::memory::allocator_type AllocatorT = soul::memory::Allocator>
+  template <typename ComponentT, memory::allocator_type AllocatorT = memory::Allocator>
   class ComponentManager
   {
   private:
-    soul::HashMap<EntityId, usize> map_;
-    soul::Vector<EntityId, AllocatorT> entities_;
-    soul::Vector<ComponentT, AllocatorT> components_;
+    HashMap<EntityId, usize> map_;
+    Vector<EntityId, AllocatorT> entities_;
+    Vector<ComponentT, AllocatorT> components_;
 
   public:
-    explicit ComponentManager(AllocatorT* allocator = soul::get_default_allocator())
+    explicit ComponentManager(AllocatorT* allocator = get_default_allocator())
         : map_(allocator), entities_(allocator), components_(allocator)
     {
     }
-    void add(EntityId entity_id, soul::OwnRef<ComponentT> component)
+    void add(EntityId entity_id, OwnRef<ComponentT> component)
     {
       SOUL_ASSERT(0, !map_.contains(entity_id), "Entity already has this component");
       map_.insert(entity_id, entities_.size());
@@ -205,14 +205,14 @@ namespace renderlab
   };
 
   using EntityStructure =
-    soul::Tuple<soul::String, soul::mat4f32, soul::mat4f32, soul::mat4f32, EntityHierarchyData>;
+    Tuple<String, mat4f32, mat4f32, mat4f32, EntityHierarchyData>;
 
   template <typename... ComponentTs>
   class EntityManager
   {
   public:
     using internal_index_type = u64;
-    static_assert(!soul::has_duplicate_type_v<ComponentTs...>);
+    static_assert(!has_duplicate_type_v<ComponentTs...>);
 
   private:
     static constexpr u32 MINIMUM_FREE_INDICES = 1024;
@@ -223,11 +223,11 @@ namespace renderlab
       u32 generation                     = 0;
     };
 
-    soul::Vector<Metadata> metadatas_;
-    soul::Vector<u64> internal_to_external_;
-    soul::Deque<u64> free_indices_;
-    soul::SoaVector<EntityStructure> entities_;
-    soul::Tuple<ComponentManager<ComponentTs>...> component_managers_;
+    Vector<Metadata> metadatas_;
+    Vector<u64> internal_to_external_;
+    Deque<u64> free_indices_;
+    SoaVector<EntityStructure> entities_;
+    Tuple<ComponentManager<ComponentTs>...> component_managers_;
     EntityId root_entity_;
 
     [[nodiscard]]
@@ -287,12 +287,12 @@ namespace renderlab
 
     template <typename Fn>
     void update_world_transform_recursive_impl(
-      EntityId entity_id, const soul::mat4f32& parent_transform, Fn&& on_updated)
+      EntityId entity_id, const mat4f32& parent_transform, Fn&& on_updated)
     {
       const auto idx            = get_internal_index(entity_id);
-      const auto world          = soul::math::mul(parent_transform, entities_.ref<LOCAL_TRANSFORM>(idx));
+      const auto world          = math::mul(parent_transform, entities_.ref<LOCAL_TRANSFORM>(idx));
       entities_.ref<WORLD_TRANSFORM>(idx)  = world;
-      entities_.ref<NORMAL_TRANSFORM>(idx) = soul::math::transpose(soul::math::inverse(world));
+      entities_.ref<NORMAL_TRANSFORM>(idx) = math::transpose(math::inverse(world));
       on_updated(entity_id);
 
       EntityId child = entities_.ref<ENTITY_HIERARCHY_DATA>(idx).first_child;
@@ -304,7 +304,7 @@ namespace renderlab
     }
 
   public:
-    explicit EntityManager(soul::memory::Allocator* allocator = soul::get_default_allocator())
+    explicit EntityManager(memory::Allocator* allocator = get_default_allocator())
         : metadatas_(allocator),
           internal_to_external_(allocator),
           free_indices_(allocator),
@@ -319,10 +319,10 @@ namespace renderlab
       internal_to_external_.push_back(0);
 
       entities_.push_back(
-        soul::String::From("Root Entity"_str),
-        soul::mat4f32::Identity(),
-        soul::mat4f32::Identity(),
-        soul::mat4f32::Identity(),
+        String::From("Root Entity"_str),
+        mat4f32::Identity(),
+        mat4f32::Identity(),
+        mat4f32::Identity(),
         EntityHierarchyData{
           .parent       = EntityId::Null(),
           .first_child  = EntityId::Null(),
@@ -358,13 +358,13 @@ namespace renderlab
         desc.parent_entity_id.is_null() ? root_entity_ : desc.parent_entity_id;
       const auto parent_structure_index = get_internal_index(parent_entity_id);
       const auto parent_world_transform = entities_.ref<WORLD_TRANSFORM>(parent_structure_index);
-      const auto world_transform        = soul::math::mul(parent_world_transform, desc.local_transform);
+      const auto world_transform        = math::mul(parent_world_transform, desc.local_transform);
 
       entities_.push_back(
-        soul::String::From(desc.name),
+        String::From(desc.name),
         desc.local_transform,
         world_transform,
-        soul::math::transpose(soul::math::inverse(world_transform)),
+        math::transpose(math::inverse(world_transform)),
         EntityHierarchyData{});
       internal_to_external_.push_back(external_id);
 
@@ -379,21 +379,21 @@ namespace renderlab
     }
 
     template <typename ComponentT>
-      requires(soul::get_type_count_v<ComponentT, ComponentTs...> == 1)
-    void add_component(EntityId entity_id, soul::OwnRef<ComponentT> component)
+      requires(get_type_count_v<ComponentT, ComponentTs...> == 1)
+    void add_component(EntityId entity_id, OwnRef<ComponentT> component)
     {
       SOUL_ASSERT(0, is_alive(entity_id), "Adding component to dead EntityId");
       auto& component_manager =
-        component_managers_.template ref<soul::get_type_index_v<ComponentT, ComponentTs...>>();
+        component_managers_.template ref<get_type_index_v<ComponentT, ComponentTs...>>();
       component_manager.add(entity_id, std::move(component));
     }
 
     template <typename ComponentT>
-      requires(soul::get_type_count_v<ComponentT, ComponentTs...> == 1)
+      requires(get_type_count_v<ComponentT, ComponentTs...> == 1)
     void remove_component(EntityId entity_id)
     {
       auto& component_manager =
-        component_managers_.template ref<soul::get_type_index_v<ComponentT, ComponentTs...>>();
+        component_managers_.template ref<get_type_index_v<ComponentT, ComponentTs...>>();
       component_manager.remove(entity_id);
     }
 
@@ -406,7 +406,7 @@ namespace renderlab
         return false;
       }
       const auto& component_manager =
-        component_managers_.template ref<soul::get_type_index_v<ComponentT, ComponentTs...>>();
+        component_managers_.template ref<get_type_index_v<ComponentT, ComponentTs...>>();
       return component_manager.has_component(entity_id);
     }
 
@@ -416,7 +416,7 @@ namespace renderlab
     {
       SOUL_ASSERT(0, is_alive(entity_id), "Accessing component on dead EntityId");
       auto& component_manager =
-        component_managers_.template ref<soul::get_type_index_v<ComponentT, ComponentTs...>>();
+        component_managers_.template ref<get_type_index_v<ComponentT, ComponentTs...>>();
       return component_manager.component_ref(entity_id);
     }
 
@@ -426,7 +426,7 @@ namespace renderlab
     {
       SOUL_ASSERT(0, is_alive(entity_id), "Accessing component on dead EntityId");
       const auto& component_manager =
-        component_managers_.template ref<soul::get_type_index_v<ComponentT, ComponentTs...>>();
+        component_managers_.template ref<get_type_index_v<ComponentT, ComponentTs...>>();
       return component_manager.component_ref(entity_id);
     }
 
@@ -448,7 +448,7 @@ namespace renderlab
 
       unlink_from_parent(entity_id);
 
-      (component_managers_.template ref<soul::get_type_index_v<ComponentTs, ComponentTs...>>()
+      (component_managers_.template ref<get_type_index_v<ComponentTs, ComponentTs...>>()
          .try_remove(entity_id),
        ...);
 
@@ -473,82 +473,82 @@ namespace renderlab
       const EntityId target_parent = new_parent_id.is_null() ? root_entity_ : new_parent_id;
       SOUL_ASSERT(0, is_alive(target_parent), "New parent is dead");
 
-      const soul::mat4f32 current_world = world_transform_ref(entity_id);
+      const mat4f32 current_world = world_transform_ref(entity_id);
       unlink_from_parent(entity_id);
       link_to_parent(entity_id, target_parent);
       set_world_transform(entity_id, current_world);
     }
 
-    auto name_ref(EntityId entity_id) -> soul::String&
+    auto name_ref(EntityId entity_id) -> String&
     {
       return entities_.ref<NAME>(get_internal_index(entity_id));
     }
 
     [[nodiscard]]
-    auto name_ref(EntityId entity_id) const -> const soul::String&
+    auto name_ref(EntityId entity_id) const -> const String&
     {
       return entities_.ref<NAME>(get_internal_index(entity_id));
     }
 
-    auto world_transform_ref(EntityId entity_id) -> soul::mat4f32&
+    auto world_transform_ref(EntityId entity_id) -> mat4f32&
     {
       return entities_.ref<WORLD_TRANSFORM>(get_internal_index(entity_id));
     }
 
     [[nodiscard]]
-    auto world_transform_ref(EntityId entity_id) const -> const soul::mat4f32&
+    auto world_transform_ref(EntityId entity_id) const -> const mat4f32&
     {
       return entities_.ref<WORLD_TRANSFORM>(get_internal_index(entity_id));
     }
 
     [[nodiscard]]
-    auto normal_transform_ref(EntityId entity_id) const -> const soul::mat4f32&
+    auto normal_transform_ref(EntityId entity_id) const -> const mat4f32&
     {
       return entities_.ref<NORMAL_TRANSFORM>(get_internal_index(entity_id));
     }
 
-    auto local_transform_ref(EntityId entity_id) -> soul::mat4f32&
+    auto local_transform_ref(EntityId entity_id) -> mat4f32&
     {
       return entities_.ref<LOCAL_TRANSFORM>(get_internal_index(entity_id));
     }
 
     [[nodiscard]]
-    auto local_transform_ref(EntityId entity_id) const -> const soul::mat4f32&
+    auto local_transform_ref(EntityId entity_id) const -> const mat4f32&
     {
       return entities_.ref<LOCAL_TRANSFORM>(get_internal_index(entity_id));
     }
 
     template <typename Fn>
-    void set_world_transform(EntityId entity_id, const soul::mat4f32& world_transform, Fn&& on_updated)
+    void set_world_transform(EntityId entity_id, const mat4f32& world_transform, Fn&& on_updated)
     {
       const auto& hierarchy_data  = hierarchy_data_ref(entity_id);
       const auto parent_entity_id = hierarchy_data.parent;
       const auto parent_transform = parent_entity_id.is_null()
-                                      ? soul::mat4f32::Identity()
+                                      ? mat4f32::Identity()
                                       : world_transform_ref(parent_entity_id);
       local_transform_ref(entity_id) =
-        soul::math::mul(soul::math::inverse(parent_transform), world_transform);
+        math::mul(math::inverse(parent_transform), world_transform);
       update_world_transform_recursive_impl(entity_id, parent_transform, on_updated);
     }
 
-    void set_world_transform(EntityId entity_id, const soul::mat4f32& world_transform)
+    void set_world_transform(EntityId entity_id, const mat4f32& world_transform)
     {
       set_world_transform(entity_id, world_transform, [](EntityId) {});
     }
 
     template <typename Fn>
-    void set_local_transform(EntityId entity_id, const soul::mat4f32& local_transform, Fn&& on_updated)
+    void set_local_transform(EntityId entity_id, const mat4f32& local_transform, Fn&& on_updated)
     {
       local_transform_ref(entity_id) = local_transform;
       const auto& hierarchy_data     = hierarchy_data_ref(entity_id);
       const auto parent_entity_id    = hierarchy_data.parent;
       const auto parent_transform    = parent_entity_id.is_null()
-                                         ? soul::mat4f32::Identity()
+                                         ? mat4f32::Identity()
                                          : world_transform_ref(parent_entity_id);
       update_world_transform_recursive_impl(entity_id, parent_transform, on_updated);
     }
 
-    void set_local_transform(EntityId entity_id, const soul::mat4f32& local_transform)
+    void set_local_transform(EntityId entity_id, const mat4f32& local_transform)
     {
       set_local_transform(entity_id, local_transform, [](EntityId) {});
     }
@@ -585,11 +585,11 @@ namespace renderlab
     void for_each_component(Fn fn)
     {
       static_assert(
-        soul::get_type_count_v<ComponentT, ComponentTs...> == 1,
+        get_type_count_v<ComponentT, ComponentTs...> == 1,
         "Component is not registered within EntityManager");
 
       auto& component_manager =
-        component_managers_.template ref<soul::get_type_index_v<ComponentT, ComponentTs...>>();
+        component_managers_.template ref<get_type_index_v<ComponentT, ComponentTs...>>();
       component_manager.for_each(fn);
     }
 
@@ -597,11 +597,11 @@ namespace renderlab
     void for_each_component(Fn fn) const
     {
       static_assert(
-        soul::get_type_count_v<ComponentT, ComponentTs...> == 1,
+        get_type_count_v<ComponentT, ComponentTs...> == 1,
         "Component is not registered within EntityManager");
 
       const auto& component_manager =
-        component_managers_.template ref<soul::get_type_index_v<ComponentT, ComponentTs...>>();
+        component_managers_.template ref<get_type_index_v<ComponentT, ComponentTs...>>();
       component_manager.for_each(fn);
     }
 
@@ -609,11 +609,11 @@ namespace renderlab
     void for_each_component_with_entity_id(Fn fn)
     {
       static_assert(
-        soul::get_type_count_v<ComponentT, ComponentTs...> == 1,
+        get_type_count_v<ComponentT, ComponentTs...> == 1,
         "Component is not registered within EntityManager");
 
       auto& component_manager =
-        component_managers_.template ref<soul::get_type_index_v<ComponentT, ComponentTs...>>();
+        component_managers_.template ref<get_type_index_v<ComponentT, ComponentTs...>>();
       component_manager.for_each_with_entity_id(fn);
     }
 
@@ -621,11 +621,11 @@ namespace renderlab
     void for_each_component_with_entity_id(Fn fn) const
     {
       static_assert(
-        soul::get_type_count_v<ComponentT, ComponentTs...> == 1,
+        get_type_count_v<ComponentT, ComponentTs...> == 1,
         "Component is not registered within EntityManager");
 
       const auto& component_manager =
-        component_managers_.template ref<soul::get_type_index_v<ComponentT, ComponentTs...>>();
+        component_managers_.template ref<get_type_index_v<ComponentT, ComponentTs...>>();
       component_manager.for_each_with_entity_id(fn);
     }
   };

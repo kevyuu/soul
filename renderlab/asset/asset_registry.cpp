@@ -261,7 +261,7 @@ namespace renderlab
       owned_materials.push_back(mat_id);
 
       const IndexSpan idx_span = pm.geometry.indexes.visit(
-        soul::VisitorSet{
+        VisitorSet{
           [](const Vector<u16>& v) -> IndexSpan { return IndexSpan::From(v.cspan()); },
           [](const Vector<u32>& v) -> IndexSpan { return IndexSpan::From(v.cspan()); },
         });
