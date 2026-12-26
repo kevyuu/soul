@@ -13,33 +13,35 @@
 #include "gpu/render_graph_registry.h"
 #include "gpu/system.h"
 #include "gpu/type.h"
+#include "memory/allocator.h"
 
 #include "render/free_list_allocator.h"
 
 namespace renderlab
 {
-  template <typename T>
+  template <typename T, soul::memory::allocator_type AllocatorT = soul::memory::Allocator>
   class GpuMegaBuffer
   {
   private:
     struct PendingUpload
     {
       soul::u32 offset = 0;
-      soul::Vector<T> data;
+      soul::Vector<T, AllocatorT> data;
     };
 
     soul::NotNull<soul::gpu::System*> gpu_system_;
+    AllocatorT* cpu_allocator_;
     soul::String debug_name_;
     soul::gpu::BufferUsageFlags usage_flags_;
     soul::gpu::QueueFlags queue_flags_;
 
-    FreeListAllocator allocator_;
+    FreeListAllocator<AllocatorT> allocator_;
     soul::gpu::BufferID buffer_id_;
     soul::gpu::BufferNodeID buffer_node_id_;
     soul::u32 gpu_capacity_ = 0;
     soul::b8 needs_resize_  = false;
 
-    soul::Vector<PendingUpload> pending_uploads_;
+    soul::Vector<PendingUpload, AllocatorT> pending_uploads_;
 
   public:
     GpuMegaBuffer(
@@ -47,12 +49,15 @@ namespace renderlab
       soul::StringView debug_name,
       soul::gpu::BufferUsageFlags usage_flags,
       soul::gpu::QueueFlags queue_flags,
-      soul::u32 initial_capacity_elements = 1024)
+      soul::u32 initial_capacity_elements = 1024,
+      AllocatorT* allocator               = soul::get_default_allocator())
         : gpu_system_(gpu_system),
+          cpu_allocator_(allocator),
           debug_name_(soul::String::From(debug_name)),
           usage_flags_(usage_flags),
           queue_flags_(queue_flags),
-          allocator_(initial_capacity_elements)
+          allocator_(initial_capacity_elements, allocator),
+          pending_uploads_(allocator)
     {
       usage_flags_.set(soul::gpu::BufferUsage::TRANSFER_SRC);
       usage_flags_.set(soul::gpu::BufferUsage::TRANSFER_DST);
@@ -85,8 +90,8 @@ namespace renderlab
       if (!alloc_opt.is_some())
       {
         const soul::u32 cur_cap = allocator_.capacity();
-        const soul::u32 new_cap = std::max<soul::u32>(
-          std::max<soul::u32>(cur_cap * 2, cur_cap + count), 1024u);
+        const soul::u32 new_cap =
+          std::max<soul::u32>(std::max<soul::u32>(cur_cap * 2, cur_cap + count), 1024u);
         allocator_.grow_to(new_cap);
         needs_resize_ = true;
         alloc_opt     = allocator_.allocate(count);
@@ -94,7 +99,7 @@ namespace renderlab
       }
 
       const SubAllocation alloc = alloc_opt.some_ref();
-      soul::Vector<T> staging;
+      soul::Vector<T, AllocatorT> staging(cpu_allocator_);
       staging.resize(count);
       std::memcpy(staging.data(), data.data(), count * sizeof(T));
       pending_uploads_.push_back(PendingUpload{
@@ -111,14 +116,14 @@ namespace renderlab
 
     auto flush(soul::NotNull<soul::gpu::RenderGraph*> render_graph) -> soul::b8
     {
-      soul::b8 reallocated = false;
+      soul::b8 reallocated            = false;
       const soul::u32 target_capacity = std::max<soul::u32>(allocator_.capacity(), 1u);
 
       if (buffer_id_.is_null() || needs_resize_ || gpu_capacity_ < target_capacity)
       {
-        const soul::gpu::BufferID old_buffer   = buffer_id_;
-        const soul::u32 old_gpu_capacity       = gpu_capacity_;
-        const soul::gpu::BufferID new_buffer   = gpu_system_->create_buffer(
+        const soul::gpu::BufferID old_buffer = buffer_id_;
+        const soul::u32 old_gpu_capacity     = gpu_capacity_;
+        const soul::gpu::BufferID new_buffer = gpu_system_->create_buffer(
           debug_name_.clone(),
           {
             .size        = soul::usize(target_capacity) * sizeof(T),
@@ -176,7 +181,8 @@ namespace renderlab
 
       if (!pending_uploads_.empty())
       {
-        auto uploads = std::make_shared<soul::Vector<PendingUpload>>(std::move(pending_uploads_));
+        auto uploads =
+          std::make_shared<soul::Vector<PendingUpload, AllocatorT>>(std::move(pending_uploads_));
         pending_uploads_.clear();
 
         struct UploadParam

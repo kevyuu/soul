@@ -4,6 +4,7 @@
 #include "core/option.h"
 #include "core/panic.h"
 #include "core/vector.h"
+#include "memory/allocator.h"
 
 namespace renderlab
 {
@@ -21,6 +22,7 @@ namespace renderlab
     auto operator==(const SubAllocation& other) const -> soul::b8 = default;
   };
 
+  template <soul::memory::allocator_type AllocatorT = soul::memory::Allocator>
   class FreeListAllocator
   {
   private:
@@ -30,7 +32,7 @@ namespace renderlab
       soul::u32 count;
     };
 
-    soul::Vector<Block> free_blocks_;
+    soul::Vector<Block, AllocatorT> free_blocks_;
     soul::u32 capacity_        = 0;
     soul::u32 allocated_count_ = 0;
 
@@ -54,7 +56,9 @@ namespace renderlab
     }
 
   public:
-    explicit FreeListAllocator(soul::u32 initial_capacity = 0) : capacity_(initial_capacity)
+    explicit FreeListAllocator(
+      soul::u32 initial_capacity = 0, AllocatorT* allocator = soul::get_default_allocator())
+        : free_blocks_(allocator), capacity_(initial_capacity)
     {
       if (initial_capacity > 0)
       {
@@ -136,9 +140,9 @@ namespace renderlab
       {
         return;
       }
-      const soul::u32 added = new_capacity - capacity_;
+      const soul::u32 added   = new_capacity - capacity_;
       const soul::u32 old_cap = capacity_;
-      capacity_ = new_capacity;
+      capacity_               = new_capacity;
 
       if (!free_blocks_.empty())
       {

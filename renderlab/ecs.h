@@ -84,15 +84,19 @@ namespace renderlab
     }
   };
 
-  template <typename ComponentT>
+  template <typename ComponentT, soul::memory::allocator_type AllocatorT = soul::memory::Allocator>
   class ComponentManager
   {
   private:
     soul::HashMap<EntityId, usize> map_;
-    soul::Vector<EntityId> entities_;
-    soul::Vector<ComponentT> components_;
+    soul::Vector<EntityId, AllocatorT> entities_;
+    soul::Vector<ComponentT, AllocatorT> components_;
 
   public:
+    explicit ComponentManager(AllocatorT* allocator = soul::get_default_allocator())
+        : map_(allocator), entities_(allocator), components_(allocator)
+    {
+    }
     void add(EntityId entity_id, soul::OwnRef<ComponentT> component)
     {
       SOUL_ASSERT(0, !map_.contains(entity_id), "Entity already has this component");
@@ -300,7 +304,13 @@ namespace renderlab
     }
 
   public:
-    EntityManager() : root_entity_(EntityId::Create(0, 0))
+    explicit EntityManager(soul::memory::Allocator* allocator = soul::get_default_allocator())
+        : metadatas_(allocator),
+          internal_to_external_(allocator),
+          free_indices_(allocator),
+          entities_(allocator),
+          component_managers_(ComponentManager<ComponentTs>(allocator)...),
+          root_entity_(EntityId::Create(0, 0))
     {
       metadatas_.push_back(Metadata{
         .internal_index = 0,

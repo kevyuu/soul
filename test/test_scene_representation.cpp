@@ -55,7 +55,8 @@ TEST(FreeListAllocatorTest, AllocateFreeAndCoalesce)
 
 TEST(FreeListAllocatorTest, GrowCoalescesWithTail)
 {
-  FreeListAllocator alloc(64);
+  TestAllocator custom_allocator("FreeList custom allocator"_str);
+  FreeListAllocator<TestAllocator> alloc(64, &custom_allocator);
   const auto a = alloc.allocate(32);
   ASSERT_TRUE(a.is_some());
   EXPECT_EQ(alloc.free_block_count(), 1u);
