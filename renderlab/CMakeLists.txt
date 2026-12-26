@@ -21,6 +21,7 @@ set(RENDERLAB_SOURCES
     editor/gui/widgets.cpp
     editor/gui/controls.cpp
     editor/gui/color_field.cpp
+    editor/gui/coordinates.cpp
     editor/gui/workspace.cpp
     editor/store.cpp
     editor/view.cpp
