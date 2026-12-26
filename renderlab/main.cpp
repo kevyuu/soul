@@ -31,6 +31,7 @@ namespace renderlab
     PicaPicaDemo demo_;
 #else
     SponzaDemo demo_;
+#endif
     RenderScene render_scene_;
     AssetRegistry asset_registry_;
     World world_;
