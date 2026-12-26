@@ -33,7 +33,7 @@ namespace renderlab
       gui->text(String::Format("FPS : {}", gui->get_frame_rate()).cview());
 
       const vec2f32 window_size = gui->get_window_size();
-      const auto scene_viewport = store_->scene_ref().get_viewport();
+      const auto scene_viewport = store_->render_scene_cref().get_viewport();
       f32 aspect_ratio          = f32(scene_viewport.x) / f32(scene_viewport.y);
 
       const vec2f32 image_size = {
@@ -48,8 +48,8 @@ namespace renderlab
         gui->image(store_->get_render_output(), image_size);
       }
 
-      const auto camera_id        = store_->scene_ref().get_render_camera_entity_id();
-      const auto camera_model_mat = store_->scene_ref().entity_world_transform_ref(camera_id);
+      const auto camera_id        = store_->world_cref().render_camera_entity_id();
+      const auto camera_model_mat = store_->world_cref().world_transform_cref(camera_id);
       const auto camera_view_mat  = math::inverse(camera_model_mat);
       const auto delta_time       = gui->get_delta_time();
 
@@ -69,7 +69,7 @@ namespace renderlab
             } else
             {
               const auto selected_entity_mat =
-                store_->scene_ref().entity_world_transform_ref(selected_entity_id);
+                store_->world_cref().world_transform_cref(selected_entity_id);
               return selected_entity_mat.col(3).xyz();
             }
           }();
@@ -134,13 +134,13 @@ namespace renderlab
 
       if (!selected_entity_id.is_null())
       {
-        const auto camera_data = store_->scene_ref().get_render_camera_data();
+        const auto camera_data = store_->render_scene_cref().get_render_camera_data();
 
         auto local_transform_mat =
-          store_->scene_ref().entity_local_transform_ref(selected_entity_id);
+          store_->world_cref().local_transform_cref(selected_entity_id);
 
         auto world_transform_mat =
-          store_->scene_ref().entity_world_transform_ref(selected_entity_id);
+          store_->world_cref().world_transform_cref(selected_entity_id);
         auto world_transform = math::into_transform(world_transform_mat);
         auto clip_position =
           math::mul(camera_data.proj_view_mat, vec4f32(world_transform.position, 1.0f));

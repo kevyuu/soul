@@ -11,7 +11,8 @@
 
 namespace renderlab
 {
-  RenderPipeline::RenderPipeline(NotNull<const Scene*> scene, NotNull<memory::Allocator*> allocator)
+  RenderPipeline::RenderPipeline(
+    NotNull<const RenderScene*> scene, NotNull<memory::Allocator*> allocator)
       : allocator_(allocator), gpu_system_(scene->get_gpu_system()), scene_(scene)
   {
     value_options_[0] = ValueOption::X;

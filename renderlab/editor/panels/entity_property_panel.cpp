@@ -29,13 +29,13 @@ namespace renderlab
     {
       gui->button(ICON_MD_SEARCH);
       const auto active_entity_id = store_->get_selected_entity();
-      if (!active_entity_id.is_null())
+      if (!active_entity_id.is_null() && store_->world_cref().is_alive(active_entity_id))
       {
-        gui->label_text("Name"_str, store_->scene_ref().get_entity_name(active_entity_id));
+        gui->label_text("Name"_str, store_->world_cref().entity_name(active_entity_id));
         if (gui->collapsing_header("Local Transform"_str))
         {
           auto local_transform =
-            math::into_transform(store_->scene_ref().entity_local_transform_ref(active_entity_id));
+            math::into_transform(store_->world_cref().local_transform_cref(active_entity_id));
           auto local_euler_angles      = math::into_euler_angles(local_transform.rotation);
           b8 is_local_transform_change = false;
           is_local_transform_change |=
@@ -56,11 +56,9 @@ namespace renderlab
         }
         if (gui->collapsing_header("World Transform"_str))
         {
-          auto world_transform_mat =
-            store_->scene_ref().entity_world_transform_ref(active_entity_id);
-          auto world_transform = math::into_transform(world_transform_mat);
-
-          auto world_euler_angles = math::into_euler_angles(world_transform.rotation);
+          auto world_transform_mat = store_->world_cref().world_transform_cref(active_entity_id);
+          auto world_transform     = math::into_transform(world_transform_mat);
+          auto world_euler_angles  = math::into_euler_angles(world_transform.rotation);
 
           b8 is_world_transform_change = false;
           is_world_transform_change |=
@@ -74,16 +72,36 @@ namespace renderlab
             const auto new_quat = math::quat_euler_angles(world_euler_angles);
             const auto new_world_transform_mat =
               math::compose_transform(world_transform.position, new_quat, world_transform.scale);
-
-            auto new_world_transform    = math::into_transform(new_world_transform_mat);
-            auto new_world_euler_angles = math::into_euler_angles(new_world_transform.rotation);
-
             store_->set_world_transform(active_entity_id, new_world_transform_mat);
           }
         }
 
+        const MaybeNull<const RenderableComponent*> renderable_opt =
+          store_->world_cref().try_get_renderable(active_entity_id);
+        if (renderable_opt.is_some())
+        {
+          if (gui->collapsing_header("Renderable"_str))
+          {
+            const auto& comp = *renderable_opt.some_ref();
+            b8 visible       = comp.visible;
+            if (gui->checkbox("Visible"_str, &visible))
+            {
+              store_->set_renderable_visible(active_entity_id, visible);
+            }
+            if (store_->asset_registry_cref().is_valid_mesh(comp.mesh_id))
+            {
+              gui->label_text(
+                "Mesh"_str, store_->asset_registry_cref().mesh_cref(comp.mesh_id).name.cview());
+            }
+            if (gui->button("Remove Renderable"_str))
+            {
+              store_->remove_renderable(active_entity_id);
+            }
+          }
+        }
+
         const MaybeNull<const LightComponent*> light_comp_opt =
-          store_->scene_ref().try_get_light_component(active_entity_id);
+          store_->world_cref().try_get_light(active_entity_id);
         if (light_comp_opt.is_some())
         {
           if (gui->collapsing_header("Light"_str))

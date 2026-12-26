@@ -6,7 +6,7 @@
 #include "core/path.h"
 #include "gpu/type.h"
 
-#include "ecs.h"
+#include "handles.h"
 #include "type.h"
 
 struct cgltf_node;
@@ -21,12 +21,17 @@ using namespace soul;
 
 namespace renderlab
 {
-  class Scene;
+  class AssetRegistry;
+  class World;
 
   class GLTFImporter
   {
   public:
-    GLTFImporter(const Path& path, NotNull<Scene*> scene, bool load_environment);
+    GLTFImporter(
+      const Path& path,
+      NotNull<World*> world,
+      NotNull<AssetRegistry*> asset_registry,
+      bool load_environment);
     GLTFImporter(const GLTFImporter& other)                    = delete;
     GLTFImporter(GLTFImporter&& other)                         = delete;
     auto operator=(const GLTFImporter& other) -> GLTFImporter& = delete;
@@ -47,34 +52,34 @@ namespace renderlab
     struct ImportContext
     {
       NotNull<const cgltf_data*> asset;
-
-      NotNull<Scene*> scene;
+      NotNull<World*> world;
+      NotNull<AssetRegistry*> asset_registry;
     };
 
     struct TextureData
     {
-      MaterialTextureID srgb;
-      MaterialTextureID linear;
+      TextureAssetId srgb;
+      TextureAssetId linear;
     };
 
     using TextureMap = Vector<TextureData>;
     TextureMap texture_map_;
 
-    using MaterialMap = Vector<MaterialID>;
+    using MaterialMap = Vector<MaterialAssetId>;
     MaterialMap material_map_;
 
-    using MeshGroupMap = Vector<MeshGroupID>;
-    MeshGroupMap mesh_group_map_;
+    using MeshMap = Vector<MeshAssetId>;
+    MeshMap mesh_map_;
 
     using EntityMap = HashMap<const cgltf_node*, EntityId>;
     EntityMap entity_map_;
 
     auto material_texture(
       const cgltf_texture* src_texture, gpu::TextureFormat format, ImportContext import_context)
-      -> MaterialTextureID;
+      -> TextureAssetId;
 
     auto create_material(const cgltf_material& src_material, ImportContext import_context)
-      -> MaterialID;
+      -> MaterialAssetId;
 
     auto create_entity(const cgltf_node& src_node, ImportContext import_context) -> EntityId;
   };
