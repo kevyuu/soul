@@ -22,6 +22,8 @@ set(RENDERLAB_SOURCES
     editor/gui/controls.cpp
     editor/gui/color_field.cpp
     editor/gui/coordinates.cpp
+    editor/gui/scene_tree.cpp
+    editor/gui/world_tree.cpp
     editor/gui/workspace.cpp
     editor/gui/gizmo.cpp
     editor/gui/viewport.cpp

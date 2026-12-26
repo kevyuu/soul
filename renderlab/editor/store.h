@@ -76,6 +76,8 @@ namespace renderlab
     void create_entity();
     void create_renderable_entity(MeshAssetId mesh_id);
     void destroy_entity(EntityId entity_id);
+    void rename_entity(EntityId entity_id, StringView name);
+    void reparent_entity(EntityId entity_id, EntityId parent);
 
     void set_renderable_mesh(EntityId entity_id, MeshAssetId mesh_id);
     void set_renderable_visible(EntityId entity_id, b8 visible);

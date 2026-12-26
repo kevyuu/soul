@@ -185,6 +185,17 @@ namespace renderlab
     world_->destroy_entity(entity_id);
   }
 
+  void EditorStore::rename_entity(EntityId entity_id, StringView name)
+  {
+    world_->set_entity_name(entity_id, name);
+  }
+
+  void EditorStore::reparent_entity(EntityId entity_id, EntityId parent)
+  {
+    world_->reparent_entity(entity_id, parent);
+    select_entity(entity_id);
+  }
+
   void EditorStore::set_renderable_mesh(EntityId entity_id, MeshAssetId mesh_id)
   {
     world_->set_renderable_mesh(entity_id, mesh_id);
