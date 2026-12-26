@@ -16,8 +16,10 @@ for reusable controls, state ownership and GUI Studio sample instructions.
   Both images use the same normalized coordinates and the aspect ratio of A. The readout
   shows raw values for A then B before exposure or channel isolation. Float values are rounded
   for display. Unsigned IDs keep all decimal digits.
-- **View → Activity** shows glTF import progress, cancel and retry controls, warnings and
-  the last 32 messages in the current session. Closing the panel leaves the import running.
+- **Loading assets** blocks the editor during glTF imports. **Cancel** requests a stop.
+  The screen stays up until the importer finishes or stops.
+- **View → Activity** shows the last 32 messages in the current session. It opens automatically
+  for warnings and failed imports. Choose **Retry** to restart a failed or cancelled import.
 - Right-click a non-root hierarchy row for selection, name copying, rename, mesh visibility
   and applicable parenting or expansion actions. Hover over a row or viewport tool for help.
 

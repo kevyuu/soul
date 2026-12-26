@@ -24,15 +24,16 @@ namespace renderlab::gui
       }
       gui.end_menu();
     }
-    if (store.activity().busy() && gui.menu_item("Importing..."_str))
-    {
-      store.activity().open = true;
-    }
   }
 
   void Workbench::commands(
     app::Gui& gui, EditorStore& store, WorldTree& tree, bool& reset, bool& import_scene)
   {
+    if (store.activity().busy())
+    {
+      requested_ = false;
+      return;
+    }
     const bool open = requested_ || gui.command_palette_requested();
     requested_ = false;
     if (!open && !gui.command_palette_open())
@@ -43,10 +44,7 @@ namespace renderlab::gui
                                            {"compare", "Compare render outputs", "Inspect"},
                                            {"activity", "Show activity", "Window"},
                                            {"reset", "Reset workspace", "Setting"}};
-    if (!store.activity().busy())
-    {
-      actions.push_back({"import", "Import glTF scene", "File"});
-    }
+    actions.push_back({"import", "Import glTF scene", "File"});
     for (auto panel :
          {"Viewport",
           "Scene Hierarchy",

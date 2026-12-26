@@ -968,24 +968,65 @@ namespace
     frame(commands);
     check(chosen == 1, "Tab navigates the recent command list");
     Activity activity;
-    activity.start("scene.glb");
-    check(activity.busy() && activity.open, "show running task");
-    frame(
-      [&]
+    activity.start("scene.glb", "Loading assets");
+    check(activity.busy() && !activity.open, "progress is independent of activity history");
+    bool editor_clicked = false;
+    int cancels         = 0;
+    const auto loading  = [&]
+    {
+      editor_clicked |= ImGui::Button("Editor", {100, 38});
+      const auto action = ToolRenderer::activity_panel(
+        activity, cancels ? "Cancelling..." : "Parsing", .5f, cancels == 0);
+      if (action == Activity::Action::CANCEL)
       {
-        ToolRenderer::activity_panel(activity, "Parsing", .5f, true);
-      });
+        ++cancels;
+      }
+    };
+    const auto click = [&](float x, float y)
+    {
+      io.AddMousePosEvent(x, y);
+      io.AddMouseButtonEvent(0, true);
+      frame(loading);
+      io.AddMouseButtonEvent(0, false);
+      frame(loading);
+    };
+    frame(loading);
+    frame(loading);
+    frame(loading);
+    const auto* modal = ImGui::GetTopMostPopupModal();
+    check(modal && !modal->HasCloseButton && (modal->Flags & ImGuiWindowFlags_NoTitleBar) &&
+            (modal->Flags & ImGuiWindowFlags_NoMove),
+          "loading has no title bar, close button or dragging");
+    check(std::abs(modal->Pos.x + modal->Size.x * .5f - io.DisplaySize.x * .5f) < 2 &&
+            std::abs(modal->Pos.y + modal->Size.y * .5f - io.DisplaySize.y * .5f) < 2,
+          "loading is centered");
+    click(35, 25);
+    io.AddKeyEvent(ImGuiKey_Escape, true);
+    frame(loading);
+    io.AddKeyEvent(ImGuiKey_Escape, false);
+    frame(loading);
+    check(!editor_clicked && !cancels && ImGui::GetTopMostPopupModal() == modal,
+          "outside clicks and Escape cannot dismiss loading or interact with the editor");
+    click(modal->Pos.x + modal->Size.x - 45, modal->Pos.y + modal->Size.y - 25);
+    click(modal->Pos.x + modal->Size.x - 45, modal->Pos.y + modal->Size.y - 25);
+    check(cancels == 1 && activity.busy() && ImGui::GetTopMostPopupModal() == modal,
+          "cancel stays modal and cannot repeat while the importer stops");
     activity.finish("Failed", Activity::Kind::ERROR_MESSAGE, true);
     check(!activity.busy() && activity.open && activity.history().front().detail == "scene.glb",
           "failed import remains visible");
-    frame(
-      [&]
-      {
-        ToolRenderer::activity_panel(activity, "", 0, false);
-      });
+    frame(loading);
+    check(!ImGui::GetTopMostPopupModal() && !modal->Active,
+          "failed import releases the editor without drawing an empty popup");
     activity.start("scene.glb");
+    cancels = 0;
+    frame(loading);
+    check(ImGui::GetTopMostPopupModal(), "retry blocks the editor again");
     activity.finish("Imported", Activity::Kind::SUCCESS, false);
-    check(!activity.open && !activity.busy(), "successful retry dismisses progress");
+    frame(loading);
+    frame(loading);
+    click(35, 25);
+    check(editor_clicked && !activity.open && !activity.busy() && !ImGui::GetTopMostPopupModal(),
+          "successful retry releases the editor");
     for (int i = 0; i < 40; ++i)
     {
       activity.notify("Task", std::to_string(i));

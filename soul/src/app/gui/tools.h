@@ -52,7 +52,7 @@ namespace soul::app::widgets
 
     bool open = false;
     void notify(std::string title, std::string detail, Kind kind = Kind::INFO);
-    void start(std::string name);
+    void start(std::string name, std::string heading = "Working");
     void finish(std::string message, Kind kind, bool retry);
 
     auto busy() const -> bool
@@ -68,6 +68,7 @@ namespace soul::app::widgets
   private:
     std::deque<Notice> notices_;
     std::string task_;
+    std::string heading_;
     bool busy_  = false;
     bool retry_ = false;
   };

@@ -30,7 +30,7 @@ namespace renderlab
     }
     import_path_ = path.clone();
     startup_     = startup;
-    activity_.start(import_path_.string().c_str());
+    activity_.start(import_path_.string().c_str(), "Loading assets");
     importer_ = std::make_unique<GLTFImporter>(import_path_, world_, asset_registry_, !ready_);
   }
 

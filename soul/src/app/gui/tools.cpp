@@ -194,12 +194,13 @@ namespace soul::app::widgets
     }
   }
 
-  void Activity::start(std::string name)
+  void Activity::start(std::string name, std::string heading)
   {
-    task_  = std::move(name);
-    busy_  = true;
-    retry_ = false;
-    open   = true;
+    task_    = std::move(name);
+    heading_ = std::move(heading);
+    busy_    = true;
+    retry_   = false;
+    open     = false;
   }
 
   void Activity::finish(std::string message, Kind kind, bool retry)
@@ -215,8 +216,60 @@ namespace soul::app::widgets
                                     float progress,
                                     bool cancellable) -> Activity::Action
   {
-    auto action        = Activity::Action::NONE;
-    const auto* screen = ImGui::GetMainViewport();
+    auto action             = Activity::Action::NONE;
+    const auto* screen      = ImGui::GetMainViewport();
+    constexpr auto PROGRESS = "##activity_progress";
+    const bool showing      = ImGui::IsPopupOpen(PROGRESS);
+    if (activity.busy_)
+    {
+      if (!showing)
+      {
+        ImGui::OpenPopup(PROGRESS);
+      }
+      const float em    = ImGui::GetFontSize();
+      const float width = std::min(28.f * em, screen->WorkSize.x);
+      ImGui::SetNextWindowPos(screen->GetCenter(), ImGuiCond_Always, {.5f, .5f});
+      ImGui::SetNextWindowSize({width, 0.f});
+      ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, {em, em});
+      if (ImGui::BeginPopupModal(PROGRESS,
+                                 nullptr,
+                                 ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_NoMove |
+                                   ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoSavedSettings |
+                                   ImGuiWindowFlags_AlwaysAutoResize))
+      {
+        ImGui::TextUnformatted(activity.heading_.c_str());
+        ImGui::SameLine();
+        ImGui::SetCursorPosX(
+          std::max(ImGui::GetCursorPosX(), width - em - ImGui::CalcTextSize("100%").x));
+        ImGui::TextColored(
+          ImGui::ColorConvertU32ToFloat4(color::AXIS[2]), "%.0f%%", progress * 100);
+        ImGui::PushTextWrapPos(0);
+        ImGui::TextDisabled("%s", activity.task_.c_str());
+        ImGui::Spacing();
+        ImGui::PushStyleColor(ImGuiCol_PlotHistogram, color::BLUE);
+        ImGui::ProgressBar(progress, {-1, em * .4f}, "");
+        ImGui::PopStyleColor();
+        ImGui::TextUnformatted(status);
+        ImGui::PopTextWrapPos();
+        ImGui::Spacing();
+        const float button_width = std::min(6.f * em, ImGui::GetContentRegionAvail().x);
+        ImGui::SetCursorPosX(ImGui::GetCursorPosX() + ImGui::GetContentRegionAvail().x -
+                             button_width);
+        ImGui::BeginDisabled(!cancellable);
+        if (ImGui::Button("Cancel", {button_width, 0}))
+        {
+          action = Activity::Action::CANCEL;
+        }
+        ImGui::EndDisabled();
+        ImGui::EndPopup();
+      }
+      ImGui::PopStyleVar();
+      return action;
+    }
+    if (showing)
+    {
+      ImGui::ClosePopupToLevel(ImGui::GetCurrentContext()->BeginPopupStack.Size, true);
+    }
     const ImVec2 corner{screen->WorkPos.x + screen->WorkSize.x - 14,
                         screen->WorkPos.y + screen->WorkSize.y - 14};
     const float w = std::min(screen->WorkSize.x, 380.f);
@@ -237,18 +290,6 @@ namespace soul::app::widgets
       ImGui::SetNextWindowSize({w, std::min(310.f, screen->WorkSize.y)}, ImGuiCond_FirstUseEver);
       if (ImGui::Begin("Activity", &activity.open))
       {
-        if (activity.busy_)
-        {
-          ImGui::TextWrapped("%s", activity.task_.c_str());
-          ImGui::TextDisabled("%s", status);
-          ImGui::ProgressBar(progress, {-1, 0});
-          ImGui::BeginDisabled(!cancellable);
-          if (ImGui::Button("Cancel"))
-          {
-            action = Activity::Action::CANCEL;
-          }
-          ImGui::EndDisabled();
-        }
         if (activity.retry_ && ImGui::Button("Retry"))
         {
           action = Activity::Action::RETRY;
@@ -266,7 +307,7 @@ namespace soul::app::widgets
           {
             activity.notices_.clear();
           }
-        } else if (!activity.busy_ && !activity.retry_)
+        } else if (!activity.retry_)
         {
           ImGui::TextDisabled("No recent activity");
         }

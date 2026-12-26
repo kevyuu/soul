@@ -155,7 +155,7 @@ restore the initial layout. See [RenderLab's editor view](../../../../renderlab/
 | `Gui::SceneTree` | Pass depth-first `SceneRow` entries to `scene_tree`. Give each a stable key, a parent row index (`-1` for a root) and optional visibility. Apply the returned `TreeAction` before rebuilding the rows. Call `reveal_selection` after an external selection. |
 | `Gui::Viewport` | Pair `begin_viewport` with `end_window`. Draw the image, then call `viewport_tools` with its screen origin, displayed size, source resolution and unjittered view-projection matrix. Supply the selected world matrix and stable object ID to enable manipulation. Write back on `transformed` and gate camera input on `navigate`. |
 | `Gui::Palette` | Build commands when `command_palette_requested()` or `command_palette_open()` is true, or when your menu requests it. Pass the opening event to `command_palette` and dispatch a nonnegative result by index. Stable command keys preserve recent choices. |
-| `Gui::Activity` | Record events with `start`, `finish` and `notify`. Submit `activity_panel` each frame and handle cancel or retry in your application. |
+| `Gui::Activity` | Call `start(name, heading)` to block the UI with a progress screen. Submit `activity_panel` each frame and handle cancel or retry in your application. After a cancel request, keep polling until the task stops. Call `finish` to release the UI. Use `open` for history and `notify` for nonblocking messages. |
 | `Gui::ImageView` | Call `image_interaction` immediately after drawing the image. The state holds zoom, origin, probe and comparison divider position. |
 
 `timing_bars` takes a span of `Gui::PassTiming` entries in milliseconds. The longest pass

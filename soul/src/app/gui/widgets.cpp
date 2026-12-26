@@ -368,6 +368,7 @@ namespace soul::app::widgets
     c[ImGuiCol_CheckMark] = c[ImGuiCol_SliderGrabActive] = c[ImGuiCol_NavHighlight] =
       rgba(color::AXIS[2]);
     c[ImGuiCol_DockingPreview] = rgba(IM_COL32(48, 116, 241, 125));
+    c[ImGuiCol_ModalWindowDimBg] = rgba(IM_COL32(5, 7, 12, 165));
   }
 
   auto section(ImStrv label, ImStrv glyph, SectionState initial) -> bool
