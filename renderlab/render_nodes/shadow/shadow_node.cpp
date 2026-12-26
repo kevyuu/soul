@@ -5,6 +5,7 @@
 #include "shadow_type.hlsl"
 
 #include "app/gui.h"
+#include "editor/gui/widgets.h"
 #include "core/not_null.h"
 #include "core/type.h"
 #include "gpu/render_graph.h"
@@ -440,17 +441,17 @@ namespace renderlab
     return outputs;
   }
 
-  void ShadowNode::on_gui_render(NotNull<app::Gui*> gui)
+  void ShadowNode::on_gui_render(NotNull<app::Gui*>)
   {
-    gui->input_f32("Normal Bias"_str, &normal_bias);
-    gui->input_f32("Alpha"_str, &alpha);
-    gui->input_f32("Alpha Moments"_str, &moments_alpha);
-    gui->input_f32("Phi Visibility"_str, &phi_visibility);
-    gui->input_f32("Phi Normal"_str, &phi_normal);
-    gui->input_f32("Sigma Depth"_str, &sigma_depth);
-    gui->input_i32("Filter Radius"_str, &radius);
-    gui->slider_i32("Filter Iterations"_str, &filter_iterations, 1, 5);
-    gui->slider_f32("Power"_str, &power, 1.0f, 50.0f);
+    gui::property("Normal Bias", normal_bias);
+    gui::property("Alpha", alpha);
+    gui::property("Alpha Moments", moments_alpha);
+    gui::property("Phi Visibility", phi_visibility);
+    gui::property("Phi Normal", phi_normal);
+    gui::property("Sigma Depth", sigma_depth);
+    gui::property("Filter Radius", radius);
+    gui::property_range("Filter Iterations", filter_iterations, 1, 5);
+    gui::property_range("Power", power, 1.0f, 50.0f);
   }
 
   auto ShadowNode::get_gui_label() const -> CompStr

@@ -16,13 +16,7 @@ namespace renderlab
 
   void RenderPipelinePanel::on_gui_render(NotNull<app::Gui*> gui)
   {
-    if (gui->begin_window(
-          LABEL,
-          vec2f32(1400, 1040),
-          vec2f32(20, 40),
-          {
-            app::Gui::WindowFlag::NO_SCROLLBAR,
-          }))
+    if (gui->begin_window(LABEL, vec2f32(1400, 1040), vec2f32(20, 40)))
     {
       store_->active_render_pipeline_ref().on_gui_render(gui);
     }
