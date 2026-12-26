@@ -171,6 +171,7 @@ namespace soul::gpu::impl
       sync_stages                 = dst_stages;
       unavailable_pipeline_stages = {};
       unavailable_accesses        = {};
+      visible_access_matrix       = VISIBLE_ACCESS_MATRIX_NONE;
       dst_stages.for_each(
         [this](const PipelineStage dst_stage)
         {
