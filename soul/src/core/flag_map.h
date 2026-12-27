@@ -4,9 +4,6 @@
 #include "core/type.h"
 #include "core/type_traits.h"
 
-#include <iostream>
-#include <string_view>
-
 namespace soul
 {
 
@@ -179,9 +176,6 @@ namespace soul
     {
       for (u32 i = 0; i < COUNT; i++)
       {
-        std::cout << "find first key" << std::endl;
-        std::cout << buffer_[i].data() << std::endl;
-        std::cout << std::string_view(val.data(), val.size()) << std::endl;
         if (buffer_[i] == val)
         {
           return EnumT(i);

@@ -3,7 +3,7 @@
 #include "core/not_null.h"
 #include "core/type_traits.h"
 
-#include <iostream>
+#include <iterator>
 #include <memory>
 
 namespace soul

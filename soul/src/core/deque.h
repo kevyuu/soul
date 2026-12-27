@@ -8,8 +8,8 @@
 #include "core/panic.h"
 #include "memory/allocator.h"
 
-#include <deque>
 #include <iterator>
+#include <ranges>
 #include <utility>
 
 namespace soul

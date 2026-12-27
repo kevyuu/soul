@@ -10,8 +10,6 @@
 
 #include <app.h>
 
-#include <random>
-
 #include <fstream>
 
 #include "camera_manipulator.h"

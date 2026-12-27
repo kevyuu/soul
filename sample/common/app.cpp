@@ -22,8 +22,6 @@
 #  include <windows.h>
 #endif
 
-#include <iostream>
-
 using namespace soul;
 
 auto glfw_print_error_callback(const int code, const char* message) -> void

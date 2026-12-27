@@ -1,3 +1,5 @@
+#include <stdint.h>
+
 #include "app/impl/codicon_symbol.embed.h"
 #include "core/type.h"
 #include <imgui/imgui.h>
