@@ -21,20 +21,11 @@ namespace renderlab
 {
   class EditorStore;
 
-  enum class TransformMode
-  {
-    TRANSLATE,
-    ROTATE,
-    SCALE,
-    COUNT
-  };
-
   class ViewportPanel : public EditorPanel
   {
   private:
     NotNull<EditorStore*> store_;
-    soul::app::Gui::GizmoOp gizmo_op_;
-    TransformMode transform_mode_;
+    app::Gui::Viewport tools_;
 
     OrbitCameraController::Config orbit_config_ = {
       .zoom_speed  = 1.0f,

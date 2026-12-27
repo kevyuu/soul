@@ -87,6 +87,12 @@ namespace renderlab
       const RenderData& inputs,
       NotNull<gpu::RenderGraph*> render_graph) -> RenderData override;
 
+    [[nodiscard]]
+    auto has_gui_settings() const -> bool override
+    {
+      return false;
+    }
+
     void on_gui_render(NotNull<app::Gui*> gui) override;
 
     [[nodiscard]]

@@ -96,6 +96,12 @@ namespace renderlab
       const RenderData& inputs,
       NotNull<gpu::RenderGraph*> render_graph) -> RenderData = 0;
 
+    [[nodiscard]]
+    virtual auto has_gui_settings() const -> bool
+    {
+      return true;
+    }
+
     virtual void on_gui_render(NotNull<app::Gui*> gui) = 0;
 
     [[nodiscard]]

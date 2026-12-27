@@ -468,15 +468,15 @@ namespace renderlab
 
   void RtReflectionNode::on_gui_render(NotNull<app::Gui*> gui)
   {
-    gui->input_f32("Alpha"_str, &alpha);
-    gui->input_f32("Alpha Moments"_str, &moments_alpha);
-    gui->input_f32("Phi Color"_str, &phi_color);
-    gui->input_f32("Phi Normal"_str, &phi_normal);
-    gui->input_f32("Sigma Depth"_str, &sigma_depth);
-    gui->input_i32("Filter Radius"_str, &radius);
-    gui->slider_i32("Filter Iterations"_str, &filter_iterations, 1, 5);
-    gui->input_f32("Trace Normal Bias"_str, &trace_normal_bias);
-    gui->input_f32("Lobe Trim"_str, &lobe_trim);
+    gui->property("Alpha"_str, &alpha);
+    gui->property("Alpha Moments"_str, &moments_alpha);
+    gui->property("Phi Color"_str, &phi_color);
+    gui->property("Phi Normal"_str, &phi_normal);
+    gui->property("Sigma Depth"_str, &sigma_depth);
+    gui->property("Filter Radius"_str, &radius);
+    gui->slider("Filter Iterations"_str, &filter_iterations, 1, 5);
+    gui->property("Trace Normal Bias"_str, &trace_normal_bias);
+    gui->property("Lobe Trim"_str, &lobe_trim);
   }
 
   auto RtReflectionNode::get_gui_label() const -> CompStr

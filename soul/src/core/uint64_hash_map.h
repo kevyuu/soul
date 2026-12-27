@@ -1,5 +1,7 @@
 #pragma once
 
+#include <utility>
+
 #include "core/config.h"
 #include "core/panic_format.h"
 #include "core/type.h"
@@ -32,6 +34,17 @@ namespace soul
     friend auto swap(UInt64HashMap<T>& a, UInt64HashMap<T>& b) noexcept -> void
     {
       a.swap(b);
+    }
+
+    void for_each_value(auto&& visit) const
+    {
+      for (usize i = 0; i < capacity_; ++i)
+      {
+        if (indexes_[i].dib != 0)
+        {
+          visit(std::as_const(values_[i]));
+        }
+      }
     }
 
     auto clear() -> void;

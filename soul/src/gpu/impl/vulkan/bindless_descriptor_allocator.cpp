@@ -25,17 +25,26 @@ namespace soul::gpu::impl
 
   BindlessDescriptorAllocator::~BindlessDescriptorAllocator()
   {
-    if (device_ != VK_NULL_HANDLE)
+    shutdown();
+  }
+
+  void BindlessDescriptorAllocator::shutdown()
+  {
+    if (device_ == VK_NULL_HANDLE)
     {
-      vkDestroyPipelineLayout(device_, pipeline_layout_, nullptr);
-      vkDestroyDescriptorPool(device_, descriptor_pool_, nullptr);
-    } else
-    {
-      SOUL_ASSERT(
-        0,
-        device_ == VK_NULL_HANDLE && descriptor_pool_ == VK_NULL_HANDLE &&
-          pipeline_layout_ == VK_NULL_HANDLE);
+      return;
     }
+    vkDestroyPipelineLayout(device_, pipeline_layout_, nullptr);
+    vkDestroyDescriptorPool(device_, descriptor_pool_, nullptr);
+    for (auto* set : {&storage_buffer_descriptor_set_,
+                      &sampler_descriptor_set_,
+                      &sampled_image_descriptor_set_,
+                      &storage_image_descriptor_set_,
+                      &as_descriptor_set_})
+    {
+      vkDestroyDescriptorSetLayout(device_, set->get_descriptor_set_layout(), nullptr);
+    }
+    device_ = VK_NULL_HANDLE;
   }
 
   void BindlessDescriptorAllocator::init(VkDevice device)

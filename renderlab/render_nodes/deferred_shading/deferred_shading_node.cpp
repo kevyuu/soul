@@ -122,8 +122,8 @@ namespace renderlab
 
   void DeferredShadingNode::on_gui_render(NotNull<app::Gui*> gui)
   {
-    gui->input_f32("Indirect Diffuse Intensity"_str, &indirect_diffuse_intensity_);
-    gui->input_f32("Indirect Specular Intensity"_str, &indirect_specular_intensity_);
+    gui->property("Indirect Diffuse Intensity"_str, &indirect_diffuse_intensity_);
+    gui->property("Indirect Specular Intensity"_str, &indirect_specular_intensity_);
   }
 
   auto DeferredShadingNode::get_gui_label() const -> CompStr

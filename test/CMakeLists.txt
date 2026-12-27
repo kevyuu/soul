@@ -95,6 +95,13 @@ add_test(gtest_soa_vector test_soa_vector)
 add_test(gtest_chunked_sparse_pool test_chunked_sparse_pool)
 add_test(gtest_sparse_pool test_sparse_pool)
 
+add_executable(test_gui test_gui.cpp)
+target_link_libraries(test_gui PRIVATE soul_app)
+target_compile_definitions(test_gui PRIVATE IMGUI_USER_CONFIG="app/impl/soul_imconfig.h"
+                                            IMGUI_DEFINE_MATH_OPERATORS)
+add_test(NAME test_gui COMMAND test_gui)
+add_test(NAME renderlab_gui_boundary COMMAND ${CMAKE_COMMAND} -P ${CMAKE_CURRENT_SOURCE_DIR}/check_gui_api.cmake)
+
 add_executable(test_load_batch test_load_batch.cpp ../renderlab/asset/asset_system.cpp)
 target_include_directories(test_load_batch PRIVATE ../renderlab)
 target_link_libraries(test_load_batch PRIVATE GTest::gtest_main soul_app)

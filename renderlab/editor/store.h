@@ -1,5 +1,6 @@
 #pragma once
 
+#include "app/gui.h"
 #include "asset/asset_registry.h"
 #include "ecs.h"
 #include "gpu/render_graph.h"
@@ -36,9 +37,8 @@ namespace renderlab
     EditorIcons icons_;
     std::unique_ptr<GLTFImporter> importer_;
     Path import_path_ = Path::From(""_str);
-    String message_;
+    app::Gui::Activity activity_;
     bool ready_   = false;
-    bool retry_   = false;
     bool startup_ = false;
 
   public:
@@ -49,7 +49,12 @@ namespace renderlab
 
     void import(const Path& path, bool startup = false);
     auto update_import() -> bool;
-    void render_import(NotNull<app::Gui*> gui);
+    void render_import(app::Gui& gui);
+
+    auto activity() -> app::Gui::Activity&
+    {
+      return activity_;
+    }
 
     auto ready() const -> bool
     {
@@ -76,8 +81,12 @@ namespace renderlab
     void create_entity();
     void create_renderable_entity(MeshAssetId mesh_id);
     void destroy_entity(EntityId entity_id);
+    void rename_entity(EntityId entity_id, StringView name);
+    void reparent_entity(EntityId entity_id, EntityId parent);
 
     void set_renderable_mesh(EntityId entity_id, MeshAssetId mesh_id);
+    void set_material_override(EntityId entity, u32 slot, MaterialAssetId material);
+    void set_local_material(EntityId entity, u32 slot, const MaterialAssetDesc& material);
     void set_renderable_visible(EntityId entity_id, b8 visible);
     void remove_renderable(EntityId entity_id);
 

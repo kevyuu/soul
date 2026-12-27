@@ -1086,6 +1086,10 @@ namespace soul::gpu::impl
       });
     pass_node.execute(
       &registry, &render_compiler, &render_pass_begin_info, command_pools_, gpu_system_);
+    if (pipeline_flags.test(PipelineType::RASTER))
+    {
+      gpu_system_->destroy_framebuffer(render_pass_begin_info.framebuffer);
+    }
   }
 
   void RenderGraphExecution::run()

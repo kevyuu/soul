@@ -8,54 +8,57 @@
 #include "app/gui.h"
 #include "gpu/render_graph.h"
 #include "type.shared.hlsl"
-#include <imgui/imgui.h>
 
 #include <algorithm>
 
 namespace renderlab
 {
-  ViewportPanel::ViewportPanel(NotNull<EditorStore*> store)
-      : store_(store), gizmo_op_(soul::app::Gui::GizmoOp::TRANSLATE)
-  {
-  }
+  ViewportPanel::ViewportPanel(NotNull<EditorStore*> store) : store_(store) {}
 
   void ViewportPanel::on_gui_render(NotNull<app::Gui*> gui)
   {
-    if (gui->begin_window(
-          LABEL,
-          vec2f32{1900, 1040},
-          vec2f32(20, 40),
-          {
-            app::Gui::WindowFlag::NO_SCROLLBAR,
-          }))
+    const bool visible    = gui->begin_viewport(LABEL);
+    const auto available  = gui->get_content_region_avail();
+    const auto resolution = store_->render_scene_cref().get_viewport();
+    if (
+      visible && store_->ready() && available.x > 0 && available.y > 0 && resolution.x &&
+      resolution.y)
     {
-
-      gui->text(String::Format("FPS : {}", gui->get_frame_rate()).cview());
-
-      const vec2f32 window_size = gui->get_window_size();
-      const auto scene_viewport = store_->render_scene_cref().get_viewport();
-      f32 aspect_ratio          = f32(scene_viewport.x) / f32(scene_viewport.y);
-
-      const vec2f32 image_size = {
-        std::min<f32>(window_size.x, aspect_ratio * f32(window_size.y)),
-        std::min<f32>(window_size.y, f32(window_size.x) / aspect_ratio)};
-      const vec2f32 image_offset = (window_size - image_size) / 2.0f;
-
-      const gpu::TextureNodeID render_output = store_->get_render_output();
-      if (render_output.is_valid())
+      const auto origin        = gui->get_cursor_screen_pos();
+      const auto fit          = std::min(available.x / resolution.x, available.y / resolution.y);
+      const vec2f32 image_size = {resolution.x * fit, resolution.y * fit};
+      const auto image_pos    = origin + (available - image_size) * .5f;
+      const auto output       = store_->get_render_output();
+      if (output.is_valid())
       {
-        gui->set_cursor_pos(image_offset);
-        gui->image(store_->get_render_output(), image_size);
+        gui->set_cursor_screen_pos(image_pos);
+        gui->image(output, {image_size.x, image_size.y});
       }
 
-      const auto camera_id        = store_->world_cref().render_camera_entity_id();
-      const auto camera_model_mat = store_->world_cref().world_transform_cref(camera_id);
-      const auto camera_view_mat  = math::inverse(camera_model_mat);
-      const auto delta_time       = gui->get_delta_time();
-
-      if (gui->is_window_hovered())
+      auto selected = store_->get_selected_entity();
+      const bool manipulate =
+        output.is_valid() && !selected.is_null() && store_->world_cref().is_alive(selected);
+      auto world = manipulate ? store_->world_cref().world_transform_cref(selected) : mat4f32{};
+      const auto camera = store_->render_scene_cref().get_render_camera_data();
+      const auto input  = gui->viewport_tools(tools_,
+                                              image_pos,
+                                              image_size,
+                                              {f32(resolution.x), f32(resolution.y)},
+                                              camera.proj_view_mat_no_jitter,
+                                              manipulate ? &world : nullptr,
+                                              selected.to_underlying());
+      if (input.transformed)
       {
-        const auto mouse_uv_delta = gui->get_mouse_delta() / image_size;
+        store_->set_world_transform(selected, world);
+      }
+
+      const auto camera_id = store_->world_cref().render_camera_entity_id();
+
+      const auto delta_time = gui->get_delta_time();
+      if (input.navigate && store_->world_cref().is_alive(camera_id))
+      {
+        const auto camera_model_mat = store_->world_cref().world_transform_cref(camera_id);
+        const auto mouse_uv_delta   = gui->get_mouse_delta() / vec2f32(image_size.x, image_size.y);
         if (
           gui->is_key_down(app::KeyboardKey::LEFT_ALT) ||
           gui->is_key_down(app::KeyboardKey::RIGHT_ALT))
@@ -122,7 +125,7 @@ namespace renderlab
           if (gui->is_key_down(app::KeyboardKey::W))
           {
             camera_controller.zoom(1.0f * delta_time);
-          } else if (gui->is_key_down(app::KeyboardKey::S))
+          } else if (input.flying_backward)
           {
             camera_controller.zoom(-1.0f * delta_time);
           }
@@ -130,51 +133,7 @@ namespace renderlab
         }
       }
 
-      const auto selected_entity_id = store_->get_selected_entity();
-
-      if (!selected_entity_id.is_null())
-      {
-        const auto camera_data = store_->render_scene_cref().get_render_camera_data();
-
-        auto local_transform_mat =
-          store_->world_cref().local_transform_cref(selected_entity_id);
-
-        auto world_transform_mat =
-          store_->world_cref().world_transform_cref(selected_entity_id);
-        auto world_transform = math::into_transform(world_transform_mat);
-        auto clip_position =
-          math::mul(camera_data.proj_view_mat, vec4f32(world_transform.position, 1.0f));
-        clip_position /= clip_position.w;
-
-        const auto clip_delta        = gui->get_mouse_delta() * 2.0f / image_size;
-        const auto new_clip_position = clip_position.xyz() + vec3f32(clip_delta.xy(), 0);
-
-        // if (transform_mode_ == TransformMode::TRANSLATE)
-        // {
-        //   auto new_world_position =
-        //     math::mul(camera_data.inv_proj_view_mat, vec4f32(new_clip_position, 1));
-        //   new_world_position /= new_world_position.w;
-        //
-        //   store_->set_world_transform(
-        //     selected_entity_id,
-        //     math::compose_transform(
-        //       new_world_position.xyz(), world_transform.rotation, world_transform.scale));
-        // }
-      }
-
-      if (gui->is_key_pressed(soul::app::KeyboardKey::G))
-      {
-        transform_mode_ = TransformMode::TRANSLATE;
-        gizmo_op_       = app::Gui::GizmoOp::TRANSLATE;
-      } else if (gui->is_key_pressed(soul::app::KeyboardKey::R))
-      {
-        gizmo_op_ = app::Gui::GizmoOp::ROTATE;
-      } else if (gui->is_key_pressed(soul::app::KeyboardKey::S))
-      {
-        gizmo_op_ = app::Gui::GizmoOp::SCALE;
-      }
-
-      if (gui->is_key_pressed(soul::app::KeyboardKey::T))
+      if (input.navigate && gui->is_key_pressed(soul::app::KeyboardKey::T))
       {
         gui->open_popup("Add Entity"_str);
       }

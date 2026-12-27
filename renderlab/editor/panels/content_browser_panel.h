@@ -1,7 +1,7 @@
 #pragma once
 
 #include "core/comp_str.h"
-#include "editor/panel.h"
+#include "editor/panels/entity_property_panel.h"
 
 namespace renderlab
 {
@@ -10,7 +10,7 @@ namespace renderlab
   class ContentBrowserPanel : public EditorPanel
   {
   private:
-    NotNull<EditorStore*> store_;
+    EntityPropertyPanel properties_;
 
   public:
     static constexpr CompStr LABEL = "Entity Property"_str;

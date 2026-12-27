@@ -209,6 +209,21 @@ namespace soul
       return chunks_.size() * OBJECT_COUNT_PER_CHUNK;
     }
 
+    void for_each(auto&& visit) const
+    {
+      std::lock_guard guard(lock_);
+      for (u64 i = 0; i < capacity(); ++i)
+      {
+        const auto& metadata = metadata_cref(i);
+        if (metadata.is_occupied())
+        {
+          const T& value =
+            chunks_.template ref<0>(i / OBJECT_COUNT_PER_CHUNK)[i % OBJECT_COUNT_PER_CHUNK];
+          visit(RidT::Create(i, metadata.generation()), value);
+        }
+      }
+    }
+
     void clear()
     {
       if (size_ == 0)

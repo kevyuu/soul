@@ -16,7 +16,7 @@ A **Vulkan 1.3 rendering engine** and **C++23 systems foundation** built from sc
 - **Real-Time Hybrid Ray-Tracing Renderer (`RenderLab`)** featuring ray-traced shadows, RTAO, ray-traced reflections, SVGF-style spatio-temporal denoising, DDGI probe-based global illumination, TAA, and ACES tone mapping.
 - **Lock-Free Work-Stealing Job System** built around a Chase-Lev deque, cache-line-sized tasks, divide-and-conquer `parallel_for`, and per-thread scratch allocators.
 - **Rust-Inspired C++23 Core & Allocator Stack** compiled with exceptions and RTTI disabled (`/EHs-c- /GR-`), featuring `Option<T>`, `Result<T, E>`, `SoaVector`, `RobinTable`, `ChunkedSparsePool`, and composable debug/profiling allocator proxies.
-- **Tested & Instrumented** with 23 GoogleTest suites, 14 standalone Vulkan samples, AddressSanitizer presets, and Tracy/NVTX profiling integration.
+- **Tested & Instrumented** with GoogleTest suites, headless GUI checks, standalone Vulkan samples, AddressSanitizer presets, and Tracy/NVTX profiling integration.
 
 ---
 
@@ -145,8 +145,8 @@ Every container and subsystem accepts an explicit [`memory::Allocator`](soul/src
 | --- | --- |
 | [`soul/`](soul) | Core library (`core`, `math`, `memory`, `runtime`, `misc`), Vulkan 1.3 backend & RenderGraph (`gpu`), and windowing/ImGui layer (`app`). |
 | [`renderlab/`](renderlab) | Real-time hybrid ray-tracing renderer, modular render nodes, glTF async importer, demos (Sponza, Pica Pica), and docking ImGui editor. |
-| [`sample/`](sample) | 14 standalone Vulkan samples (triangle, indirect draw, MSAA, multithreaded rasterization, 2D/3D/cube textures, compute, ray tracing, ImGui). |
-| [`test/`](test) | 23 GoogleTest suites exercising containers, algebraic types, Robin Hood hashing, sparse pools, and `LoadBatch` using custom allocation/lifetime instrumentation ([`test/util.h`](test/util.h)). |
+| [`sample/`](sample) | Vulkan samples including [GUI Studio](sample/gui/gui_sample.cpp), a working example of the [Soul GUI API](soul/src/app/gui/README.md). |
+| [`test/`](test) | [Headless GUI tests](test/test_gui.cpp) and GoogleTest suites exercising containers, algebraic types, Robin Hood hashing, sparse pools, and `LoadBatch` using custom allocation/lifetime instrumentation ([`test/util.h`](test/util.h)). |
 | [`CODE_STYLE.md`](CODE_STYLE.md) | Engine conventions covering ownership, allocator discipline, RenderGraph pass design, and testing practices. |
 
 ---
@@ -190,6 +190,7 @@ and saves data under `$XDG_DATA_HOME/Renderlab` (default `~/.local/share/Renderl
 
 ```bash
 (cd out/build/linux-clang/sample/triangle && ./triangle_sample)
+(cd out/build/linux-clang/sample/gui && ./gui_sample)
 (cd out/build/linux-clang/renderlab && ./renderlab)
 ```
 

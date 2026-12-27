@@ -1,6 +1,7 @@
 #pragma once
 
 #include "core/comp_str.h"
+#include "editor/gui/materials.h"
 #include "editor/panel.h"
 
 namespace renderlab
@@ -11,6 +12,7 @@ namespace renderlab
   {
   private:
     NotNull<EditorStore*> store_;
+    gui::MaterialInspector materials_;
 
   public:
     static constexpr CompStr LABEL = "Entity Property"_str;

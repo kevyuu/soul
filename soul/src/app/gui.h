@@ -1,8 +1,14 @@
 #pragma once
 
+#include "app/gui/tools.h"
+#include "app/gui/types.h"
 #include "app/input_state.h"
 
+#include <memory>
+#include <type_traits>
+
 #include "core/comp_str.h"
+#include "core/flag_map.h"
 #include "core/floating_point.h"
 #include "core/string_view.h"
 #include "gpu/render_graph.h"
@@ -274,6 +280,147 @@ namespace soul::app
 
     using DockID = u32;
 
+    using SectionState   = widgets::SectionState;
+    using CoordinateKind = widgets::CoordinateKind;
+    using PieItem        = widgets::PieItem;
+    using PassTiming     = widgets::PassTiming;
+    using Workspace      = widgets::Workspace;
+    using SceneRow       = widgets::SceneRow;
+    using NodeKind       = widgets::NodeKind;
+    using TreeAction     = widgets::TreeAction;
+    using Command        = widgets::Command;
+    using Palette        = widgets::Palette;
+    using Activity       = widgets::Activity;
+    using ImageView      = widgets::ImageView;
+    using SearchPicker   = widgets::SearchState;
+
+    struct Choice
+    {
+      StringView label;
+      gpu::TextureID texture = gpu::TextureID::Null();
+      vec3f32 tint           = {1, 1, 1};
+      b8 sphere              = false;
+    };
+
+    class SceneTree
+    {
+      friend class Gui;
+      std::unique_ptr<widgets::SceneTree> state_;
+
+    public:
+      SceneTree();
+      ~SceneTree();
+    };
+
+    class Viewport
+    {
+      friend class Gui;
+      std::unique_ptr<widgets::ViewportTools> tools_;
+
+    public:
+      Viewport();
+      ~Viewport();
+      void reset();
+    };
+
+    struct ViewportInput
+    {
+      b8 navigate;
+      b8 flying_backward;
+      b8 transformed;
+    };
+
+    void apply_theme();
+    void dock_workspace(StringView id, const Workspace& windows, b8 reset = false);
+    auto section(StringView label,
+                 StringView glyph     = ""_str,
+                 SectionState initial = SectionState::COLLAPSED) -> b8;
+    auto property_label(StringView label, f32 min_field_em = 7.f) -> f32;
+    void property_text(StringView label, StringView value);
+    auto property(StringView label, NotNull<b8*> value) -> b8;
+    auto property(StringView label, NotNull<i32*> value) -> b8;
+    auto property(StringView label, NotNull<f32*> value) -> b8;
+    auto property(StringView label, NotNull<vec3i32*> value) -> b8;
+    auto property(StringView label, NotNull<vec3f32*> value) -> b8;
+    auto slider(StringView label, NotNull<i32*> value, i32 low, i32 high) -> b8;
+    auto slider(
+      StringView label, NotNull<f32*> value, f32 low, f32 high, CompStr format = "%.3f"_str) -> b8;
+    auto color_field(StringView label, NotNull<vec3f32*> rgb) -> b8;
+    auto direction(StringView label, NotNull<vec3f32*> value) -> b8;
+    auto icon_button(StringView glyph, f32 side) -> b8;
+    auto segments(StringView id, std::span<const char* const> labels, NotNull<i32*> selected) -> b8;
+    void timing_bars(std::span<const PassTiming> passes);
+    auto pie_menu(StringView id, std::span<const PieItem> items) -> i32;
+    auto dropdown(StringView label,
+                  NotNull<i32*> selected,
+                  std::span<const CompStr> names,
+                  f32 min_field_em = 7.f) -> b8;
+
+    template <ts_flag Enum>
+    auto dropdown(StringView label,
+                  NotNull<std::type_identity_t<Enum>*> selected,
+                  const FlagMap<Enum, CompStr>& names,
+                  f32 min_field_em = 7.f) -> b8
+    {
+      auto index = static_cast<i32>(*selected);
+      if (!dropdown(label, &index, {names.begin(), names.size()}, min_field_em))
+      {
+        return false;
+      }
+      *selected = static_cast<Enum>(index);
+      return true;
+    }
+
+    auto begin_dropdown(StringView label, StringView preview, f32 min_field_em = 7.f) -> b8;
+    auto begin_dropdown(StringView label, const Choice& preview, f32 min_field_em = 9.f) -> b8;
+    auto dropdown_option(StringView label, b8 selected) -> b8;
+    void end_dropdown();
+    auto search_results(SearchPicker& picker,
+                        std::span<const Choice> choices,
+                        NotNull<i32*> selected) -> b8;
+    auto search_picker(StringView label,
+                       SearchPicker& picker,
+                       std::span<const Choice> choices,
+                       NotNull<i32*> selected) -> b8;
+    auto coordinates(StringView label,
+                     NotNull<vec3f32*> xyz,
+                     CoordinateKind kind = CoordinateKind::POSITION) -> b8;
+    auto direction_sphere(StringView id, NotNull<vec3f32*> direction) -> b8;
+    auto transform_input(StringView id, NotNull<mat4f32*> matrix) -> b8;
+    auto light_direction_input(StringView label, NotNull<mat4f32*> world) -> b8;
+    auto scene_tree(StringView id,
+                    SceneTree& tree,
+                    std::span<const SceneRow> rows,
+                    i32 selected,
+                    b8 editable = true) -> TreeAction;
+    void reveal_selection(SceneTree& tree);
+    auto begin_viewport(StringView label) -> b8;
+    void viewport_options(Viewport& state);
+    auto viewport_tools(Viewport& state,
+                        vec2f32 origin,
+                        vec2f32 size,
+                        vec2f32 resolution,
+                        const mat4f32& view_projection,
+                        mat4f32* world = nullptr,
+                        u64 object_id  = 0) -> ViewportInput;
+    auto command_palette_requested() const -> b8;
+    auto command_palette_open() const -> b8;
+    auto command_palette(Palette& palette, b8 open, std::span<const Command> commands) -> i32;
+    auto activity_panel(Activity& activity, const char* status, f32 progress, b8 cancellable)
+      -> Activity::Action;
+    void image_interaction(ImageView& view, b8 compare);
+    void item_help(StringView heading, StringView detail, StringView shortcut = ""_str);
+    auto begin_tool_window(StringView label, NotNull<b8*> open, vec2f32 size) -> b8;
+    auto begin_item_popup(StringView id) -> b8;
+    auto menu_item(StringView label, StringView shortcut, b8 selected = false) -> b8;
+    void focus_window(const char* name);
+    auto get_font_size() const -> f32;
+    auto get_text_line_height_with_spacing() const -> f32;
+    auto small_button_right(StringView label) -> b8;
+    auto stored_int(StringView id) const -> i32;
+    void store_int(StringView id, i32 value);
+    auto texture_drop(const char* type, gpu::TextureID preview, NotNull<u64*> key) -> b8;
+
   private:
     struct Impl;
     Impl* impl_;
@@ -468,6 +615,8 @@ namespace soul::app
     void push_id(StringView id);
 
     void push_id(i32 id);
+
+    void push_id(u64 id);
 
     void pop_id();
 
@@ -816,6 +965,10 @@ namespace soul::app
       GizmoOp op,
       GizmoMode mode,
       NotNull<mat4f32*> transform_matrix) -> b8;
+
+    void draw_line(vec2f32 start, vec2f32 end, vec4f32 color, f32 thickness = 1.f);
+    void fill_quad(vec2f32 a, vec2f32 b, vec2f32 c, vec2f32 d, vec4f32 color);
+    void fill_vertical_gradient(vec2f32 min, vec2f32 max, vec4f32 top, vec4f32 bottom);
 
     void draw_grid(
       const mat4f32& view,
