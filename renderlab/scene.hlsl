@@ -117,7 +117,7 @@ struct GPUScene
       SamplerState metallic_roughness_sampler = get_linear_repeat_sampler();
       metallic_roughness =
         metallic_roughness *
-        metallic_roughness_texture.SampleLevel(metallic_roughness_sampler, tex_coord, 0).xy;
+        metallic_roughness_texture.SampleLevel(metallic_roughness_sampler, tex_coord, 0).bg;
     }
 
     vec3f32 normal = normalize(tbn_matrix._m02_m12_m22);
@@ -168,7 +168,7 @@ struct GPUScene
       SamplerState metallic_roughness_sampler = get_linear_repeat_sampler();
       metallic_roughness =
         metallic_roughness *
-        metallic_roughness_texture.Sample(metallic_roughness_sampler, tex_coord).xy;
+        metallic_roughness_texture.Sample(metallic_roughness_sampler, tex_coord).bg;
     }
 
     vec3f32 normal = tbn_matrix._m02_m12_m22;
