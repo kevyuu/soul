@@ -334,6 +334,11 @@ namespace renderlab
         ShadowNode::GBUFFER_DEPTH_INPUT);
       render_pipeline.add_texture_edge(
         gbuffer_node_name,
+        GBufferGenerateNode::GBUFFER_LINEAR_Z,
+        shadow_node_name,
+        ShadowNode::GBUFFER_LINEAR_Z_INPUT);
+      render_pipeline.add_texture_edge(
+        gbuffer_node_name,
         GBufferGenerateNode::PREV_GBUFFER_NORMAL_ROUGHNESS,
         shadow_node_name,
         ShadowNode::PREV_GBUFFER_NORMAL_ROUGHNESS_INPUT);
@@ -425,6 +430,11 @@ namespace renderlab
         GBufferGenerateNode::GBUFFER_DEPTH,
         rt_reflection_node_name,
         RtReflectionNode::GBUFFER_DEPTH_INPUT);
+      render_pipeline.add_texture_edge(
+        gbuffer_node_name,
+        GBufferGenerateNode::GBUFFER_LINEAR_Z,
+        rt_reflection_node_name,
+        RtReflectionNode::GBUFFER_LINEAR_Z_INPUT);
       render_pipeline.add_texture_edge(
         gbuffer_node_name,
         GBufferGenerateNode::PREV_GBUFFER_NORMAL_ROUGHNESS,

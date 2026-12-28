@@ -53,6 +53,7 @@ namespace renderlab
     static constexpr auto GBUFFER_MOTION_CURVE_INPUT          = "motion_curve"_str;
     static constexpr auto GBUFFER_MESHID_INPUT                = "meshid"_str;
     static constexpr auto GBUFFER_DEPTH_INPUT                 = "depth"_str;
+    static constexpr auto GBUFFER_LINEAR_Z_INPUT              = "linear_z"_str;
 
     static constexpr auto OUTPUT                       = "output"_str;
     static constexpr auto RAY_TRACE_OUTPUT             = "ray_trace_output"_str;
@@ -70,6 +71,7 @@ namespace renderlab
       RenderNodeField::Texture2D(GBUFFER_MOTION_CURVE_INPUT),
       RenderNodeField::Texture2D(GBUFFER_MESHID_INPUT),
       RenderNodeField::Texture2D(GBUFFER_DEPTH_INPUT),
+      RenderNodeField::Texture2D(GBUFFER_LINEAR_Z_INPUT),
     };
 
     static constexpr auto OUTPUT_FIELDS = Array{

@@ -361,7 +361,7 @@ namespace renderlab
       gpu::TextureNodeID input_texture;
 
       gpu::TextureNodeID gbuffer_normal_roughness;
-      gpu::TextureNodeID gbuffer_depth;
+      gpu::TextureNodeID gbuffer_linear_z;
 
       gpu::BufferNodeID filter_dispatch_arg_buffer;
       gpu::BufferNodeID filter_coords_buffer;
@@ -383,7 +383,7 @@ namespace renderlab
 
         parameter.gbuffer_normal_roughness =
           builder.add_srv(inputs.textures[GBUFFER_NORMAL_ROUGHNESS_INPUT]);
-        parameter.gbuffer_depth = builder.add_srv(inputs.textures[GBUFFER_DEPTH_INPUT]);
+        parameter.gbuffer_linear_z = builder.add_srv(inputs.textures[GBUFFER_LINEAR_Z_INPUT]);
 
         parameter.filter_dispatch_arg_buffer =
           builder.add_indirect_command_buffer(filter_dispatch_arg_buffer_node);
@@ -415,7 +415,7 @@ namespace renderlab
           .filter_coords_buffer     = registry.get_gpu_address(parameter.filter_coords_buffer),
           .color_texture            = registry.get_srv_handle(parameter.input_texture),
           .gbuffer_normal_roughness = registry.get_srv_handle(parameter.gbuffer_normal_roughness),
-          .gbuffer_depth            = registry.get_srv_handle(parameter.gbuffer_depth),
+          .gbuffer_linear_z         = registry.get_srv_handle(parameter.gbuffer_linear_z),
           .radius                   = radius,
           .step_size                = (1 << filter_i),
           .phi_color                = phi_color,

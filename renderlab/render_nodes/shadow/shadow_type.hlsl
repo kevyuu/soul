@@ -70,7 +70,7 @@ struct FilterTilePC
   soulsl::ReadPtr<vec2u32> filter_coords_buffer;
   soulsl::Texture2DHandle<vec4f32> visibility_texture;
   soulsl::Texture2DHandle<vec4f32> gbuffer_normal_roughness;
-  soulsl::Texture2DHandle<vec4f32> gbuffer_depth;
+  soulsl::Texture2DHandle<vec4f32> gbuffer_linear_z;
 
   i32 radius;
   i32 step_size;

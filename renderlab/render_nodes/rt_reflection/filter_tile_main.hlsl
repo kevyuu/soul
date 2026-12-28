@@ -37,9 +37,9 @@ f32 compute_variance_center(vec2i32 texel_coord, Texture2D color_texture)
 
   let color_texture = *push_constant.color_texture.get();
   let gbuffer_normal_roughness = *push_constant.gbuffer_normal_roughness.get();
-  let gbuffer_depth = *push_constant.gbuffer_depth.get();
+  let gbuffer_linear_z = *push_constant.gbuffer_linear_z.get();
 
-  let size = vec2i32(get_texture_dimension(gbuffer_depth));
+  let size = vec2i32(get_texture_dimension(gbuffer_linear_z));
   let texel_coord =
     push_constant.filter_coords_buffer[sv.group_id.x] +
     vec2u32(sv.local_id.xy);
@@ -51,9 +51,9 @@ f32 compute_variance_center(vec2i32 texel_coord, Texture2D color_texture)
   let center_color_luma = luminance(center_color.xyz);
 
   let center_normal = gbuffer_normal_roughness.Load(load_coord).xyz * 2.0f - 1.0f;
-  let center_depth = gbuffer_depth.Load(load_coord).r;
+  let center_linear_z = gbuffer_linear_z.Load(load_coord).rg;
 
-  if (center_depth < 0)
+  if (center_linear_z.x < 0.0f)
   {
     output_texture[texel_coord] = center_color;
     return;
@@ -65,6 +65,8 @@ f32 compute_variance_center(vec2i32 texel_coord, Texture2D color_texture)
   // variance for direct and indirect, filtered using 3x3 gaussin blur
   let variance = compute_variance_center(texel_coord, color_texture);
   let phi_color = push_constant.phi_color * sqrt(max(0.0, eps_variance + variance));
+  let phi_depth =
+    push_constant.sigma_depth * max(center_linear_z.y, 1e-8f) * f32(push_constant.step_size);
 
   // explicitly store/accumulate center pixel with weight 1 to prevent issues
   // with the edge-stopping functions
@@ -86,13 +88,13 @@ f32 compute_variance_center(vec2i32 texel_coord, Texture2D color_texture)
         let sample_color_luma = luminance(sample_color.xyz);
 
         let sample_normal = gbuffer_normal_roughness.Load(sample_load_coord).xyz * 2.0f - 1.0f;
-        let sample_depth = gbuffer_depth.Load(sample_load_coord).r;
+        let sample_linear_z = gbuffer_linear_z.Load(sample_load_coord).r;
 
         // compute the edge-stopping functions
         let edge_stopping_weight = compute_edge_stopping_weight(
-          center_depth,
-          sample_depth,
-          push_constant.sigma_depth,
+          center_linear_z.x,
+          sample_linear_z,
+          phi_depth * length(vec2f32(xx, yy)),
           center_normal,
           sample_normal,
           push_constant.phi_normal,

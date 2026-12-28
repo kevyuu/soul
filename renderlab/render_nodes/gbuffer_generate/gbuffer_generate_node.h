@@ -44,6 +44,7 @@ namespace renderlab
     static constexpr auto GBUFFER_MOTION_CURVE     = "gbuffer_motion_curve"_str;
     static constexpr auto GBUFFER_MESHID           = "gbuffer_mesh_id"_str;
     static constexpr auto GBUFFER_DEPTH            = "gbuffer_depth"_str;
+    static constexpr auto GBUFFER_LINEAR_Z         = "gbuffer_linear_z"_str;
 
     static constexpr auto OUTPUT_FIELDS = Array{
       RenderNodeField::Texture2D(PREV_GBUFFER_NORMAL_ROUGHNESS),
@@ -57,6 +58,7 @@ namespace renderlab
       RenderNodeField::Texture2D(GBUFFER_MOTION_CURVE),
       RenderNodeField::Texture2D(GBUFFER_MESHID),
       RenderNodeField::Texture2D(GBUFFER_DEPTH),
+      RenderNodeField::Texture2D(GBUFFER_LINEAR_Z),
     };
 
     explicit GBufferGenerateNode(NotNull<gpu::System*> gpu_system);

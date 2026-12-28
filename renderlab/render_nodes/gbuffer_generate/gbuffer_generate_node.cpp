@@ -87,6 +87,13 @@ namespace renderlab
         "GBuffer Emissive"_str,
         gpu::RGTextureDesc::create_d2(gpu::TextureFormat::RGBA16F, 1, viewport)),
     };
+    const gpu::RGColorAttachmentDesc linear_z_texture = {
+      .node_id = render_graph->create_texture(
+        "GBuffer Linear Z"_str,
+        gpu::RGTextureDesc::create_d2(gpu::TextureFormat::RG32F, 1, viewport)),
+      .clear       = true,
+      .clear_value = gpu::ClearValue(vec4f32(-1.0f, 0.0f, 0.0f, 0.0f), 1.0f, 0),
+    };
 
     auto clear_value                                              = gpu::ClearValue();
     clear_value.depth_stencil.depth                               = 1.0f;
@@ -98,12 +105,13 @@ namespace renderlab
 
     gpu::RGRenderTargetDesc render_target_desc;
     render_target_desc.dimension = viewport;
-    render_target_desc.color_attachments.reserve(5);
+    render_target_desc.color_attachments.reserve(6);
     render_target_desc.color_attachments.push_back(albedo_metal_texture);
     render_target_desc.color_attachments.push_back(normal_roughness_texture);
     render_target_desc.color_attachments.push_back(motion_curve_texture);
     render_target_desc.color_attachments.push_back(mesh_id_texture);
     render_target_desc.color_attachments.push_back(emissive_texture);
+    render_target_desc.color_attachments.push_back(linear_z_texture);
     render_target_desc.depth_stencil_attachment = depth_attachment_desc;
 
     const auto& pass = render_graph->add_raster_pass<Parameter>(
@@ -130,7 +138,7 @@ namespace renderlab
               .height = static_cast<float>(viewport.y),
             },
           .scissor                = {.extent = viewport},
-          .color_attachment_count = 5,
+          .color_attachment_count = 6,
           .depth_stencil_attachment =
             {
               .depth_test_enable  = true,
@@ -160,6 +168,7 @@ namespace renderlab
     outputs.textures.insert(String(GBUFFER_MOTION_CURVE), pass.get_color_attachment_node_id(2));
     outputs.textures.insert(String(GBUFFER_MESHID), pass.get_color_attachment_node_id(3));
     outputs.textures.insert(String(GBUFFER_EMISSIVE), pass.get_color_attachment_node_id(4));
+    outputs.textures.insert(String(GBUFFER_LINEAR_Z), pass.get_color_attachment_node_id(5));
     outputs.scene_depth = pass.get_depth_stencil_attachment_node_id();
     outputs.textures.insert(String(GBUFFER_DEPTH), outputs.scene_depth);
 
@@ -225,7 +234,7 @@ namespace renderlab
         "normal_rougness_gbuffers"_str,
         gpu::TextureDesc::d2(
 
-          gpu::TextureFormat::RGBA8,
+          gpu::TextureFormat::RGBA16F,
           1,
           {
             gpu::TextureUsage::COLOR_ATTACHMENT,

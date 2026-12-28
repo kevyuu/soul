@@ -59,6 +59,7 @@ struct PSOutput
   [[vk::location(2)]] vec3f32 motion_curve : SV_Target2;
   [[vk::location(3)]] u32 mesh_index : SV_Target3;
   [[vk::location(4)]] vec3f32 emissive : SV_TARGET4;
+  [[vk::location(5)]] vec2f32 linear_z : SV_Target5;
 };
 
 vec2f32 compute_motion_vector(
@@ -101,13 +102,16 @@ f32 compute_curvature(vec3f32 normal)
     input.cs_position,
     scene.prev_camera_data.jitter,
     scene.camera_data.jitter);
+  let linear_z = input.cs_position.w;
+  let linear_z_dz = max(abs(ddx(linear_z)), abs(ddy(linear_z)));
 
   var output : PSOutput;
   output.albedo_metal = vec4f32(material_instance.albedo.xyz, material_instance.metallic);
   output.normal_roughness =
     vec4f32(material_instance.normal * 0.5 + 0.5, material_instance.roughness);
   output.motion_curve = vec3f32(motion_vector, compute_curvature(input.tbn_matrix._m02_m12_m22));
-  output.mesh_index   = instance.mesh_id;
-  output.emissive = vec3f32(material_instance.emissive);
+  output.mesh_index   = input.instance_id;
+  output.emissive     = vec3f32(material_instance.emissive);
+  output.linear_z     = vec2f32(linear_z, linear_z_dz);
   return output;
 }
