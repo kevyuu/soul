@@ -96,7 +96,7 @@ vec2f32 virtual_point_reprojection(
   mat4f32 inv_proj_view,
   mat4f32 prev_proj_view)
 {
-  let tex_coord = current_coord / vec2f32(size);
+  let tex_coord = (vec2f32(current_coord) + 0.5f) / vec2f32(size);
   let ray_origin = world_position_from_depth(tex_coord, depth, inv_proj_view);
 
   var camera_ray = ray_origin - cam_pos.xyz;
@@ -112,7 +112,7 @@ vec2f32 virtual_point_reprojection(
 
   reprojected_parallax_hit_point.xy /= reprojected_parallax_hit_point.w;
 
-  return (reprojected_parallax_hit_point.xy * 0.5f + 0.5f) * vec2f32(size);
+  return (reprojected_parallax_hit_point.xy * 0.5f + 0.5f) * vec2f32(size) - 0.5f;
 }
 
 // ------------------------------------------------------------------------
