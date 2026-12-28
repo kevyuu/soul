@@ -247,8 +247,13 @@ namespace soul::gpu::impl
 
     auto join(const ResourceCacheState& other) -> void
     {
+      SOUL_ASSERT(0, queue_owner == other.queue_owner);
+
       unavailable_pipeline_stages |= other.unavailable_pipeline_stages;
       unavailable_accesses |= other.unavailable_accesses;
+
+      sync_stages &= other.sync_stages;
+
       for (const auto stage_flag : FlagIter<PipelineStage>())
       {
         visible_access_matrix[stage_flag] &= other.visible_access_matrix[stage_flag];

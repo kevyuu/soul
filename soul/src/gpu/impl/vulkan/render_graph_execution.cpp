@@ -99,9 +99,10 @@ namespace soul::gpu::impl
       view_index_range,
       [pass_id, texture_info](SubresourceIndex view_index)
       {
+        SOUL_ASSERT(0, view_index.get_level() < texture_info->mip_levels);
+        SOUL_ASSERT(0, view_index.get_layer() < texture_info->layers);
         texture_info->get_view(view_index)->passes.push_back(pass_id);
       });
-    SOUL_ASSERT(0, !texture_info->view->passes.empty());
   };
 
   void update_resource_info(
@@ -176,7 +177,7 @@ namespace soul::gpu::impl
     const PassNodeID dst_node_id,
     const DependencyType dependency_type)
   {
-    if (src_node_id.is_null() || dst_node_id.is_null())
+    if (src_node_id.is_null() || dst_node_id.is_null() || src_node_id == dst_node_id)
     {
       return;
     }
@@ -221,40 +222,18 @@ namespace soul::gpu::impl
     SOUL_ASSERT_MAIN_THREAD();
     SOUL_PROFILE_ZONE_WITH_NAME("Render Graph Execution Init");
 
-    SOUL_LOG_RG_EXEC("Resource Node Info :");
-    SOUL_LOG_RG_EXEC("=========================================");
     for (u32 resource_i = 0; resource_i < render_graph_->get_resource_nodes().size(); resource_i++)
     {
       const auto& resource_node = render_graph_->get_resource_nodes()[resource_i];
-      SOUL_LOG_RG_EXEC("- {}", resource_i);
-      if (resource_node.writer.is_valid())
-      {
-        SOUL_LOG_RG_EXEC(
-          ">> >> Writer : {}",
-          render_graph_->get_pass_nodes()[resource_node.writer.id]->get_name());
-      } else
-      {
-        SOUL_LOG_RG_EXEC(">> >> Writer : None");
-      }
-      SOUL_LOG_RG_EXEC(">> >> Reader :");
       for (const auto reader_pass_node_id : resource_node.readers)
       {
         SOUL_ASSERT(0, reader_pass_node_id.is_valid(), "Must be valid pass node");
-        SOUL_LOG_RG_EXEC(
-          "---- {}", render_graph_->get_pass_nodes()[reader_pass_node_id.id]->get_name());
       }
     }
 
-    SOUL_LOG_RG_EXEC(">> Dependency Level");
-    SOUL_LOG_RG_EXEC("=========================================");
     for (u32 pass_i = 0; pass_i < render_graph_->get_pass_nodes().size(); pass_i++)
     {
       const auto pass_node_id = PassNodeID(pass_i);
-      SOUL_LOG_RG_EXEC(
-        "- {} : {}",
-        render_graph_->get_pass_nodes()[pass_i]->get_name(),
-        pass_dependency_graph_.get_dependency_level(pass_node_id));
-      SOUL_LOG_RG_EXEC(">> >> Dependencies :");
       for (const auto dependency_node_id : pass_dependency_graph_.get_dependencies(pass_node_id))
       {
         SOUL_LOG_RG_EXEC(
@@ -666,6 +645,7 @@ namespace soul::gpu::impl
         .format       = rg_texture.format,
         .extent       = rg_texture.extent,
         .mip_levels   = rg_texture.mip_levels,
+        .layer_count  = rg_texture.layer_count,
         .sample_count = rg_texture.sample_count,
         .usage_flags  = texture_info.usage_flags,
         .queue_flags  = texture_info.queue_flags,
@@ -1326,7 +1306,7 @@ namespace soul::gpu::impl
           unavailable_accesses.none())
         {
           view_info.cache_state.commit_access(
-            queue_owner, barrier.stage_flags, barrier.access_flags);
+            current_queue_type, barrier.stage_flags, barrier.access_flags);
           continue;
         }
 
@@ -1427,7 +1407,7 @@ namespace soul::gpu::impl
         }
 
         view_info.layout = barrier.layout;
-        view_info.cache_state.commit_access(queue_owner, barrier.stage_flags, barrier.access_flags);
+        view_info.cache_state.commit_access(current_queue_type, barrier.stage_flags, barrier.access_flags);
       }
 
       if (!semaphore_layout_barriers.empty())

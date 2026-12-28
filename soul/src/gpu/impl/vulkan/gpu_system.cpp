@@ -1279,27 +1279,28 @@ namespace soul::gpu
   {
     auto& texture = texture_ref(texture_id);
     SOUL_ASSERT(0, level < texture.desc.mip_levels);
-
     SOUL_ASSERT(0, layer < texture.desc.layer_count);
 
-    if (texture.desc.mip_levels == 1)
+    const auto view_count = texture.desc.get_view_count();
+    if (view_count == 1)
     {
       return texture.view;
     }
     if (texture.views == nullptr)
     {
-      const auto view_count = texture.desc.get_view_count();
       texture.views = _db.cpu_allocator.allocate_array<TextureView>(view_count);
       std::fill_n(texture.views, view_count, TextureView());
     }
-    const usize view_idx = layer * texture.desc.mip_levels + level;
-    if (texture.views[view_idx].vk_handle == VK_NULL_HANDLE)
+    const usize view_idx      = layer * texture.desc.mip_levels + level;
+    TextureView& texture_view = texture.views[view_idx];
+    if (texture_view.vk_handle == VK_NULL_HANDLE)
     {
-      TextureView& texture_view                   = texture.views[view_idx];
       const VkImageViewCreateInfo image_view_info = {
         .sType      = VK_STRUCTURE_TYPE_IMAGE_VIEW_CREATE_INFO,
         .image      = texture.vk_handle,
-        .viewType   = vk_cast_to_image_view_type(texture.desc.type),
+        .viewType   = texture.desc.type == TextureType::CUBE
+                        ? VK_IMAGE_VIEW_TYPE_2D
+                        : vk_cast_to_image_view_type(texture.desc.type),
         .format     = vk_cast(texture.desc.format),
         .components = {},
         .subresourceRange =
@@ -1319,7 +1320,7 @@ namespace soul::gpu
           _db.descriptor_allocator.create_storage_image_descriptor(texture_view.vk_handle);
       }
     }
-    return texture.views[view_idx];
+    return texture_view;
   }
 
   auto System::get_texture_view(

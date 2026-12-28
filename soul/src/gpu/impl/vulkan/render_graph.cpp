@@ -51,6 +51,7 @@ namespace soul::gpu
       .format       = desc.format,
       .extent       = desc.extent,
       .mip_levels   = desc.mip_levels,
+      .layer_count  = desc.layer_count,
       .sample_count = desc.sample_count,
       .clear        = desc.clear,
       .clear_value  = desc.clear_value,

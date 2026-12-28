@@ -594,9 +594,10 @@ namespace soul::gpu
     class ConstIterator
     {
     private:
-      u16 mip_     = 0;
-      u16 layer_   = 1;
-      u16 mip_end_ = 1;
+      u16 mip_       = 0;
+      u16 layer_     = 1;
+      u16 mip_begin_ = 0;
+      u16 mip_end_   = 1;
 
     public:
       using pointer_type      = SubresourceIndex*;
@@ -607,7 +608,7 @@ namespace soul::gpu
       ConstIterator() noexcept = default;
 
       ConstIterator(const u16 mip, const u16 layer, const u16 mip_end) noexcept
-          : mip_(mip), layer_(layer), mip_end_(mip_end)
+          : mip_(mip), layer_(layer), mip_begin_(mip), mip_end_(mip_end)
       {
       }
 
@@ -622,7 +623,7 @@ namespace soul::gpu
         mip_ += 1;
         if (mip_ == mip_end_)
         {
-          mip_ = 0;
+          mip_ = mip_begin_;
           layer_ += 1;
         }
         return *this;
