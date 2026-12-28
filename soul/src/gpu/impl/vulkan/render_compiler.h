@@ -9,6 +9,8 @@ namespace soul::gpu
 {
 
   class System;
+  class Dlss;
+  struct DlssInputs;
   struct RenderCommand;
   struct RenderCommandDraw;
   struct RenderCommandDrawIndex;
@@ -52,6 +54,7 @@ namespace soul::gpu::impl
     auto execute_secondary_command_buffers(
       u32 count, const SecondaryCommandBuffer* secondary_command_buffers) -> void;
 
+    auto evaluate_dlss(Dlss& dlss, const DlssInputs& inputs) -> b8;
     void compile_command(const RenderCommand& command);
     void compile_command(const RenderCommandDraw& command);
     void compile_command(const RenderCommandDrawIndex& command);

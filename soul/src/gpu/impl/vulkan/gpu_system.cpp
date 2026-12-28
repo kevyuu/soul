@@ -26,6 +26,8 @@
 #include <volk.h>
 #include <vk_mem_alloc.h>
 
+#include "gpu/impl/vulkan/dlss.h"
+
 #include "core/compiler.h"
 #include "core/log.h"
 #include "core/panic_format.h"
@@ -467,7 +469,7 @@ namespace soul::gpu
     SOUL_VK_CHECK(volkInitialize(), "Volk initialization fail!");
     SOUL_LOG_INFO("Volk initialization sucessful");
 
-    auto create_instance = []() -> VkInstance
+    auto create_instance = [this, &config]() -> VkInstance
     {
       const VkApplicationInfo app_info = {
         .sType              = VK_STRUCTURE_TYPE_APPLICATION_INFO,
@@ -489,7 +491,7 @@ namespace soul::gpu
       std::vector<const char*> instance_extensions(extensions, extensions + extension_count);
       instance_extensions.push_back(VK_EXT_DEBUG_UTILS_EXTENSION_NAME);
 #else
-      static constexpr const char* instance_extensions[] = {
+      std::vector<const char*> instance_extensions = {
         VK_KHR_SURFACE_EXTENSION_NAME,
 #if defined(SOUL_OS_WINDOWS)
         "VK_KHR_win32_surface",
@@ -543,6 +545,8 @@ namespace soul::gpu
       constexpr u32 required_layers_count                 = 0;
       static constexpr const char* const* REQUIRED_LAYERS = nullptr;
 #endif
+
+      dlss_extensions_enabled_ = config.enable_dlss && add_dlss_extensions(instance_extensions);
 
       const VkInstanceCreateInfo instance_create_info = {
         .sType                   = VK_STRUCTURE_TYPE_INSTANCE_CREATE_INFO,
@@ -862,7 +866,7 @@ namespace soul::gpu
     _db.queue_family_indices = pick_physical_device(&_db);
 
     auto create_device_and_queue =
-      [](VkPhysicalDevice physicalDevice, FlagMap<QueueType, u32>& queue_family_indices)
+      [this](VkPhysicalDevice physicalDevice, FlagMap<QueueType, u32>& queue_family_indices)
       -> std::tuple<VkDevice, FlagMap<QueueType, u32>>
     {
       SOUL_LOG_INFO("Creating vulkan logical device");
@@ -980,13 +984,20 @@ namespace soul::gpu
         .features = device_features,
       };
 
+      std::vector<const char*> extensions(
+        DEVICE_REQUIRED_EXTENSIONS, DEVICE_REQUIRED_EXTENSIONS + DEVICE_REQUIRED_EXTENSION_COUNT);
+      if (dlss_extensions_enabled_)
+      {
+        dlss_extensions_enabled_ = add_dlss_extensions(extensions, _db.instance, physicalDevice);
+      }
+
       const VkDeviceCreateInfo device_create_info = {
         .sType                   = VK_STRUCTURE_TYPE_DEVICE_CREATE_INFO,
         .pNext                   = &device_features2,
         .queueCreateInfoCount    = queue_create_info_count,
         .pQueueCreateInfos       = queue_create_info,
-        .enabledExtensionCount   = DEVICE_REQUIRED_EXTENSION_COUNT,
-        .ppEnabledExtensionNames = DEVICE_REQUIRED_EXTENSIONS,
+        .enabledExtensionCount   = cast<u32>(extensions.size()),
+        .ppEnabledExtensionNames = extensions.data(),
         .pEnabledFeatures        = nullptr,
       };
 

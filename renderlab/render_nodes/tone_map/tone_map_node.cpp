@@ -36,7 +36,8 @@ namespace renderlab
       gpu::BufferNodeID scene_buffer;
     };
 
-    const auto viewport = scene.get_viewport();
+    const auto viewport = render_graph->get_texture_desc(
+      inputs.textures[INPUT], *gpu_system_).extent.xy();
 
     const gpu::TextureNodeID output_texture = render_graph->create_texture(
       "Tone Map Output Texture"_str,

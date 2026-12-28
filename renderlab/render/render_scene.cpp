@@ -41,7 +41,8 @@ namespace renderlab
           "Index MegaBuffer"_str,
           {gpu::BufferUsage::INDEX, gpu::BufferUsage::STORAGE, gpu::BufferUsage::AS_BUILD_INPUT},
           {gpu::QueueType::GRAPHIC, gpu::QueueType::COMPUTE},
-          100000)
+          100000),
+        dlss_(gpu_system)
   {
     for (i32 i = 0; i < jitter_samples_.size(); ++i)
     {
@@ -349,7 +350,7 @@ namespace renderlab
 
   void RenderScene::set_viewport(vec2u32 viewport)
   {
-    viewport_ = viewport;
+    display_size_ = viewport;
   }
 
   auto RenderScene::upload_environment(vec2u32 dimension, const byte* pixels) -> gpu::TextureID
@@ -407,9 +408,10 @@ namespace renderlab
 
   auto RenderScene::compute_camera_data() const -> GPUCameraData
   {
+    const auto phase_count = all(viewport_ == display_size_) ? 16u : jitter_samples_.size();
     const vec2f32 current_jitter =
-      render_setting_.enable_jitter
-        ? jitter_samples_[render_data_.num_frames % jitter_samples_.size()] /
+      (render_setting_.enable_jitter || dlss_.active())
+        ? jitter_samples_[render_data_.num_frames % phase_count] /
             vec2f32(f32(viewport_.x), f32(viewport_.y)) * 0.5f
         : vec2f32(0.0f, 0.0f);
 
@@ -1206,6 +1208,7 @@ namespace renderlab
           .light_count           = render_data_.light_instances.size(),
           .light_instance_buffer =
             gpu_system_->get_ssbo_descriptor_id(render_data_.light_instance_buffer),
+          .history_valid = history_valid_,
         };
 
         const auto region_copy = gpu::BufferRegionCopy{
@@ -1225,7 +1228,10 @@ namespace renderlab
 
   void RenderScene::prepare_frame(NotNull<gpu::RenderGraph*> render_graph)
   {
-    if (render_data_.num_frames == 0)
+    const auto previous_viewport = viewport_;
+    viewport_                    = dlss_.prepare(display_size_);
+    history_valid_               = render_data_.num_frames != 0 && all(previous_viewport == viewport_);
+    if (!history_valid_)
     {
       render_data_.prev_camera_data = compute_camera_data();
     } else

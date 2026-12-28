@@ -45,7 +45,7 @@ vec2f32 next_sample(vec2i32 coord)
   Texture2D normal_roughness_texture = get_texture_2d(push_constant.normal_roughness_texture);
 
   const vec2i32 texel_coord = sv.global_id.xy;
-  const vec2f32 uv          = texel_coord_to_uv(texel_coord, vec2u32(1920, 1080));
+  const vec2f32 uv          = texel_coord_to_uv(texel_coord, get_texture_dimension(depth_texture));
   const vec3i32 load_index  = uint3(texel_coord, 0);
 
   const vec4f32 normal_roughness  = normal_roughness_texture.Load(load_index);

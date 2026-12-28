@@ -7,6 +7,7 @@
 #include "core/string_view.h"
 #include "core/vector.h"
 #include "gpu/render_graph.h"
+#include "gpu/dlss.h"
 #include "gpu/render_graph_registry.h"
 #include "gpu/type.h"
 #include "math/aabb.h"
@@ -193,8 +194,11 @@ namespace renderlab
     b8 scene_aabb_dirty_ = true;
 
     RenderCameraDesc camera_desc_;
-    Array<vec2f32, 16> jitter_samples_;
-    vec2u32 viewport_ = {1920, 1080};
+    Array<vec2f32, 32> jitter_samples_;
+    vec2u32 display_size_ = {1920, 1080};
+    vec2u32 viewport_     = display_size_;
+    gpu::Dlss dlss_;
+    b8 history_valid_ = false;
     EnvMap env_map_;
     RenderSetting render_setting_ = {};
 
@@ -271,6 +275,9 @@ namespace renderlab
       NotNull<gpu::RasterCommandList*> command_list) const;
 
     [[nodiscard]] auto render_data_cref() const -> const RenderData& { return render_data_; }
+    auto dlss() -> gpu::Dlss& { return dlss_; }
+    auto dlss() const -> const gpu::Dlss& { return dlss_; }
+    [[nodiscard]] auto get_display_size() const -> vec2u32 { return display_size_; }
     [[nodiscard]] auto get_viewport() const -> vec2u32 { return viewport_; }
     [[nodiscard]] auto get_scene_aabb() const -> math::AABB { return render_data_.scene_aabb; }
     [[nodiscard]] auto get_frame_index() const -> usize { return render_data_.num_frames; }

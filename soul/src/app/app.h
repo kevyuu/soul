@@ -51,7 +51,7 @@ namespace soul::app
     CpuTimer cpu_timer_;
 
   public:
-    explicit App(StringView name);
+    explicit App(StringView name, b8 enable_dlss = false);
 
     App(const App&) = delete;
 

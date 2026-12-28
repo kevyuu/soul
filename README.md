@@ -217,3 +217,29 @@ cmake --build out/build/x64-Release-Clang --target renderlab
 cmake --build out/build/x64-Debug-MSVC
 ctest --test-dir out/build/x64-Debug-MSVC --output-on-failure
 ```
+
+### Enable DLSS Super Resolution and DLAA on Windows x64
+
+Set `SOUL_DLSS_SDK` to the [NVIDIA DLSS SDK](https://github.com/NVIDIA/DLSS) root
+when configuring CMake. These commands use SDK v310.9.16 and the static MSVC runtime.
+
+```powershell
+git clone --depth 1 --branch v310.9.16 --filter=blob:none --sparse https://github.com/NVIDIA/DLSS.git out/ngx
+git -C out/ngx sparse-checkout set --no-cone '/include/' '/lib/Windows_x86_64/x64/nvsdk_ngx_s*.lib' '/lib/Windows_x86_64/rel/nvngx_dlss.dll' '/LICENSE.txt'
+cmake --preset x64-Release-MSVC -DSOUL_DLSS_SDK="$PWD/out/ngx"
+cmake --build out/build/x64-Release-MSVC --target renderlab
+```
+
+CMake copies `nvngx_dlss.dll` next to the executable. Launch RenderLab in that directory
+and open the viewport. In **Render Pipeline**, expand **DLSS / DLAA** and choose a mode.
+DLAA runs at native resolution. DLSS Quality, Balanced and Performance upscale a smaller image.
+Each mode enables camera jitter and bypasses TAA. Selecting Off restores your settings.
+RenderLab uses the TAA node if the SDK or device support is missing.
+
+Keep the viewport visible when switching modes. After the first successful NGX evaluation,
+RenderLab logs the render and output resolutions. The lighting passes use 8x8 tiles,
+so RenderLab rounds each render dimension to a multiple of eight.
+
+To check for shimmer, hold the camera still with a window frame against the sky.
+The edges should settle even when the pointer hovers over the viewport. Moving sideways
+should shift the frame against the sky. Rotating the camera should move both.

@@ -57,7 +57,10 @@ namespace renderlab::gui
     }
     if (store.ready())
     {
-      actions.push_back({"jitter", "Toggle camera jitter", "Setting"});
+      if (!store.render_scene_cref().dlss().active())
+      {
+        actions.push_back({"jitter", "Toggle camera jitter", "Setting"});
+      }
       actions.push_back({"entity", "Create empty entity", "Scene"});
       actions.push_back({"point", "Create point light", "Scene"});
       actions.push_back({"spot", "Create spot light", "Scene"});

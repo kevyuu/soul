@@ -35,7 +35,10 @@ namespace renderlab
         if (gui->begin_tab_item("Render"_str))
         {
           RenderSetting setting = store_->get_render_setting();
-          if (gui->property("Enable jitter"_str, &setting.enable_jitter))
+          if (store_->render_scene_cref().dlss().active())
+          {
+            gui->property_text("Camera jitter"_str, "Enabled by DLSS / DLAA"_str);
+          } else if (gui->property("Enable jitter"_str, &setting.enable_jitter))
           {
             store_->set_render_setting(setting);
           }

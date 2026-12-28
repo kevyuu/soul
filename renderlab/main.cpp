@@ -40,7 +40,7 @@ namespace renderlab
 
   public:
     RenderlabApp()
-        : app::App("Renderlab"_str),
+        : app::App("Renderlab"_str, true),
           render_scene_(&gpu_system_ref()),
           asset_registry_(&gpu_system_ref(), &render_scene_),
           world_(&asset_registry_),

@@ -28,6 +28,8 @@ namespace renderlab
 
     gpu::TextureID prev_depth_texture_;
 
+    void release_gbuffers();
+
     vec2u32 viewport_ = {0, 0};
 
   public:

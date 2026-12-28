@@ -19,7 +19,7 @@ namespace renderlab
   {
     const bool visible    = gui->begin_viewport(LABEL);
     const auto available  = gui->get_content_region_avail();
-    const auto resolution = store_->render_scene_cref().get_viewport();
+    const auto resolution = store_->render_scene_cref().get_display_size();
     if (
       visible && store_->ready() && available.x > 0 && available.y > 0 && resolution.x &&
       resolution.y)
@@ -59,6 +59,10 @@ namespace renderlab
       {
         const auto camera_model_mat = store_->world_cref().world_transform_cref(camera_id);
         const auto mouse_uv_delta   = gui->get_mouse_delta() / vec2f32(image_size.x, image_size.y);
+        const auto wheel            = gui->get_mouse_wheel_delta();
+        const bool dragging = gui->is_mouse_dragging(app::MouseButton::MIDDLE) &&
+                              any(mouse_uv_delta != vec2f32(0, 0));
+        const bool mouse_moved_camera = dragging || wheel != 0.0f;
         if (
           gui->is_key_down(app::KeyboardKey::LEFT_ALT) ||
           gui->is_key_down(app::KeyboardKey::RIGHT_ALT))
@@ -79,57 +83,72 @@ namespace renderlab
 
           auto camera_controller = OrbitCameraController(orbit_config_, camera_model_mat, target);
 
-          if (gui->is_mouse_dragging(app::MouseButton::MIDDLE))
+          if (dragging)
           {
             camera_controller.orbit(mouse_uv_delta);
-          } else if (gui->get_mouse_wheel_delta() != 0.0f)
+          } else if (wheel != 0.0f)
           {
-            camera_controller.zoom(gui->get_mouse_wheel_delta());
+            camera_controller.zoom(wheel);
           }
-          store_->set_world_transform(camera_id, camera_controller.get_model_matrix());
+          if (mouse_moved_camera)
+          {
+            store_->set_world_transform(camera_id, camera_controller.get_model_matrix());
+          }
 
         } else if (
           gui->is_key_down(app::KeyboardKey::LEFT_SHIFT) ||
           gui->is_key_down(app::KeyboardKey::RIGHT_SHIFT))
         {
           auto camera_controller = MapCameraController(map_config_, camera_model_mat);
-          if (gui->is_mouse_dragging(app::MouseButton::MIDDLE))
+          if (dragging)
           {
             camera_controller.pan(mouse_uv_delta);
-          } else if (gui->get_mouse_wheel_delta() != 0.0f)
+          } else if (wheel != 0.0f)
           {
-            camera_controller.zoom(gui->get_mouse_wheel_delta());
+            camera_controller.zoom(wheel);
           }
+          vec2f32 pan(0, 0);
           if (gui->is_key_down(app::KeyboardKey::W))
           {
-            camera_controller.pan(vec2f32(0, 0.3f) * delta_time);
+            pan.y = 0.3f;
           } else if (gui->is_key_down(app::KeyboardKey::S))
           {
-            camera_controller.pan(vec2f32(0, -0.3f) * delta_time);
+            pan.y = -0.3f;
           } else if (gui->is_key_down(app::KeyboardKey::A))
           {
-            camera_controller.pan(vec2f32(0.3f, 0) * delta_time);
+            pan.x = 0.3f;
           } else if (gui->is_key_down(app::KeyboardKey::D))
           {
-            camera_controller.pan(vec2f32(-0.3f, 0) * delta_time);
+            pan.x = -0.3f;
           }
-          store_->set_world_transform(camera_id, camera_controller.get_model_matrix());
+          if (mouse_moved_camera || any(pan != vec2f32(0, 0)))
+          {
+            camera_controller.pan(pan * delta_time);
+            store_->set_world_transform(camera_id, camera_controller.get_model_matrix());
+          }
         } else
         {
           auto camera_controller = FlightCameraController(flight_config_, camera_model_mat);
-          if (gui->is_mouse_dragging(app::MouseButton::MIDDLE))
+          if (dragging)
           {
             camera_controller.pan(mouse_uv_delta);
           }
-          camera_controller.zoom(gui->get_mouse_wheel_delta());
+          auto zoom = wheel;
           if (gui->is_key_down(app::KeyboardKey::W))
           {
-            camera_controller.zoom(1.0f * delta_time);
+            zoom += delta_time;
           } else if (input.flying_backward)
           {
-            camera_controller.zoom(-1.0f * delta_time);
+            zoom -= delta_time;
           }
-          store_->set_world_transform(camera_id, camera_controller.get_model_matrix());
+          if (zoom != 0.0f)
+          {
+            camera_controller.zoom(zoom);
+          }
+          if (dragging || zoom != 0.0f)
+          {
+            store_->set_world_transform(camera_id, camera_controller.get_model_matrix());
+          }
         }
       }
 

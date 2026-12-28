@@ -26,7 +26,11 @@ vec3f32 aces_film(vec3f32 x)
   RWTexture2D<vec4f32> out_texture = get_rw_texture_2d_vec4f32(push_constant.output_texture);
 
   vec4f32 input_val = input_texture.Load(load_index);
-  vec4f32 overlay_val = overlay_texture.Load(load_index);
+  uint2 overlay_size, output_size;
+  overlay_texture.GetDimensions(overlay_size.x, overlay_size.y);
+  out_texture.GetDimensions(output_size.x, output_size.y);
+  uint2 overlay_coord = (float2(texel_coord) + 0.5) * overlay_size / output_size;
+  vec4f32 overlay_val = overlay_texture.Load(int3(overlay_coord, 0));
 
   vec4f32 color;
   for (u32 channel_i = 0; channel_i < 4; channel_i++)

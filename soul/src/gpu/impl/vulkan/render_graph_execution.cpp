@@ -56,7 +56,8 @@ namespace soul::gpu::impl
 
   using ShaderTextureWriteMap = FlagMap<ShaderTextureWriteUsage, TextureUsageFlags>;
   constexpr auto SHADER_TEXTURE_WRITE_USAGE_MAP =
-    ShaderTextureWriteMap::FromValues({{TextureUsage::STORAGE}});
+    ShaderTextureWriteMap::FromValues(
+      {{TextureUsage::STORAGE}, {TextureUsage::STORAGE, TextureUsage::TRANSFER_DST}});
 
   constexpr auto get_texture_usage_flags(ShaderTextureWriteUsage usage) -> TextureUsageFlags
   {
@@ -1939,7 +1940,13 @@ namespace soul::gpu::impl
       SOUL_ASSERT(0, shader_access.output_node_id.is_valid());
 
       const auto texture_info_id = get_texture_info_index(shader_access.output_node_id);
-      const auto stage_flags     = cast_to_pipeline_stage_flags(shader_access.stage_flags);
+      auto stage_flags = cast_to_pipeline_stage_flags(shader_access.stage_flags);
+      AccessFlags access_flags = {AccessType::SHADER_READ, AccessType::SHADER_WRITE};
+      if (shader_access.usage == ShaderTextureWriteUsage::STORAGE_TRANSFER_DST)
+      {
+        stage_flags |= {PipelineStage::TRANSFER};
+        access_flags |= {AccessType::TRANSFER_WRITE};
+      }
 
       update_texture_info(
         queue_type,
@@ -1951,11 +1958,11 @@ namespace soul::gpu::impl
       std::ranges::transform(
         shader_access.view_range,
         std::back_inserter(pass_info.texture_accesses),
-        [stage_flags, texture_info_id](const SubresourceIndex& view_index) -> TextureAccess
+        [stage_flags, access_flags, texture_info_id](const SubresourceIndex& view_index) -> TextureAccess
         {
           return {
             .stage_flags      = stage_flags,
-            .access_flags     = {AccessType::SHADER_READ, AccessType::SHADER_WRITE},
+            .access_flags     = access_flags,
             .layout           = VK_IMAGE_LAYOUT_GENERAL,
             .texture_info_idx = texture_info_id,
             .view             = view_index};

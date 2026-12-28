@@ -10,6 +10,7 @@
 #include "render_nodes/rtao/rtao_node.h"
 #include "render_nodes/shadow/shadow_node.h"
 #include "render_nodes/taa/taa_node.h"
+#include "render_nodes/dlss/dlss_node.h"
 #include "render_nodes/tone_map/tone_map_node.h"
 
 #include <fstream>
@@ -71,9 +72,10 @@ namespace renderlab
     static constexpr CompStr ddgi_node_name             = "Ddgi Node"_str;
     static constexpr CompStr rt_reflection_node_name    = "Rt Reflection Node"_str;
     static constexpr CompStr taa_node_name              = "Taa Node"_str;
+    static constexpr CompStr dlss_node_name             = "DLSS / DLAA"_str;
     static constexpr CompStr tone_map_node_name         = "Tone Map Node"_str;
 
-    static auto Create(NotNull<const RenderScene*> scene) -> RenderPipeline
+    static auto Create(NotNull<RenderScene*> scene) -> RenderPipeline
     {
       NotNull<gpu::System*> gpu_system = scene->get_gpu_system();
       RenderPipeline render_pipeline(scene);
@@ -201,6 +203,13 @@ namespace renderlab
         [&]
         {
           return TaaNode(gpu_system);
+        });
+
+      render_pipeline.generate_node(
+        String::From(dlss_node_name),
+        [&]
+        {
+          return DlssNode(gpu_system, scene->dlss());
         });
 
       render_pipeline.generate_node(
@@ -404,9 +413,18 @@ namespace renderlab
         TaaNode::GBUFFER_MOTION_CURVE_INPUT);
 
       render_pipeline.add_texture_edge(
-        taa_node_name, TaaNode::OUTPUT, tone_map_node_name, ToneMapNode::INPUT);
+        taa_node_name, TaaNode::OUTPUT, dlss_node_name, DlssNode::COLOR_INPUT);
+      render_pipeline.add_texture_edge(
+        gbuffer_node_name, GBufferGenerateNode::GBUFFER_DEPTH, dlss_node_name, DlssNode::DEPTH_INPUT);
+      render_pipeline.add_texture_edge(
+        gbuffer_node_name,
+        GBufferGenerateNode::GBUFFER_MOTION_CURVE,
+        dlss_node_name,
+        DlssNode::MOTION_INPUT);
+      render_pipeline.add_texture_edge(
+        dlss_node_name, DlssNode::OUTPUT, tone_map_node_name, ToneMapNode::INPUT);
 
-      render_pipeline.set_output(tone_map_node_name, DeferredShadingNode::OUTPUT);
+      render_pipeline.set_output(tone_map_node_name, ToneMapNode::OUTPUT);
 
       return std::move(render_pipeline);
     }

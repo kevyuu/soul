@@ -296,6 +296,7 @@ namespace soul::gpu
   enum class ShaderTextureWriteUsage : u8
   {
     STORAGE,
+    STORAGE_TRANSFER_DST,
     COUNT
   };
 

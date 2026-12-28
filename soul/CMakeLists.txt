@@ -18,6 +18,7 @@ set(SOUL_SOURCES
     src/misc/string_util.cpp
     src/gpu/impl/vulkan/bindless_descriptor_allocator.cpp
     src/gpu/impl/vulkan/common.cpp
+    src/gpu/impl/vulkan/dlss.cpp
     src/gpu/impl/vulkan/glfw_wsi.cpp
     src/gpu/impl/vulkan/gpu_system.cpp
     src/gpu/impl/vulkan/render_compiler.cpp
@@ -32,6 +33,17 @@ set(SOUL_SOURCES
     "$<$<STREQUAL:${CMAKE_SYSTEM_NAME},Windows>:${SOUL_SOURCES_WINDOWS}>")
 
 add_library(soul STATIC ${SOUL_SOURCES})
+
+set(SOUL_DLSS_SDK "$ENV{SOUL_DLSS_SDK}" CACHE PATH "Optional NVIDIA DLSS SDK root (Windows x64)")
+if(SOUL_DLSS_SDK)
+  if(NOT WIN32 OR NOT CMAKE_SIZEOF_VOID_P EQUAL 8)
+    message(FATAL_ERROR "SOUL_DLSS_SDK requires Windows x64")
+  endif()
+  set(ngx_lib "${SOUL_DLSS_SDK}/lib/Windows_x86_64/x64/nvsdk_ngx_s")
+  target_include_directories(soul SYSTEM PRIVATE "${SOUL_DLSS_SDK}/include")
+  target_compile_definitions(soul PRIVATE SOUL_ENABLE_DLSS)
+  target_link_libraries(soul PRIVATE debug "${ngx_lib}_dbg.lib" optimized "${ngx_lib}.lib")
+endif()
 if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
   target_sources(soul PRIVATE src/memory/impl/linux/page_allocator.cpp)
 endif()

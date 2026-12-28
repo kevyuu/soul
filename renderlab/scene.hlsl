@@ -43,8 +43,24 @@ struct GPUScene
   GPUCameraData prev_camera_data;
   u64 light_count;
   soulsl::DescriptorID light_instance_buffer;
+  u32 history_valid;
 
 #ifndef SOULSL_HOST_CODE
+  vec2f32 unjittered_motion(vec2f32 uv, f32 depth, vec2f32 gbuffer_motion)
+  {
+    if (depth != 1.0f)
+    {
+      return gbuffer_motion + camera_data.jitter - prev_camera_data.jitter;
+    }
+
+    const vec3f32 direction = camera_data.world_ray_direction(uv);
+    const vec4f32 prev = mul(prev_camera_data.proj_view_mat_no_jitter, vec4f32(direction, 0.0f));
+    if (prev.w <= 0.0f)
+      return vec2f32(2.0f, 2.0f);
+    const vec2f32 prev_uv = prev.xy / prev.w * 0.5f + 0.5f;
+    return prev_uv - (uv - camera_data.jitter);
+  }
+
   MeshInstance get_mesh_instance(u32 instance_index)
   {
     return get_buffer_array<MeshInstance>(mesh_instance_buffer, instance_index);

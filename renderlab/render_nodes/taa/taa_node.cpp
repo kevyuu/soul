@@ -31,7 +31,7 @@ namespace renderlab
     const RenderData& inputs,
     NotNull<gpu::RenderGraph*> render_graph) -> RenderData
   {
-    if (!enable_pass_)
+    if (!enable_pass_ || scene.dlss().active())
     {
       RenderData outputs;
       history_valid_ = false;

@@ -323,15 +323,19 @@ ReprojectResult reproject(
   {
     f32 ao = unpack_ao_hit_value(texel_coord, sv);
 
-    ReprojectResult result = reproject(
-      texel_coord,
-      depth,
-      scene.camera_data.inv_proj_view_mat,
-      scene.prev_camera_data.inv_proj_view_mat,
-      current_gbuffers,
-      prev_gbuffers,
-      prev_val_texture,
-      prev_history_length_texture);
+    ReprojectResult result = (ReprojectResult)0;
+    if (scene.history_valid != 0)
+    {
+      result = reproject(
+        texel_coord,
+        depth,
+        scene.camera_data.inv_proj_view_mat,
+        scene.prev_camera_data.inv_proj_view_mat,
+        current_gbuffers,
+        prev_gbuffers,
+        prev_val_texture,
+        prev_history_length_texture);
+    }
 
     history_length = min(32.0f, result.success ? result.history_length + 1.0f : 1.0f);
     history_ao = result.history_output;

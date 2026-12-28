@@ -289,17 +289,21 @@ ReprojectResult reproject(
     vec3f32 color            = color_ray_length.xyz;
     f32 ray_length           = color_ray_length.w;
 
-    ReprojectResult result = reproject(
-      texel_coord,
-      depth,
-      camera_data.position,
-      camera_data.inv_proj_view_mat,
-      prev_camera_data.proj_view_mat,
-      ray_length,
-      current_gbuffers,
-      prev_gbuffers,
-      prev_color_variance_texture,
-      prev_moments_texture);
+    ReprojectResult result = (ReprojectResult)0;
+    if (scene.history_valid != 0)
+    {
+      result = reproject(
+        texel_coord,
+        depth,
+        camera_data.position,
+        camera_data.inv_proj_view_mat,
+        prev_camera_data.proj_view_mat,
+        ray_length,
+        current_gbuffers,
+        prev_gbuffers,
+        prev_color_variance_texture,
+        prev_moments_texture);
+    }
 
     history_length        = min(32.0f, result.success ? result.history_length + 1.0f : 1.0f);
     vec3f32 history_color = result.history_output;
