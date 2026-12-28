@@ -41,13 +41,8 @@ b8 mesh_id_disocclusion_check(f32 mesh_id, f32 mesh_id_prev)
 
 b8 normals_disocclusion_check(vec3f32 current_normal, vec3f32 history_normal)
 {
-  if (pow(abs(dot(current_normal, history_normal)), 2) > NORMAL_DISTANCE)
-  {
-    return false;
-  } else
-  {
-    return true;
-  }
+    const f32 cos_theta = max(0.0f, dot(current_normal, history_normal));
+    return (cos_theta * cos_theta) <= NORMAL_DISTANCE;
 }
 
 b8 is_reprojection_valid(

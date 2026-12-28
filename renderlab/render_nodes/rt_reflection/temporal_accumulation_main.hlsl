@@ -187,7 +187,7 @@ ReprojectResult reproject(
         let history_mesh_id = prev_gbuffers.meshid.Load(vec3i32(p, 0));
         let sample_depth = prev_gbuffers.depth.Load(vec3i32(p, 0)).r;
 
-        let history_normal = prev_normal_roughness.xyz;
+        let history_normal = prev_normal_roughness.xyz * 2.0 - 1.0;
         let sample_pos = world_position_from_depth(history_uv, sample_depth, inv_proj_view_mat);
 
         if (is_reprojection_valid(
