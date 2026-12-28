@@ -166,7 +166,7 @@ ReprojectResult reproject(
     let history_normal = prev_normal_roughness.xyz * 2.0 - 1.0;
 
     let history_pos =
-      world_position_from_depth(history_uv, prev_depth, inv_proj_view_mat);
+      world_position_from_depth(history_uv, prev_depth, prev_inv_proj_view_mat);
 
     v[sample_idx] = is_reprojection_valid(
       history_coord,
@@ -226,7 +226,7 @@ ReprojectResult reproject(
 
         let history_normal = prev_normal_roughness.xyz * 2.0 - 1.0;
         let history_pos =
-          world_position_from_depth(history_uv, sample_depth, inv_proj_view_mat);
+          world_position_from_depth(history_uv, sample_depth, prev_inv_proj_view_mat);
 
         if (is_reprojection_valid(
               history_coord,
