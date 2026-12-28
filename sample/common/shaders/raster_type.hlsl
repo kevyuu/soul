@@ -1,7 +1,7 @@
 #ifndef RASTER_TYPE_HLSL
 #define RASTER_TYPE_HLSL
 
-#include "shaders/wavefront_material.hlsl"
+#include "wavefront_material.hlsl"
 
 struct RasterObjInstanceData {
   mat4f32 transform; // Matrix of the instance

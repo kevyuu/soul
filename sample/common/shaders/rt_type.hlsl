@@ -1,7 +1,7 @@
 #ifndef RT_TYPE_HLSL
 #define RT_TYPE_HLSL
 
-#include "shaders/wavefront_material.hlsl"
+#include "wavefront_material.hlsl"
 
 struct RTObjDesc
 {

@@ -34,7 +34,7 @@
 
 using namespace soul::literals;
 
-static constexpr soul::CompStr IMGUI_HLSL = R"HLSL(
+static constexpr soul::CompStr IMGUI_SLANG = R"SLANG(
 
 struct Transform {
   float2 scale;
@@ -47,12 +47,12 @@ struct VSInput {
   [[vk::location(2)]] uint color: COLOR;
 };
 
-[[vk::push_constant]]
-struct push_constant {
+struct PushConstant {
   soulsl::DescriptorID transform_descriptor_id;
   soulsl::DescriptorID texture_descriptor_id;
   soulsl::DescriptorID sampler_descriptor_id;
-} push_constant;
+};
+[[vk::push_constant]] PushConstant push_constant;
 
 struct VSOutput
 {
@@ -88,7 +88,7 @@ PSOutput ps_main(VSOutput input)
 	return output;
 }
 
-)HLSL"_str;
+)SLANG"_str;
 
 namespace soul::app
 {
@@ -542,7 +542,7 @@ namespace soul::app
       font_size += FONT_SIZE_STEP;
     }
 
-    const auto shader_source = gpu::ShaderSource::From(gpu::ShaderString(String::From(IMGUI_HLSL)));
+    const auto shader_source = gpu::ShaderSource::From(gpu::ShaderString(String::From(IMGUI_SLANG)));
     const auto search_path   = Path::From("shaders/"_str);
     constexpr auto entry_points = Array{
       gpu::ShaderEntryPoint{gpu::ShaderStage::VERTEX, "vs_main"_str},

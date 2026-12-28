@@ -1,5 +1,5 @@
-#include "shaders/rt_type.hlsl"
-#include "shaders/rt_basic_type.hlsl"
+#include "rt_type.hlsl"
+#include "rt_basic_type.hlsl"
 
 [[vk::push_constant]]
 RayTracingPushConstant push_constant;

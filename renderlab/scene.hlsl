@@ -217,10 +217,11 @@ struct GPUScene
       if (base_index % 4 == 0)
       {
         u32 load1     = get_buffer<u32>(indexes, base_index);
-        u32 load2     = get_buffer<u16>(indexes, base_index + 4);
+        // RenderScene pads 16-bit indices to whole words, including the final triangle.
+        u32 load2     = get_buffer<u32>(indexes, base_index + 4);
         vtx_indices.x = load1 & 0xFFFF;
         vtx_indices.y = load1 >> 16;
-        vtx_indices.z = load2;
+        vtx_indices.z = load2 & 0xFFFF;
       } else
       {
         u32 load1     = get_buffer<u32>(indexes, base_index - 2);

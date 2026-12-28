@@ -10,4 +10,4 @@ add_custom_target(
   texture_cube_assets COMMAND ${CMAKE_COMMAND} -E copy_directory ${CMAKE_CURRENT_LIST_DIR}/assets
                               ${CMAKE_CURRENT_BINARY_DIR}/assets)
 add_dependencies(texture_cube_sample texture_cube_assets)
-executable_add_dxc_dependencies(texture_cube_sample)
+executable_add_slang_dependencies(texture_cube_sample)

@@ -108,6 +108,7 @@ include(${CMAKE_CURRENT_LIST_DIR}/cmake_lib/SystemLink.cmake)
 
 enable_testing()
 
+include(cmake_lib/Slang.cmake)
 add_subdirectory(dependencies)
 include_directories(SYSTEM dependencies)
 

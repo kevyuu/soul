@@ -12,7 +12,7 @@ A **Vulkan 1.3 rendering engine** and **C++23 systems foundation** built from sc
 ## Highlights at a Glance
 
 - **Declarative Vulkan 1.3 RenderGraph** with automatic dependency resolution, dead-pass culling, transient resource management, subresource barriers, intra-queue `VkEvent`s, and cross-queue timeline semaphores.
-- **Bindless GPU Architecture** powered by `VK_EXT_descriptor_indexing`, runtime HLSL-to-SPIR-V compilation via DXC, shared C++/HLSL headers, and automatic multi-threaded secondary command buffer recording.
+- **Bindless GPU Architecture** powered by `VK_EXT_descriptor_indexing`, runtime Slang-to-SPIR-V compilation, shared C++/Slang headers, and automatic multi-threaded secondary command buffer recording.
 - **Real-Time Hybrid Ray-Tracing Renderer (`RenderLab`)** featuring ray-traced shadows, RTAO, ray-traced reflections, SVGF-style spatio-temporal denoising, DDGI probe-based global illumination, TAA, and ACES tone mapping.
 - **Lock-Free Work-Stealing Job System** built around a Chase-Lev deque, cache-line-sized tasks, divide-and-conquer `parallel_for`, and per-thread scratch allocators.
 - **Rust-Inspired C++23 Core & Allocator Stack** compiled with exceptions and RTTI disabled (`/EHs-c- /GR-`), featuring `Option<T>`, `Result<T, E>`, `SoaVector`, `RobinTable`, `ChunkedSparsePool`, and composable debug/profiling allocator proxies.
@@ -32,9 +32,9 @@ Soul abstracts Vulkan 1.3 behind a compile-and-execute frame graph so render pas
   - Automatically derives resource usage flags, manages transient internal buffers/textures, transitions image layouts per subresource, and emits minimal pipeline barriers, intra-queue `VkEvent` waits/signals, and cross-queue timeline semaphores across graphics, compute, and transfer queues.
 - **Global Bindless Descriptor Tables** ([`bindless_descriptor_allocator.h`](soul/src/gpu/impl/vulkan/bindless_descriptor_allocator.h)):
   - Uses `VK_EXT_descriptor_indexing` with global arrays (512K storage buffers, 512K sampled images, 512K storage images, 4K samplers, and 512 acceleration structures) indexed by typed `DescriptorID` handles passed via push constants.
-- **Runtime HLSL Compilation & Shared Host/Device Types** ([`gpu_system.cpp`](soul/src/gpu/impl/vulkan/gpu_system.cpp), [`sl_type.h`](soul/src/gpu/sl_type.h)):
-  - Compiles HLSL shaders to SPIR-V at runtime via `IDxcCompiler3` (DXC).
-  - Push constants, workgroup dimensions, and GPU structs live in `*.shared.hlsl` headers included by both C++ and HLSL to guarantee layout consistency.
+- **Runtime Slang Compilation & Shared Host/Device Types** ([`shader_compiler.cpp`](soul/src/gpu/impl/vulkan/shader_compiler.cpp), [`sl_type.h`](soul/src/gpu/sl_type.h)):
+  - Compiles each program with the Slang API and emits SPIR-V 1.6 directly for Vulkan 1.3. The engine embeds the bindless resource helpers from `resources.slang`. Existing `.hlsl` files are included as Slang source to preserve asset paths.
+  - Push constants, workgroup dimensions, and GPU structs live in `*.shared.hlsl` headers included by both C++ and Slang. Raw buffer matrices use row-major storage. Use `SOULSL_COLUMN_MAJOR` on push constant matrices to preserve the existing layout.
 - **Automatic Multi-Threaded Command Recording** ([`command_list.h`](soul/src/gpu/command_list.h)):
   - When a raster pass exceeds `SECONDARY_COMMAND_BUFFER_THRESHOLD` (128 draw commands), `CommandList::push` transparently distributes command recording across worker threads via `parallel_for` into per-thread secondary `VkCommandBuffer`s and executes them with `vkCmdExecuteCommands`.
 - **Hardware Ray Tracing & GPU Memory**:
@@ -153,6 +153,10 @@ Every container and subsystem accepts an explicit [`memory::Allocator`](soul/src
 
 ## Building & Running
 
+On Windows and Linux x64, CMake downloads and verifies the [Slang 2026.24.2 SDK](https://github.com/shader-slang/slang/releases/tag/v2026.24.2) on first configure.
+For an offline build, extract that release and pass `-DFETCHCONTENT_SOURCE_DIR_SLANG_SDK=/absolute/path/to/slang` to CMake.
+The SDK contains `cmake/slangConfig.cmake` on Windows and `lib/cmake/slang/slangConfig.cmake` on Linux. Windows builds copy the compiler and SPIR-V support DLLs beside the executables.
+
 ### Linux x64
 
 The `linux-clang` preset uses C++23, Ninja and the `x64-linux` vcpkg triplet.
@@ -164,10 +168,6 @@ sudo apt install build-essential clang-19 cmake ninja-build git curl zip unzip p
   libvulkan-dev libgl-dev libx11-dev libxrandr-dev libxinerama-dev libxcursor-dev libxi-dev
 ```
 
-Extract the Linux x86-64 [DirectX Shader Compiler release](https://github.com/microsoft/DirectXShaderCompiler/releases)
-to a directory containing `include/dxc/dxcapi.h` and `lib/libdxcompiler.so`.
-Pass that directory as `DXC_ROOT` below. The Vulkan SDK is also searched via `VULKAN_SDK`.
-
 Use a full vcpkg checkout at the manifest baseline. The vcpkg submodule predates some of the
 required port versions. From the Soul checkout, run
 
@@ -178,7 +178,7 @@ git clone https://github.com/microsoft/vcpkg.git "$VCPKG_ROOT"
 git -C "$VCPKG_ROOT" checkout b322364f06308bdd24823f9d8f03fe0cc86fd46f
 "$VCPKG_ROOT/bootstrap-vcpkg.sh" -disableMetrics
 
-cmake --preset linux-clang -DCMAKE_CXX_COMPILER=clang++-19 -DDXC_ROOT=/path/to/linux-dxc
+cmake --preset linux-clang -DCMAKE_CXX_COMPILER=clang++-19
 cmake --build out/build/linux-clang --parallel 4
 ctest --test-dir out/build/linux-clang --output-on-failure
 ```
@@ -199,7 +199,7 @@ and saves data under `$XDG_DATA_HOME/Renderlab` (default `~/.local/share/Renderl
 - **OS**: Windows x64
 - **Compiler**: MSVC (`cl.exe`) or Clang (`clang-cl.exe`) with C++23 support
 - **Tools**: CMake 3.22+, Ninja, [vcpkg](https://github.com/microsoft/vcpkg) (`VCPKG_ROOT` set)
-- **Graphics**: [Vulkan SDK](https://vulkan.lunarg.com/) 1.3+ (with DXC) and a ray-tracing-capable GPU (`VK_KHR_ray_tracing_pipeline`, `VK_KHR_ray_query`)
+- **Graphics**: [Vulkan SDK](https://vulkan.lunarg.com/) 1.3+ and a ray-tracing-capable GPU (`VK_KHR_ray_tracing_pipeline`, `VK_KHR_ray_query`)
 
 ### Configure & Build on Windows with CMake Presets
 

@@ -79,7 +79,7 @@ vec3f32 compute_indirect_specular_lighting(
   Texture2D ao_texture               = get_texture_2d(push_constant.ao_texture);
 
   const vec2u32 visiblity_dimension = get_texture_dimension(light_visibility_texture);
-  const vec3u32 visibility_coord    = vec3u32(uv_coord * visiblity_dimension, 0);
+  const vec3u32 visibility_coord    = vec3u32(vec2u32(uv_coord * visiblity_dimension), 0);
 
   const vec3i32 load_index = vec3u32(texel_coord, 0);
 

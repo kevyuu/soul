@@ -9,7 +9,7 @@
 #include "scene.hlsl"
 #include "type.shared.hlsl"
 
-struct [raypayload] Payload
+struct Payload
 {
   vec3f32 irradiance;
   f32 hit_distance;

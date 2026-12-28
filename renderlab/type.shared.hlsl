@@ -21,6 +21,9 @@ struct MeshInstanceFlags
   }
 #endif
 
+#ifndef SOULSL_HOST_CODE
+  [mutating]
+#endif
   void set(MeshInstanceFlag flag, bool value = true)
   {
     flags_ |= (1U << (u32)(flag));
@@ -28,7 +31,7 @@ struct MeshInstanceFlags
 
   bool test(MeshInstanceFlag flag) SOULSL_CONST_FUNCTION
   {
-    return flags_ & (1U << ((u32)flag));
+    return (flags_ & (1U << ((u32)flag))) != 0;
   }
 };
 
