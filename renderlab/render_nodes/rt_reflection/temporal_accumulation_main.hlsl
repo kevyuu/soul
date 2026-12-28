@@ -72,6 +72,7 @@ ReprojectResult reproject(
   f32 depth,
   vec3f32 camera_pos,
   mat4f32 inv_proj_view_mat,
+  mat4f32 prev_inv_proj_view_mat,
   mat4f32 prev_proj_view_mat,
   f32 ray_length,
   TemporalGBuffers current_gbuffers,
@@ -125,7 +126,7 @@ ReprojectResult reproject(
 
     let history_normal = prev_normal_roughness.xyz * 2.0 - 1.0;
 
-    let history_pos = world_position_from_depth(history_uv, prev_depth, inv_proj_view_mat);
+    let history_pos = world_position_from_depth(history_uv, prev_depth, prev_inv_proj_view_mat);
 
     v[sample_idx] = is_reprojection_valid(
       history_coord,
@@ -280,6 +281,7 @@ ReprojectResult reproject(
         depth,
         camera_data.position,
         camera_data.inv_proj_view_mat,
+        prev_camera_data.inv_proj_view_mat,
         prev_camera_data.proj_view_mat,
         color_ray_length.w,
         current_gbuffers,
