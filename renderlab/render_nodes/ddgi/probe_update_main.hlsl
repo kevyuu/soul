@@ -80,14 +80,6 @@ vec3f32 inverse_tonemap(vec3f32 x)
   return x / divisor;
 }
 
-vec3f32 mix_irradiance(vec3f32 current_irradiance, vec3f32 history_irradiance)
-{
-  // return lerp(current_irradiance, history_irradiance, push_constant.ddgi_volume.hysteresis);
-  
-  let perceptual_irradiance = pow(current_irradiance, 1 / GAMMA_IRRADIANCE);
-  return lerp(perceptual_irradiance, history_irradiance, push_constant.ddgi_volume.hysteresis);
-}
-
 [numthreads(PROBE_UPDATE_WORK_GROUP_SIZE_X, PROBE_UPDATE_WORK_GROUP_SIZE_Y, 1)] void cs_main(
   ComputeSV sv)
 {
@@ -133,6 +125,7 @@ vec3f32 mix_irradiance(vec3f32 current_irradiance, vec3f32 history_irradiance)
     depth_moment_result /= result.total_depth_moment_weight;
   }
 
+  var encoded_irradiance = pow(max(irradiance_result, 0.0f), 1.0f / GAMMA_IRRADIANCE);
   if (push_constant.frame_counter != 0)
   {
     let probe_map_load_id = vec3i32(probe_map_texel_id, 0);
@@ -142,11 +135,11 @@ vec3f32 mix_irradiance(vec3f32 current_irradiance, vec3f32 history_irradiance)
     let history_depth_moment =
       push_constant.history_depth_probe_texture.get().Load(probe_map_load_id).xy;
 
-    irradiance_result   = mix_irradiance(irradiance_result, history_irradiance);
+    encoded_irradiance  = lerp(encoded_irradiance, history_irradiance, ddgi.hysteresis);
     depth_moment_result = lerp(depth_moment_result, history_depth_moment, ddgi.hysteresis);
   }
 
   push_constant.irradiance_probe_texture.get()[probe_map_texel_id] =
-    vec4f32(irradiance_result, 0.0f);
+    vec4f32(encoded_irradiance, 0.0f);
   push_constant.depth_probe_texture.get()[probe_map_texel_id] = depth_moment_result;
 }
