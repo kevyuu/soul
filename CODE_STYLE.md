@@ -116,9 +116,14 @@ alive and pass its `c_str()`.
 
 ### Moves, copies, and allocation
 
-- Move a named owner with `std::move` when giving it up. Use `clone()` for an independent
-  copy of a `Vector` or `String`. For generic code, [`duplicate`](soul/src/core/objops.h)
-  calls `clone()` for [`ts_clone`](soul/src/core/type_traits.h) types and copies otherwise.
+- **Do not expose custom copy constructors or copy assignment operators.** If copying
+  requires custom logic, provide `clone()` and `clone_from()` instead. As in
+  [`Vector<T>`](soul/src/core/vector.h), use `auto copy = source.clone();` to create an
+  independent copy or `dest.clone_from(source);` to replace an existing value. These
+  calls make potentially expensive copies explicit.
+- Move a named owner with `std::move` when giving it up. In generic code,
+  [`duplicate`](soul/src/core/objops.h) calls `clone()` for
+  [`ts_clone`](soul/src/core/type_traits.h) types and copies otherwise.
 - `OwnRef<T>` holds a reference. Consume it during the call. It accepts a const reference for
   trivially copyable types and an rvalue for other types.
 - Pass the caller's allocator to owned containers. Declare the allocator before its containers
@@ -182,10 +187,30 @@ For example, the build target `test_vector` runs as `gtest_vector` under CTest.
 After configuring the [MSVC debug preset](CMakePresets.json), run the vector test from
 the repository root.
 
-```powershell
-cmake --build out/build/x64-Debug-MSVC --target test_vector
-ctest --test-dir out/build/x64-Debug-MSVC -R '^gtest_vector$' --output-on-failure
-```
+## System architecture
 
-For a formatting check, run `clang-format --dry-run --Werror` with the changed C++ paths.
-The [`clang_format` target](CMakeLists.txt) rewrites files across `soul`, `sample`, and `test`.
+**Encapsulate state where you can enforce its invariants.** Prefer a plain `struct` for
+related data. Use a `class` when its public API can prevent invalid state changes, not
+just because the data represents a real-world object.
+
+[`Vector<T>`](soul/src/core/vector.h) is a `class` because it can enforce
+`size() <= capacity()` on its own. Callers cannot change the size or capacity directly.
+When the vector is full, `push_back()` grows the storage before adding the new element.
+
+When an invariant spans multiple records, enforce it in the system that owns them.
+Treat the collection of records as the system’s database. Put operations that must keep
+those records consistent on the system rather than giving each record references to the
+others.
+
+For example, [`gpu::System`](soul/src/gpu/system.h) returns a `TextureID` or `BufferID`
+when it creates a resource. Callers pass the ID back to the system to destroy the resource.
+Neither resource needs a `Texture` or `Buffer` wrapper that points back to the system.
+
+Thinking in terms of systems and databases makes **data-oriented design** easier.
+Instead of following pointers through a web of individually allocated objects scattered
+across the heap, the system can scan related records in contiguous memory.
+
+Choose the data layout based on which fields frequent operations access together. For
+example, if the system scans resource lifetimes every frame, it can store lifetime data
+in a compact array apart from rarely used debug names. The scan then reads less data,
+and callers still use the same IDs.
