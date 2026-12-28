@@ -25,7 +25,6 @@ namespace renderlab
     HashMap<String, gpu::BufferNodeID> buffers;
 
     gpu::TextureNodeID overlay_texture = gpu::TextureNodeID();
-    // Optional full-resolution, single-sample camera depth (proj_view_mat, clear to 1).
     gpu::TextureNodeID scene_depth;
   };
 

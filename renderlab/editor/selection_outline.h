@@ -27,4 +27,4 @@ namespace renderlab
       gpu::TextureNodeID scene_depth,
       vec2u32 display_size) const -> gpu::TextureNodeID;
   };
-} // namespace renderlab
+}

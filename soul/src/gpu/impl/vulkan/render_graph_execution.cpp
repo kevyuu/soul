@@ -944,7 +944,6 @@ namespace soul::gpu::impl
     auto compute_non_texture_sync_info =
       [this](const ResourceCacheState& external_cache_state, auto& resource_exec_info)
     {
-      // An imported acceleration structure can be unused in a raster-only graph.
       if (resource_exec_info.passes.empty())
       {
         return;

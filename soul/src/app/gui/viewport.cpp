@@ -263,7 +263,6 @@ namespace soul::app::widgets
         projected_icons.push_back({origin + (ndc + ImVec2(1, 1)) * size * .5f, z / w, i});
       }
     }
-    // Paint the nearest icon last and use that same order for hit testing.
     std::ranges::sort(
       projected_icons,
       [](const ProjectedIcon& a, const ProjectedIcon& b)

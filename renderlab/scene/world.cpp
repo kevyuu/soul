@@ -384,7 +384,6 @@ namespace renderlab
 
   auto World::snapshot_render_entities() const -> Vector<EntityId>
   {
-    // Instance slots can be recycled before an asynchronous GPU pick arrives.
     auto entities = Vector<EntityId>::WithCapacity(render_instances_.size());
     for_each_component<RenderableComponent>(
       [&](const RenderableComponent&, EntityId entity)

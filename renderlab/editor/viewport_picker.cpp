@@ -20,7 +20,6 @@ namespace renderlab
 
   void ViewportPicker::cancel()
   {
-    // The GPU system defers destruction until the buffer is no longer in use.
     gpu_->destroy_buffer(readback_);
     readback_ = gpu::BufferID::Null();
     entities_.cleanup();
@@ -28,7 +27,6 @@ namespace renderlab
 
   void ViewportPicker::resolve(EditorStore& store)
   {
-    // begin_frame has waited for this slot's previous use before returning it to us.
     if (readback_.is_null() || gpu_->frame_slot() != frame_slot_)
     {
       return;
@@ -147,4 +145,4 @@ namespace renderlab
           });
       });
   }
-} // namespace renderlab
+}

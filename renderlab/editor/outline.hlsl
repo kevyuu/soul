@@ -2,7 +2,6 @@
 
 [[vk::push_constant]] OutlinePC pc;
 
-// Each group shares eight by eight display pixels plus a two-pixel border.
 groupshared float mask[12][12];
 
 [numthreads(8, 8, 1)]
@@ -23,7 +22,6 @@ void cs_main(uint2 group : SV_GroupID, uint2 local : SV_GroupThreadID, uint inde
     float alpha = 0;
     if (depth < 1)
     {
-      // Allow two representable depth steps for rasterization roundoff.
       alpha = asuint(depth) <= asuint(scene.Load(texel).r) + 2u ? 1.0 : 0.35;
     }
     mask[offset.y][offset.x] = alpha;
@@ -38,7 +36,6 @@ void cs_main(uint2 group : SV_GroupID, uint2 local : SV_GroupThreadID, uint inde
   float alpha = 0;
   if (mask[center.y][center.x] == 0)
   {
-    // Dilate only outside the silhouette. Visible edges win at occlusion transitions.
     [unroll] for (int y = -2; y <= 2; ++y)
     {
       [unroll] for (int x = -2; x <= 2; ++x)

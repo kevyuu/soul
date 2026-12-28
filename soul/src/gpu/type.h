@@ -1415,7 +1415,6 @@ namespace soul::gpu
     Span<const TextureRegionCopy*, u32> regions = nilspan;
   };
 
-  // Copy one R32UI texel to a host-visible buffer for reading after frame completion.
   struct RenderCommandReadPixel : RenderCommandTyped<RenderCommandType::READ_PIXEL>
   {
     static constexpr PipelineType PIPELINE_TYPE = PipelineType::NON_SHADER;

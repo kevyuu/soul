@@ -42,7 +42,6 @@ namespace soul::gpu
     auto create_buffer(String&& name, const BufferDesc& desc, const void* data) -> BufferID;
     auto create_transient_buffer(String&& name, const BufferDesc& desc) -> BufferID;
     void flush_buffer(BufferID buffer_id);
-    // Caller must wait for the frame that wrote the host-visible buffer to complete.
     void read_buffer(BufferID buffer_id, void* dst, usize size) const;
     void destroy_buffer_descriptor(BufferID buffer_id);
     void destroy_buffer(BufferID buffer_id);

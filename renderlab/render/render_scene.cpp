@@ -801,7 +801,6 @@ namespace renderlab
                                 ? gpu::IndexType::UINT16
                                 : gpu::IndexType::UINT32;
       const b8 use_16_bits  = index_type == gpu::IndexType::UINT16;
-      // Submeshes of one instance are contiguous within each index-type batch.
       auto& range = render_data_.instance_draws[mi.matrix_index][index_type];
       if (range.count == 0)
       {

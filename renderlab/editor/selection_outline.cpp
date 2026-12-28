@@ -112,4 +112,4 @@ namespace renderlab
       });
     return pass.get_parameter().overlay;
   }
-} // namespace renderlab
+}

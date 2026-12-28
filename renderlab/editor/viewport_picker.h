@@ -26,4 +26,4 @@ namespace renderlab
     void resolve(EditorStore& store);
     void cancel();
   };
-} // namespace renderlab
+}
