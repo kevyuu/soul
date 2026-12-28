@@ -60,7 +60,7 @@ f32 compute_variance_center(vec2i32 texel_coord, Texture2D visibility_texture)
   // variance for direct and indirect, filtered using 3x3 gaussin blur
   let variance = compute_variance_center(texel_coord, visibility_texture);
 
-  let center_normal = gbuffer_normal_roughness.Load(load_coord).xyz;
+  let center_normal = gbuffer_normal_roughness.Load(load_coord).xyz * 2.0f - 1.0f;
   let center_depth = gbuffer_depth.Load(load_coord).r;
 
   if (center_depth < 0)
@@ -88,7 +88,7 @@ f32 compute_variance_center(vec2i32 texel_coord, Texture2D visibility_texture)
       if (inside && (xx != 0 || yy != 0)) // skip center pixel, it is already accumulated
       {
         let sample_visibility = visibility_texture.Load(sample_load_coord).rg;
-        let sample_normal = gbuffer_normal_roughness.Load(sample_load_coord).xyz;
+        let sample_normal = gbuffer_normal_roughness.Load(sample_load_coord).xyz * 2.0f - 1.0f;
         let sample_depth = gbuffer_depth.Load(sample_load_coord).r;
 
         // compute the edge-stopping functions

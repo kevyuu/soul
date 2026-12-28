@@ -50,7 +50,7 @@ f32 compute_variance_center(vec2i32 texel_coord, Texture2D color_texture)
   let center_color = color_texture.Load(load_coord);
   let center_color_luma = luminance(center_color.xyz);
 
-  let center_normal = gbuffer_normal_roughness.Load(load_coord).xyz;
+  let center_normal = gbuffer_normal_roughness.Load(load_coord).xyz * 2.0f - 1.0f;
   let center_depth = gbuffer_depth.Load(load_coord).r;
 
   if (center_depth < 0)
@@ -85,7 +85,7 @@ f32 compute_variance_center(vec2i32 texel_coord, Texture2D color_texture)
         let sample_color = color_texture.Load(sample_load_coord);
         let sample_color_luma = luminance(sample_color.xyz);
 
-        let sample_normal = gbuffer_normal_roughness.Load(sample_load_coord).xyz;
+        let sample_normal = gbuffer_normal_roughness.Load(sample_load_coord).xyz * 2.0f - 1.0f;
         let sample_depth = gbuffer_depth.Load(sample_load_coord).r;
 
         // compute the edge-stopping functions
