@@ -39,6 +39,13 @@ namespace soul::app::widgets
     CAMERA
   };
 
+  struct ViewportIcon
+  {
+    NodeKind kind;
+    float x, y, z;
+    bool selected = false;
+  };
+
   struct SceneRow
   {
     std::uint64_t key;

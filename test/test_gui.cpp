@@ -747,6 +747,37 @@ namespace
     check(tools.settings.local, "select local orientation");
   }
 
+  void test_viewport_icons()
+  {
+    ViewportTools tools;
+    const ViewportIcon icons[] = {
+      {NodeKind::LIGHT, .5f, -.5f, .2f},
+      {NodeKind::CAMERA, .5f, -.5f, .8f},
+      {NodeKind::LIGHT, .5f, -.5f, -.1f},
+      {NodeKind::CAMERA, .5f, -.5f, 1.1f},
+      {NodeKind::CAMERA, -.5f, .5f, .5f},
+    };
+    auto& io = ImGui::GetIO();
+    auto hit = [&](float x, float y, bool interactive = true)
+    {
+      io.AddMousePosEvent(x, y);
+      int hovered = -1;
+      frame(
+        [&]
+        {
+          hovered = tools.draw_icons({100, 80}, {400, 300}, IDENTITY, icons, interactive);
+        });
+      return hovered;
+    };
+    check(hit(400, 155) == 0, "closest icon wins in offset viewport");
+    check(tools.projected_icons.size() == 3, "near and far clipping");
+    check(hit(200, 305) == 4, "camera icon uses the displayed image extent");
+    check(hit(200, 305, false) == -1, "overlay or drag blocks icon picking");
+    check(hit(300, 230) == -1, "empty pixels fall through to scene picking");
+    tools.show_gizmo = false;
+    check(hit(400, 155) == -1, "hidden icons do not intercept clicks");
+  }
+
   void test_pie()
   {
     auto& io              = ImGui::GetIO();
@@ -1130,6 +1161,7 @@ auto main() -> int
   test_coordinate_layout();
   test_scene_tree();
   test_viewport();
+  test_viewport_icons();
   test_pie();
   test_gizmo();
   test_precision();

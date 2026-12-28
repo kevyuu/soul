@@ -34,6 +34,7 @@ namespace renderlab
     NotNull<RenderScene*> render_scene_;
     RenderPipeline render_pipeline_;
     EntityId active_entity_id_;
+    u64 selection_revision_ = 0;
     EditorIcons icons_;
     std::unique_ptr<GLTFImporter> importer_;
     Path import_path_ = Path::From(""_str);
@@ -76,6 +77,7 @@ namespace renderlab
     [[nodiscard]] auto get_render_output() const -> gpu::TextureNodeID;
 
     void select_entity(EntityId entity_id);
+    [[nodiscard]] auto selection_revision() const -> u64 { return selection_revision_; }
     [[nodiscard]] auto get_selected_entity() const -> EntityId;
 
     void create_entity();

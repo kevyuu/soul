@@ -376,6 +376,34 @@ namespace renderlab
     render_camera_ = entity_id;
   }
 
+  auto World::render_instance_id(EntityId entity) const -> RenderInstanceId
+  {
+    return render_instances_.contains(entity) ? render_instances_[entity].instance_id
+                                              : RenderInstanceId::Null();
+  }
+
+  auto World::snapshot_render_entities() const -> Vector<EntityId>
+  {
+    // Instance slots can be recycled before an asynchronous GPU pick arrives.
+    auto entities = Vector<EntityId>::WithCapacity(render_instances_.size());
+    for_each_component<RenderableComponent>(
+      [&](const RenderableComponent&, EntityId entity)
+      {
+        const auto instance = render_instance_id(entity);
+        if (instance.is_null())
+        {
+          return;
+        }
+        const auto slot = instance.index();
+        while (slot >= entities.size())
+        {
+          entities.push_back(EntityId::Null());
+        }
+        entities[slot] = entity;
+      });
+    return entities;
+  }
+
   void World::sync_to_render_scene(NotNull<RenderScene*> render_scene)
   {
     for (const RenderInstanceId id : destroyed_render_instances_)

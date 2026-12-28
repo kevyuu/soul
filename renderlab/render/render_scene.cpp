@@ -740,6 +740,8 @@ namespace renderlab
     }
     render_data_.draw_args_list.clear();
     render_data_.mesh_instances.clear();
+    render_data_.instance_draws.clear();
+    render_data_.instance_draws.resize(instances_.slot_count());
 
     instances_.for_each(
       [this](RenderInstanceId inst_id, const RenderInstanceRecord& inst)
@@ -799,6 +801,13 @@ namespace renderlab
                                 ? gpu::IndexType::UINT16
                                 : gpu::IndexType::UINT32;
       const b8 use_16_bits  = index_type == gpu::IndexType::UINT16;
+      // Submeshes of one instance are contiguous within each index-type batch.
+      auto& range = render_data_.instance_draws[mi.matrix_index][index_type];
+      if (range.count == 0)
+      {
+        range.first = cast<u32>(draw_commands[index_type].size());
+      }
+      ++range.count;
       draw_commands[index_type].push_back(gpu::DrawIndexedIndirectCommand{
         .index_count    = mi.index_count,
         .instance_count = 1,
@@ -1343,7 +1352,10 @@ namespace renderlab
     NotNull<gpu::RenderGraphRegistry*> registry,
     NotNull<gpu::RasterCommandList*> command_list) const
   {
-    render_data_.rasterize(desc, registry, command_list);
+    if (desc.instance.is_null() || instances_.is_exist(desc.instance))
+    {
+      render_data_.rasterize(desc, registry, command_list);
+    }
   }
 
   void RenderScene::RenderData::rasterize(
@@ -1356,7 +1368,7 @@ namespace renderlab
       return;
     }
 
-    const gpu::GraphicPipelineStateDesc pipeline_desc = {
+    gpu::GraphicPipelineStateDesc pipeline_desc = {
       .program_id = desc.program_id,
       .input_bindings =
         {
@@ -1399,10 +1411,23 @@ namespace renderlab
       .color_attachments        = desc.color_attachments,
       .depth_stencil_attachment = desc.depth_stencil_attachment,
     };
+    if (desc.position_only)
+    {
+      pipeline_desc.input_attributes[1] = {};
+      pipeline_desc.input_attributes[2] = {};
+      pipeline_desc.input_attributes[3] = {};
+    }
     const auto pipeline_state_id = registry->get_pipeline_state(pipeline_desc);
 
     for (const auto& draw_arg : draw_args_list)
     {
+      const auto range = desc.instance.is_null()
+                           ? DrawRange{0, cast<u32>(draw_arg.count)}
+                           : instance_draws[desc.instance.index()][draw_arg.index_type];
+      if (range.count == 0)
+      {
+        continue;
+      }
       command_list->push(gpu::RenderCommandDrawIndexedIndirect{
         .pipeline_state_id  = pipeline_state_id,
         .push_constant_data = desc.push_constant_data,
@@ -1411,8 +1436,8 @@ namespace renderlab
         .index_buffer_id    = index_buffer,
         .index_type         = draw_arg.index_type,
         .buffer_id          = draw_arg.buffer,
-        .offset             = 0,
-        .draw_count         = cast<u32>(draw_arg.count),
+        .offset             = range.first * sizeof(gpu::DrawIndexedIndirectCommand),
+        .draw_count         = range.count,
         .stride             = sizeof(gpu::DrawIndexedIndirectCommand),
       });
     }

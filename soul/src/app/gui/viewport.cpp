@@ -1,5 +1,6 @@
 #include "viewport.h"
 
+#include <algorithm>
 #include <cstdio>
 
 #include <imgui/imgui_internal.h>
@@ -19,7 +20,7 @@ namespace soul::app::widgets
       "Drag an axis or plane to translate the selection. Press G to activate.",
       "Drag a ring to rotate around its axis. Press R to activate.",
       "Drag the center for uniform scale or an axis for one dimension. Tap S to activate.",
-      "Show or hide transform handles on the selected entity.",
+      "Show or hide transform handles and scene icons.",
       "Toggle translucent backgrounds on viewport controls.",
       "Dim inactive icons independently of the panel backgrounds."};
 
@@ -229,6 +230,75 @@ namespace soul::app::widgets
       }
       return action;
     }
+  }
+
+  auto ViewportTools::draw_icons(
+    ImVec2 origin,
+    ImVec2 size,
+    std::span<const float, 16> vp,
+    std::span<const ViewportIcon> icons,
+    bool interactive) -> int
+  {
+    if (!show_gizmo || icons.empty())
+    {
+      return -1;
+    }
+    projected_icons.clear();
+    for (int i = 0; i < int(icons.size()); ++i)
+    {
+      const auto& icon   = icons[i];
+      const auto project = [&](int row)
+      {
+        return vp[row] * icon.x + vp[row + 1] * icon.y + vp[row + 2] * icon.z + vp[row + 3];
+      };
+      const float w = project(12);
+      const float z = project(8);
+      if (w <= .00001f || z < 0 || z > w)
+      {
+        continue;
+      }
+      const ImVec2 ndc(project(0) / w, project(4) / w);
+      if (std::abs(ndc.x) <= 1 && std::abs(ndc.y) <= 1)
+      {
+        projected_icons.push_back({origin + (ndc + ImVec2(1, 1)) * size * .5f, z / w, i});
+      }
+    }
+    // Paint the nearest icon last and use that same order for hit testing.
+    std::ranges::sort(
+      projected_icons,
+      [](const ProjectedIcon& a, const ProjectedIcon& b)
+      {
+        return a.depth == b.depth ? a.index < b.index : a.depth > b.depth;
+      });
+    const float radius = ImGui::GetFontSize() * .8f;
+    int hovered        = -1;
+    ImGui::PushClipRect(origin, origin + size, true);
+    if (interactive)
+    {
+      for (const auto& icon : projected_icons)
+      {
+        const auto delta = icon.center - ImGui::GetMousePos();
+        if (ImDot(delta, delta) <= radius * radius)
+        {
+          hovered = icon.index;
+        }
+      }
+    }
+    auto* draw = ImGui::GetWindowDrawList();
+    for (const auto& projected : projected_icons)
+    {
+      const auto& icon  = icons[projected.index];
+      const bool light  = icon.kind == NodeKind::LIGHT;
+      const auto* glyph = light ? section_icon::LIGHT : "\xee\x81\x8b";
+      const auto tint   = light ? IM_COL32(255, 218, 112, 255) : IM_COL32(107, 210, 188, 255);
+      const auto center = projected.center;
+      draw->AddCircleFilled(center, radius, icon.selected ? color::BLUE : color::PANEL);
+      draw->AddCircle(center, radius, hovered == projected.index ? color::TEXT : tint, 0, 1.5f);
+      draw->AddText(
+        center - ImGui::CalcTextSize(glyph) * .5f, icon.selected ? color::TEXT : tint, glyph);
+    }
+    ImGui::PopClipRect();
+    return hovered;
   }
 
   auto ViewportTools::flying_backward() const -> bool

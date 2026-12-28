@@ -66,6 +66,7 @@ namespace soul::gpu::impl
       COMPILE_PACKET(RenderCommandDrawIndexedIndirect);
       COMPILE_PACKET(RenderCommandUpdateTexture);
       COMPILE_PACKET(RenderCommandCopyTexture);
+      COMPILE_PACKET(RenderCommandReadPixel);
       COMPILE_PACKET(RenderCommandClearTexture);
       COMPILE_PACKET(RenderCommandUpdateBuffer);
       COMPILE_PACKET(RenderCommandCopyBuffer);
@@ -251,6 +252,50 @@ namespace soul::gpu::impl
       VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,
       command.regions.size(),
       image_copies.data());
+  }
+
+  void RenderCompiler::compile_command(const RenderCommandReadPixel& command)
+  {
+    const auto& src = gpu_system_->texture_cref(command.src_texture);
+    const auto& dst = gpu_system_->buffer_cref(command.dst_buffer);
+    SOUL_ASSERT(0, src.desc.format == TextureFormat::R32UI);
+    SOUL_ASSERT(0, src.desc.sample_count == TextureSampleCount::COUNT_1);
+    SOUL_ASSERT(0, command.pixel.x < src.desc.extent.x && command.pixel.y < src.desc.extent.y);
+    SOUL_ASSERT(0, dst.desc.size >= sizeof(u32));
+    SOUL_ASSERT(0, dst.memory_property_flags & VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT);
+
+    const VkBufferImageCopy region = {
+      .imageSubresource = {.aspectMask = VK_IMAGE_ASPECT_COLOR_BIT, .layerCount = 1},
+      .imageOffset      = {cast<i32>(command.pixel.x), cast<i32>(command.pixel.y), 0},
+      .imageExtent      = {1, 1, 1},
+    };
+    vkCmdCopyImageToBuffer(
+      command_buffer_,
+      src.vk_handle,
+      VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL,
+      dst.vk_handle,
+      1,
+      &region);
+    const VkBufferMemoryBarrier barrier = {
+      .sType               = VK_STRUCTURE_TYPE_BUFFER_MEMORY_BARRIER,
+      .srcAccessMask       = VK_ACCESS_TRANSFER_WRITE_BIT,
+      .dstAccessMask       = VK_ACCESS_HOST_READ_BIT,
+      .srcQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED,
+      .dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED,
+      .buffer              = dst.vk_handle,
+      .size                = sizeof(u32),
+    };
+    vkCmdPipelineBarrier(
+      command_buffer_,
+      VK_PIPELINE_STAGE_TRANSFER_BIT,
+      VK_PIPELINE_STAGE_HOST_BIT,
+      0,
+      0,
+      nullptr,
+      1,
+      &barrier,
+      0,
+      nullptr);
   }
 
   void RenderCompiler::compile_command(const RenderCommandClearTexture& command)
