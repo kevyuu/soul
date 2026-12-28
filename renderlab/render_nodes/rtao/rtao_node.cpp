@@ -357,6 +357,11 @@ namespace renderlab
 
     horizontal_blur_output_node = horizontal_blur_pass.get_parameter().output_texture;
 
+    feedback_ao_texture_node = render_graph->clear_texture(
+      gpu::QueueType::COMPUTE,
+      feedback_ao_texture_node,
+      gpu::ClearValue(vec4f32(1, 0, 0, 0), 1, 1));
+
     const auto& vertical_blur_pass = render_graph->add_compute_pass<BilateralBlurParameter>(
       "AO Vertical Blur Pass"_str,
       [&](BilateralBlurParameter& parameter, auto& builder)
@@ -439,6 +444,7 @@ namespace renderlab
         {
           gpu::TextureUsage::STORAGE,
           gpu::TextureUsage::SAMPLED,
+          gpu::TextureUsage::TRANSFER_DST,
         },
         {
           gpu::QueueType::COMPUTE,

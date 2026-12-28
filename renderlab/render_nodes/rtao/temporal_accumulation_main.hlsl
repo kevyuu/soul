@@ -336,8 +336,8 @@ ReprojectResult reproject(
   push_constant.output_history_length_texture.get()[texel_coord] = history_length;
   push_constant.output_val_texture.get()[texel_coord] = out_ao;
 
-  // If all the threads are in shadow, skip the A-Trous filter.
-  if (out_ao <= 1.0f)
+  // If at least one thread has an occlusion value, perform denoising.
+  if (out_ao < 1.0f)
   {
     g_should_denoise = 1;
   }

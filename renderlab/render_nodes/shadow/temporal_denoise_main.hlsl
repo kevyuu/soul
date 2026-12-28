@@ -346,7 +346,7 @@ ReprojectResult reproject(
   push_constant.output_val_texture.get()[texel_coord] = output_visibility_variance;
 
   // If all the threads are in shadow, skip the A-Trous filter.
-  if (depth != 1.0f)
+  if (depth != 1.0f && output_visibility_variance.x > 0.0f)
   {
     g_should_denoise = 1;
   }

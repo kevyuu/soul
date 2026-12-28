@@ -189,7 +189,7 @@ ReprojectResult reproject(
         let sample_depth = prev_gbuffers.depth.Load(vec3i32(p, 0)).r;
 
         let history_normal = prev_normal_roughness.xyz * 2.0 - 1.0;
-        let sample_pos = world_position_from_depth(history_uv, sample_depth, inv_proj_view_mat);
+        let sample_pos = world_position_from_depth(history_uv, sample_depth, prev_inv_proj_view_mat);
 
         if (is_reprojection_valid(
               history_coord,
@@ -315,11 +315,13 @@ ReprojectResult reproject(
   push_constant.output_moments_texture.get()[texel_coord] = output_moments;
   push_constant.output_color_variance_texture.get()[texel_coord] = output_color_variance;
 
-  const vec4f32 normal_roughness =
-    current_gbuffers.normal_roughness.Load(vec3i32(texel_coord, 0));
   if (depth != 1.0f)
   {
-    g_should_denoise = 1;
+    let roughness = current_gbuffers.normal_roughness.Load(vec3i32(texel_coord, 0)).w;
+    if (roughness >= MIRROR_REFLECTIONS_ROUGHNESS_THRESHOLD)
+    {
+      g_should_denoise = 1;
+    }
   }
 
   AllMemoryBarrierWithGroupSync();
