@@ -161,7 +161,8 @@ namespace renderlab
     outputs.textures.insert(String(GBUFFER_MOTION_CURVE), pass.get_color_attachment_node_id(2));
     outputs.textures.insert(String(GBUFFER_MESHID), pass.get_color_attachment_node_id(3));
     outputs.textures.insert(String(GBUFFER_EMISSIVE), pass.get_color_attachment_node_id(4));
-    outputs.textures.insert(String(GBUFFER_DEPTH), pass.get_depth_stencil_attachment_node_id());
+    outputs.scene_depth = pass.get_depth_stencil_attachment_node_id();
+    outputs.textures.insert(String(GBUFFER_DEPTH), outputs.scene_depth);
 
     outputs.textures.insert(
       String(PREV_GBUFFER_NORMAL_ROUGHNESS), prev_normal_roughness_gbuffers_node);

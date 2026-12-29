@@ -1,7 +1,8 @@
 #pragma once
 
 #include "camera_controller.h"
-#include "editor/panel.h"
+#include "editor/selection_outline.h"
+#include "editor/viewport_picker.h"
 
 #include "app/gui.h"
 
@@ -9,6 +10,8 @@
 #include "core/path.h"
 
 #include "render_node.h"
+
+#include <vector>
 
 using namespace soul;
 
@@ -21,11 +24,15 @@ namespace renderlab
 {
   class EditorStore;
 
-  class ViewportPanel : public EditorPanel
+  class ViewportPanel
   {
   private:
     NotNull<EditorStore*> store_;
     app::Gui::Viewport tools_;
+    ViewportPicker picker_;
+    SelectionOutline outline_;
+    std::vector<app::Gui::ViewportIcon> icons_;
+    std::vector<EntityId> icon_entities_;
 
     OrbitCameraController::Config orbit_config_ = {
       .zoom_speed  = 1.0f,
@@ -49,12 +56,6 @@ namespace renderlab
 
     explicit ViewportPanel(NotNull<EditorStore*> store);
 
-    void on_gui_render(NotNull<soul::app::Gui*> gui) override;
-
-    [[nodiscard]]
-    auto get_title() const -> CompStr override
-    {
-      return LABEL;
-    }
+    void render(NotNull<soul::app::Gui*> gui, gpu::RenderGraph& graph);
   };
 } // namespace renderlab

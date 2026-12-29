@@ -106,6 +106,14 @@ namespace renderlab
     [[nodiscard]] auto render_camera_entity_id() const -> EntityId { return render_camera_; }
     void set_render_camera_entity_id(EntityId entity_id);
 
+    template <typename Component, typename Fn>
+    void for_each_component(Fn fn) const
+    {
+      entity_manager_.for_each_component_with_entity_id<Component>(fn);
+    }
+
+    [[nodiscard]] auto snapshot_render_entities() const -> Vector<EntityId>;
+    [[nodiscard]] auto render_instance_id(EntityId entity) const -> RenderInstanceId;
     void sync_to_render_scene(NotNull<RenderScene*> render_scene);
   };
 }

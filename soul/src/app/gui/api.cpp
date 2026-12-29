@@ -231,33 +231,49 @@ namespace soul::app
     return visible;
   }
 
-  auto Gui::viewport_tools(Viewport& state,
-                           vec2f32 origin,
-                           vec2f32 size,
-                           vec2f32 resolution,
-                           const mat4f32& view_projection,
-                           mat4f32* world,
-                           u64 object_id) -> ViewportInput
+  auto Gui::viewport_tools(
+    Viewport& state,
+    vec2f32 origin,
+    vec2f32 size,
+    vec2f32 resolution,
+    const mat4f32& view_projection,
+    mat4f32* world,
+    u64 object_id,
+    std::span<const ViewportIcon> icons) -> ViewportInput
   {
     auto& tools         = *state.tools_;
     const bool navigate = tools.draw(origin, size, resolution);
+    const auto vp       = std::span<const float, 16>(view_projection.data(), 16);
+    const int icon      = tools.draw_icons(origin, size, vp, icons, navigate);
     bool changed        = false;
     if (tools.show_gizmo && world)
     {
       push_id(object_id);
-      changed = tools.gizmo.draw("Transform",
-                                 origin,
-                                 size,
-                                 std::span<const float, 16>(view_projection.data(), 16),
-                                 std::span<float, 16>(world->data(), 16),
-                                 tools.tool,
-                                 tools.settings);
+      changed = tools.gizmo.draw(
+        "Transform",
+        origin,
+        size,
+        vp,
+        std::span<float, 16>(world->data(), 16),
+        tools.tool,
+        tools.settings);
       pop_id();
     } else
     {
       tools.gizmo = {};
     }
-    return {navigate && !tools.gizmo.active(), tools.flying_backward(), changed};
+    const bool available = navigate && !tools.gizmo.active();
+    const bool pick =
+      available && !ImGui::IsAnyItemActive() && ImGui::IsMouseClicked(ImGuiMouseButton_Left) &&
+      !ImGui::IsMouseDown(ImGuiMouseButton_Middle) && !ImGui::IsMouseDown(ImGuiMouseButton_Right);
+    return {
+      .navigate        = available,
+      .flying_backward = tools.flying_backward(),
+      .transformed     = changed,
+      .gizmo_active    = tools.gizmo.active(),
+      .pick            = pick,
+      .hovered_icon    = icon,
+    };
   }
 
   auto Gui::command_palette_requested() const -> b8

@@ -944,6 +944,10 @@ namespace soul::gpu::impl
     auto compute_non_texture_sync_info =
       [this](const ResourceCacheState& external_cache_state, auto& resource_exec_info)
     {
+      if (resource_exec_info.passes.empty())
+      {
+        return;
+      }
       const auto external_queue_type = external_cache_state.queue_owner;
       const auto first_queue_type =
         render_graph_->get_pass_nodes()[resource_exec_info.first_pass.id]->get_queue_type();
@@ -1720,7 +1724,10 @@ namespace soul::gpu::impl
     {
       auto& tlas = gpu_system_->tlas_ref(external_tlas_list[external_tlas_idx].tlas_id);
       const auto& resource_info = external_tlas_resource_infos_[external_tlas_idx];
-      tlas.cache_state          = resource_info.cache_state;
+      if (!resource_info.passes.empty())
+      {
+        tlas.cache_state = resource_info.cache_state;
+      }
     }
 
     for (VkEvent event : garbage_events)

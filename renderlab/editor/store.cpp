@@ -104,6 +104,7 @@ namespace renderlab
 
   void EditorStore::select_entity(EntityId entity_id)
   {
+    ++selection_revision_;
     active_entity_id_ = entity_id;
   }
 
@@ -120,11 +121,11 @@ namespace renderlab
   {
     const EntityId parent =
       world_->is_alive(active_entity_id_) ? active_entity_id_ : world_->root_entity_id();
-    active_entity_id_ = world_->create_entity(EntityDesc{
+    select_entity(world_->create_entity(EntityDesc{
       .name             = "Entity"_str,
       .local_transform  = mat4f32::Identity(),
       .parent_entity_id = parent,
-    });
+    }));
   }
 
   void EditorStore::create_renderable_entity(MeshAssetId mesh_id)
@@ -142,14 +143,14 @@ namespace renderlab
     RenderableComponent comp;
     comp.mesh_id = mesh_id;
     world_->add_renderable(id, comp);
-    active_entity_id_ = id;
+    select_entity(id);
   }
 
   void EditorStore::destroy_entity(EntityId entity_id)
   {
     if (entity_id == active_entity_id_)
     {
-      active_entity_id_ = EntityId::Null();
+      select_entity(EntityId::Null());
     }
     world_->destroy_entity(entity_id);
   }
@@ -215,7 +216,7 @@ namespace renderlab
       }
     }();
     world_->add_light(entity_id, light_component);
-    active_entity_id_ = entity_id;
+    select_entity(entity_id);
   }
 
   void EditorStore::set_light_component(EntityId entity_id, const LightComponent& light_comp)

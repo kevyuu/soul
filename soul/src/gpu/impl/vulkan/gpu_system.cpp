@@ -1697,6 +1697,19 @@ namespace soul::gpu
     get_frame_context().gpu_resource_finalizer.finalize(buffer_ref(buffer_id));
   }
 
+  void System::read_buffer(BufferID buffer_id, void* dst, usize size) const
+  {
+    const auto& buffer = buffer_cref(buffer_id);
+    SOUL_ASSERT(0, buffer.memory_property_flags & VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT);
+    SOUL_ASSERT(0, size <= buffer.desc.size);
+    void* mapped = nullptr;
+    SOUL_VK_CHECK(vmaMapMemory(_db.gpu_allocator, buffer.allocation, &mapped), "Map readback");
+    SOUL_VK_CHECK(
+      vmaInvalidateAllocation(_db.gpu_allocator, buffer.allocation, 0, size), "Invalidate readback");
+    std::memcpy(dst, mapped, size);
+    vmaUnmapMemory(_db.gpu_allocator, buffer.allocation);
+  }
+
   auto System::destroy_buffer_descriptor(BufferID buffer_id) -> void
   {
     _db.descriptor_allocator.destroy_storage_buffer_descriptor(

@@ -70,6 +70,7 @@ namespace renderlab
 
     gpu::ProgramID program_id_;
     gpu::TextureNodeID output_node_id_;
+    gpu::TextureNodeID scene_depth_;
 
   public:
     explicit RenderPipeline(
@@ -125,6 +126,8 @@ namespace renderlab
 
     [[nodiscard]]
     auto get_output() const -> gpu::TextureNodeID;
+
+    [[nodiscard]] auto scene_depth() const -> gpu::TextureNodeID { return scene_depth_; }
 
     auto get_node(StringView name) -> NotNull<RenderNode*>;
 
