@@ -72,11 +72,14 @@ namespace soul::gpu
     }
   }
 
-  TEST(ShaderCompiler, HybridAntiAliasingPasses)
+  TEST(ShaderCompiler, HybridTemporalPasses)
   {
     const auto root = Path::From("."_str);
     const ShaderEntryPoint entry{ShaderStage::COMPUTE, "cs_main"_str};
     constexpr auto paths = Array{
+      "render_nodes/rt_reflection/temporal_accumulation_main.hlsl"_str,
+      "render_nodes/rtao/temporal_accumulation_main.hlsl"_str,
+      "render_nodes/shadow/temporal_denoise_main.hlsl"_str,
       "render_nodes/taa/taa_main.hlsl"_str,
       "render_nodes/dlss/motion.hlsl"_str,
       "render_nodes/dlss/fallback.hlsl"_str,
@@ -84,7 +87,7 @@ namespace soul::gpu
     for (const auto path : paths)
     {
       const auto file = ShaderSource::From(ShaderFile{.path = Path::From(path)});
-      auto result = impl::compile_program({
+      const auto result = impl::compile_program({
         .search_paths = u32cspan(&root, 1),
         .sources      = u32cspan(&file, 1),
         .entry_points = u32cspan(&entry, 1),

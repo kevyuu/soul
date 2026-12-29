@@ -311,22 +311,20 @@ ReprojectResult reproject(
 
   AllMemoryBarrierWithGroupSync();
 
-  f32 mean = neighborhood_mean(texel_coord, sv);
-
-  f32 depth = current_gbuffers.depth.Load(vec3u32(texel_coord, 0)).r;
+  const f32 mean  = neighborhood_mean(texel_coord, sv);
+  const f32 depth = current_gbuffers.depth.Load(vec3u32(texel_coord, 0)).r;
 
   f32 out_ao         = 1.0f;
   f32 history_length = 0.0f;
-  f32 history_ao     = 1.0f;
 
   if (depth != 1.0f)
   {
-    f32 ao = unpack_ao_hit_value(texel_coord, sv);
+    out_ao         = unpack_ao_hit_value(texel_coord, sv);
+    history_length = 1.0f;
 
-    ReprojectResult result = (ReprojectResult)0;
     if (scene.history_valid != 0)
     {
-      result = reproject(
+      const ReprojectResult result = reproject(
         texel_coord,
         depth,
         scene.camera_data.inv_proj_view_mat,
@@ -335,27 +333,19 @@ ReprojectResult reproject(
         prev_gbuffers,
         prev_val_texture,
         prev_history_length_texture);
+
+      if (result.success)
+      {
+        const f32 std_deviation = sqrt(max(mean - mean * mean, 0.0f));
+        const f32 nmin = mean - 0.5f * std_deviation;
+        const f32 nmax = mean + 0.5f * std_deviation;
+        const f32 history_ao = clamp(result.history_output, nmin, nmax);
+
+        history_length = min(32.0f, result.history_length + 1.0f);
+        const f32 alpha = max(push_constant.alpha, 1.0f / history_length);
+        out_ao = lerp(history_ao, out_ao, alpha);
+      }
     }
-
-    history_length = min(32.0f, result.success ? result.history_length + 1.0f : 1.0f);
-    history_ao = result.history_output;
-
-    if (result.success)
-    {
-      f32 spatial_variance = mean;
-      spatial_variance     = max(spatial_variance - mean * mean, 0.0f);
-
-      // Compute the clamping bounding box
-      const f32 std_deviation = sqrt(spatial_variance);
-      const f32 nmin          = mean - 0.5f * std_deviation;
-      const f32 nmax          = mean + 0.5f * std_deviation;
-
-      history_ao = clamp(history_ao, nmin, nmax);
-    }
-
-    const float alpha = result.success ? max(push_constant.alpha, 1.0 / history_length) : 1.0;
-
-    out_ao = lerp(history_ao, ao, alpha);
   }
 
   output_history_length_texture[texel_coord] = history_length;

@@ -313,22 +313,21 @@ ReprojectResult reproject(
 
   populate_cache(sv);
 
-  f32 mean  = neighborhood_mean(texel_coord, sv);
-  f32 depth = current_gbuffers.depth.Load(vec3u32(texel_coord, 0)).r;
-
-  f32 visibility                     = 0.0f;
-  vec2f32 output_visibility_variance = vec2f32(0.0f, 0.0f);
-  vec2f32 output_moments             = vec2f32(0.0f, 0.0f);
+  const f32 mean  = neighborhood_mean(texel_coord, sv);
+  const f32 depth = current_gbuffers.depth.Load(vec3u32(texel_coord, 0)).r;
+  const f32 visibility = unpack_shadow_hit_value(texel_coord, sv);
+  vec2f32 output_visibility_variance = 0.0f;
+  vec2f32 output_moments             = 0.0f;
   f32 history_length                 = 0.0f;
 
   if (depth != 1.0f)
   {
-    visibility = unpack_shadow_hit_value(texel_coord, sv);
+    output_visibility_variance.x = mean;
+    output_moments = vec2f32(mean, mean * mean);
 
-    ReprojectResult result = (ReprojectResult)0;
     if (scene.history_valid != 0)
     {
-      result = reproject(
+      const ReprojectResult result = reproject(
         texel_coord,
         depth,
         scene.camera_data.inv_proj_view_mat,
@@ -337,48 +336,28 @@ ReprojectResult reproject(
         prev_gbuffers,
         prev_val_texture,
         prev_moment_length_texture);
+
+      if (result.success)
+      {
+        const f32 std_deviation = sqrt(max(mean - mean * mean, 0.0f));
+        const f32 nmin = mean - 0.5f * std_deviation;
+        const f32 nmax = mean + 0.5f * std_deviation;
+        const f32 history_visibility = clamp(result.history_output, nmin, nmax);
+
+        history_length = min(32.0f, result.history_length + 1.0f);
+        const f32 weight = 1.0f / (history_length + 1.0f);
+        const f32 alpha = max(push_constant.alpha, weight);
+        const f32 alpha_moments = max(push_constant.moments_alpha, weight);
+        const vec2f32 moments = vec2f32(visibility, visibility * visibility);
+        output_moments = lerp(result.history_moments, moments, alpha_moments);
+        output_visibility_variance.x = lerp(history_visibility, visibility, alpha);
+        output_visibility_variance.y =
+          max(0.0f, output_moments.g - output_moments.r * output_moments.r);
+      }
     }
-
-    history_length         = min(32.0f, result.success ? result.history_length + 1.0f : 0.0f);
-    f32 history_visibility = result.history_output;
-
-    if (result.success)
-    {
-      f32 spatial_variance = mean;
-      spatial_variance     = max(spatial_variance - mean * mean, 0.0f);
-
-      // Compute the clamping bounding box
-      const f32 std_deviation = sqrt(spatial_variance);
-      const f32 nmin          = mean - 0.5f * std_deviation;
-      const f32 nmax          = mean + 0.5f * std_deviation;
-
-      history_visibility = clamp(history_visibility, nmin, nmax);
-    } else {
-      visibility = mean;
-    }
-
-    // this adjusts the alpha for the case where insufficient history is available.
-    // It boosts the temporal accumulation to give the samples equal weights in
-    // the beginning.
-    f32 alpha = result.success ? max(push_constant.alpha, 1.0f / (history_length + 1)) : 1.0;
-    const f32 alpha_moments =
-      result.success ? max(push_constant.moments_alpha, 1.0f / (history_length + 1)) : 1.0;
-
-    // compute first two moments of luminance
-    output_moments.r = visibility;
-    output_moments.g = output_moments.r * output_moments.r;
-
-    // temporal integration of the moments
-    output_moments = lerp(result.history_moments, output_moments, alpha_moments);
-
-    output_visibility_variance.y =
-      max(0.0f, output_moments.g - output_moments.r * output_moments.r);
-
-    output_visibility_variance.x = lerp(history_visibility, visibility, alpha);
   }
 
-  // Temporal integration
-  output_moment_length_texture[texel_coord] = vec4f32(output_moments, history_length, unpack_shadow_hit_value(texel_coord, sv));
+  output_moment_length_texture[texel_coord] = vec4f32(output_moments, history_length, visibility);
   output_val_texture[texel_coord]           = output_visibility_variance;
 
   // If all the threads are in shadow, skip the A-Trous filter.
