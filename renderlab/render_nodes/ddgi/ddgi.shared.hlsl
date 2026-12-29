@@ -275,7 +275,7 @@ struct DdgiVolume
 
 struct RayTracingPC
 {
-  mat4f32 rotation;
+  SOULSL_COLUMN_MAJOR mat4f32 rotation;
   DdgiVolume ddgi_volume;
   u32 frame_idx;
 

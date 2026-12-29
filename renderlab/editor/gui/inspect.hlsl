@@ -8,13 +8,13 @@ float4 sample_source(InspectSource src, float2 uv, out uint integer)
   uint2 size = uint2(src.width, src.height);
   uint2 pixel = min(uint2(saturate(uv) * size), size - 1);
   integer = 0;
-  if (src.flags & INSPECT_UINT)
+  if ((src.flags & INSPECT_UINT) != 0)
   {
     integer = get_texture_2d_u32(src.texture_id).Load(int3(pixel, src.mip));
     uint hash = integer * 2654435761u;
     return float4(float3(hash & 255, (hash >> 8) & 255, (hash >> 16) & 255) / 255.0, 1);
   }
-  if (src.flags & INSPECT_ARRAY)
+  if ((src.flags & INSPECT_ARRAY) != 0)
     return inspect_arrays[src.texture_id.id].Load(int4(pixel, src.layer, src.mip));
   return get_texture_2d(src.texture_id).Load(int3(pixel, src.mip));
 }
@@ -56,18 +56,18 @@ float3 read_value(uint2 p, InspectSource src)
   uint component = p.x / 120;
   uint pos = (p.x / 10) % 12;
   uint glyph = 12;
-  if (src.flags & INSPECT_UINT)
+  if ((src.flags & INSPECT_UINT) != 0)
   {
     if (component == 0 && pos < 10)
       glyph = (integer / powers[9 - pos]) % 10;
   }
-  else if (!(src.flags & INSPECT_MONO) || component == 0)
+  else if ((src.flags & INSPECT_MONO) == 0 || component == 0)
     glyph = digit(value[component], pos);
 
   uint x = (p.x % 10) / 2;
   uint y = p.y / 2;
   const float3 colors[] = {float3(1,.47,.5),float3(.4,.9,.6),float3(.43,.7,1),float3(.93,.94,.99)};
-  if (x < 4 && y >= 1 && y <= 7 && ((glyphs[glyph] >> ((7-y)*4+3-x)) & 1))
+  if (x < 4 && y >= 1 && y <= 7 && ((glyphs[glyph] >> ((7-y)*4+3-x)) & 1) != 0)
     return colors[component];
   return float3(.098,.106,.129);
 }
@@ -99,8 +99,8 @@ void cs_main(uint3 id : SV_DispatchThreadID)
     flags = pc.b.flags;
   }
   float3 rgb = raw.rgb;
-  if (flags & INSPECT_MONO) rgb = raw.rrr;
-  if (flags & INSPECT_DEPTH) rgb = 1 - raw.rrr;
+  if ((flags & INSPECT_MONO) != 0) rgb = raw.rrr;
+  if ((flags & INSPECT_DEPTH) != 0) rgb = 1 - raw.rrr;
   if (pc.channel != 0) rgb = raw[pc.channel - 1].xxx;
   if (any(!isfinite(rgb))) rgb = float3(1,0,1);
   else rgb = saturate(rgb * pc.gain);

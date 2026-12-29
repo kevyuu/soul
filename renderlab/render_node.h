@@ -25,6 +25,7 @@ namespace renderlab
     HashMap<String, gpu::BufferNodeID> buffers;
 
     gpu::TextureNodeID overlay_texture = gpu::TextureNodeID();
+    gpu::TextureNodeID scene_depth;
   };
 
   struct OverlayRenderVariable

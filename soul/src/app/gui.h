@@ -287,6 +287,7 @@ namespace soul::app
     using Workspace      = widgets::Workspace;
     using SceneRow       = widgets::SceneRow;
     using NodeKind       = widgets::NodeKind;
+    using ViewportIcon   = widgets::ViewportIcon;
     using TreeAction     = widgets::TreeAction;
     using Command        = widgets::Command;
     using Palette        = widgets::Palette;
@@ -328,6 +329,9 @@ namespace soul::app
       b8 navigate;
       b8 flying_backward;
       b8 transformed;
+      b8 gizmo_active;
+      b8 pick;
+      i32 hovered_icon;
     };
 
     void apply_theme();
@@ -402,7 +406,8 @@ namespace soul::app
                         vec2f32 resolution,
                         const mat4f32& view_projection,
                         mat4f32* world = nullptr,
-                        u64 object_id  = 0) -> ViewportInput;
+                        u64 object_id  = 0,
+                        std::span<const ViewportIcon> icons = {}) -> ViewportInput;
     auto command_palette_requested() const -> b8;
     auto command_palette_open() const -> b8;
     auto command_palette(Palette& palette, b8 open, std::span<const Command> commands) -> i32;

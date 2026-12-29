@@ -8,7 +8,7 @@
 struct VsInput
 {
   [[vk::location(0)]] vec2f32 position : position;
-  u32 instance_id : SV_InstanceID;
+  u32 instance_id : SV_VulkanInstanceID;
 };
 
 struct VsOutput

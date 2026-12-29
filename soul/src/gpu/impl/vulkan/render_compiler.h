@@ -17,6 +17,7 @@ namespace soul::gpu
   struct RenderCommandDrawIndexedIndirect;
   struct RenderCommandUpdateTexture;
   struct RenderCommandCopyTexture;
+  struct RenderCommandReadPixel;
   struct RenderCommandUpdateBuffer;
   struct RenderCommandCopyBuffer;
   struct RenderCommandDispatch;
@@ -61,6 +62,7 @@ namespace soul::gpu::impl
     void compile_command(const RenderCommandDrawIndexedIndirect& command);
     void compile_command(const RenderCommandUpdateTexture& command);
     void compile_command(const RenderCommandCopyTexture& command);
+    void compile_command(const RenderCommandReadPixel& command);
     void compile_command(const RenderCommandClearTexture& command);
     void compile_command(const RenderCommandUpdateBuffer& command);
     void compile_command(const RenderCommandCopyBuffer& command);

@@ -11,4 +11,4 @@ add_custom_target(
   COMMAND ${CMAKE_COMMAND} -E copy_directory ${CMAKE_CURRENT_LIST_DIR}/assets
           ${CMAKE_CURRENT_BINARY_DIR}/assets)
 add_dependencies(texture_transfer_command_sample texture_transfer_command_assets)
-executable_add_dxc_dependencies(texture_transfer_command_sample)
+executable_add_slang_dependencies(texture_transfer_command_sample)

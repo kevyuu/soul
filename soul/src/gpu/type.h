@@ -1321,6 +1321,7 @@ namespace soul::gpu
     DRAW_INDEX,
     DRAW_INDEXED_INDIRECT,
     COPY_TEXTURE,
+    READ_PIXEL,
     UPDATE_TEXTURE,
     CLEAR_TEXTURE,
     UPDATE_BUFFER,
@@ -1412,6 +1413,14 @@ namespace soul::gpu
     TextureID src_texture                       = TextureID::Null();
     TextureID dst_texture                       = TextureID::Null();
     Span<const TextureRegionCopy*, u32> regions = nilspan;
+  };
+
+  struct RenderCommandReadPixel : RenderCommandTyped<RenderCommandType::READ_PIXEL>
+  {
+    static constexpr PipelineType PIPELINE_TYPE = PipelineType::NON_SHADER;
+    TextureID src_texture;
+    BufferID dst_buffer;
+    vec2u32 pixel = {0, 0};
   };
 
   struct RenderCommandClearTexture : RenderCommandTyped<RenderCommandType::CLEAR_TEXTURE>

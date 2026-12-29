@@ -39,7 +39,15 @@ graph IDs each frame. Both the preview and numeric strip stay on the GPU.
   **Enter** to commit or **Escape** to cancel. Drag a row onto its new parent or onto
   the root to move it up to the top level. Reparenting preserves world placement.
   **Delete** asks for confirmation before removing the entity and its descendants.
-- Select an entity in **Scene Hierarchy**. Use the left rail or hover the viewport and press
+- Click a mesh in the viewport to select its nearest visible instance and reveal it in
+  **Scene Hierarchy**. Click the background to clear selection. Mesh picks resolve after
+  the GPU finishes the frame, so they can take a few frames to appear.
+- A two-pixel orange outline follows the selected mesh. Visible edges are solid, and
+  edges behind other geometry appear at 35% opacity. The outline appears only in the
+  viewport and stays out of exported images.
+- Light and inactive camera icons are clickable through geometry. Transform handles take
+  priority over icons. Hide gizmos to select a mesh under an icon.
+- With an entity selected, use the left rail or hover the viewport and press
   **G** to move, **R** to rotate or tap **S** to scale. Holding **S** for 200 ms starts backward
   flight. **Escape** restores the transform at the start of a drag.
 - Drag a Move arrow for one axis or a colored square for two. Each square's color identifies
@@ -53,7 +61,8 @@ graph IDs each frame. Both the preview and numeric strip stay on the GPU.
   relative to the starting transform. Hold **Ctrl** to temporarily invert snapping.
 - Right-click the image and click a slice, or hold the right button, drag and release on a slice.
   Click the center or press **Escape** to cancel.
-- The top-right buttons toggle the gizmo, translucent panel backgrounds and dimmed inactive icons.
+- The top-right buttons toggle transform handles and scene icons, translucent panel backgrounds
+  and dimmed inactive toolbar icons.
   These are per-viewport settings. They leave the scene pixels and exported images unchanged.
 - Under **Local Transform** or **World Transform**, drag a number horizontally or click to
   type. Rotations use degrees. Click a colored axis letter to reset that component, or the
@@ -96,6 +105,10 @@ graph IDs each frame. Both the preview and numeric strip stay on the GPU.
 [ViewportPanel](../panels/viewport_panel.cpp) supplies the image rectangle, camera and selected
 transform. Render nodes with no controls return false from `has_gui_settings()` so the inspector
 can show an empty section.
+
+For selection outlines, a pipeline can supply its full-resolution, single-sample camera
+depth in `RenderData::scene_depth`. Use the current `proj_view_mat` and a clear depth of 1.
+When this texture is absent, the editor renders scene depth while a visible mesh is selected.
 
 The [GUI tests](../../../test/test_gui.cpp) and [API check](../../../test/check_gui_api.cmake)
 run through the repository's CTest project. See the [sample and test instructions](../../../soul/src/app/gui/README.md#run-the-sample-and-tests).

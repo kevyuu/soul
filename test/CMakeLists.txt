@@ -96,6 +96,7 @@ add_test(gtest_chunked_sparse_pool test_chunked_sparse_pool)
 add_test(gtest_sparse_pool test_sparse_pool)
 
 add_executable(test_gui test_gui.cpp)
+executable_add_slang_dependencies(test_gui)
 target_link_libraries(test_gui PRIVATE soul_app)
 target_compile_definitions(test_gui PRIVATE IMGUI_USER_CONFIG="app/impl/soul_imconfig.h"
                                             IMGUI_DEFINE_MATH_OPERATORS)
@@ -119,3 +120,10 @@ if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
     target_sources(${target} PRIVATE default_allocator.cpp)
   endforeach()
 endif()
+
+add_executable(test_shader_compiler test_shader_compiler.cpp default_allocator.cpp util.cpp)
+target_link_libraries(test_shader_compiler PRIVATE GTest::gtest_main soul)
+target_include_directories(test_shader_compiler PRIVATE ../renderlab)
+executable_add_slang_dependencies(test_shader_compiler)
+add_test(NAME test_shader_compiler COMMAND test_shader_compiler
+         WORKING_DIRECTORY "${PROJECT_SOURCE_DIR}/renderlab")

@@ -30,7 +30,13 @@ namespace renderlab
     gui->dock_workspace("RenderLab workspace"_str, {views, tree, inspectors}, reset);
 
     comfy_graph_editor_panel_.on_gui_render(gui);
-    viewport_panel_.on_gui_render(gui);
+    const auto selection_before_viewport = store_->selection_revision();
+    viewport_panel_.render(gui, *graph);
+    if (store_->selection_revision() != selection_before_viewport &&
+        !store_->get_selected_entity().is_null())
+    {
+      scene_hierarchy_panel_.tree().reveal(*gui);
+    }
     scene_hierarchy_panel_.on_gui_render(gui);
     entity_property_panel_.on_gui_render(gui);
     render_pipeline_panel_.on_gui_render(gui);

@@ -153,6 +153,7 @@ namespace renderlab
 
   void RenderPipeline::submit_passes(NotNull<gpu::RenderGraph*> render_graph)
   {
+    scene_depth_ = gpu::TextureNodeID();
     node_outputs_.cleanup();
     node_outputs_.reserve(render_node_contexts_.size());
 
@@ -188,6 +189,10 @@ namespace renderlab
       if (node_outputs_.back().overlay_texture.is_valid())
       {
         overlay_texture_node = node_outputs_.back().overlay_texture;
+      }
+      if (node_outputs_.back().scene_depth.is_valid())
+      {
+        scene_depth_ = node_outputs_.back().scene_depth;
       }
     }
 

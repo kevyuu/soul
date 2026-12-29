@@ -18,7 +18,7 @@ struct VSOutput
 };
 
 [shader("vertex")]
-VSOutput vs_main(uint vertex_id : SV_VERTEXID)
+VSOutput vs_main(uint vertex_id : SV_VulkanVertexID)
 {
 	VSOutput output;
 	output.position = float4(positions[vertex_id], 0.0, 1.0);

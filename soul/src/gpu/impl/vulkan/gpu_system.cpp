@@ -12,15 +12,12 @@
 #include <string>
 
 #ifdef __linux__
-#  include <dxcapi.h>
 #  define GLFW_INCLUDE_NONE
 #  include <GLFW/glfw3.h>
 #else
 #  include <Windows.h>
 #  undef ERROR
 #  undef OPAQUE
-#  include <dxc/dxcapi.h>
-#  include <wrl/client.h>
 #endif
 
 #include <volk.h>
@@ -50,209 +47,13 @@
 #include "gpu/impl/vulkan/bindless_descriptor_allocator.h"
 #include "gpu/impl/vulkan/enum_mapping.h"
 #include "gpu/impl/vulkan/render_graph_execution.h"
+#include "gpu/impl/vulkan/shader_compiler.h"
 #include "gpu/impl/vulkan/type.h"
 #include "gpu/impl/vulkan/vk_check.h"
-
-static constexpr const char* RESOURCE_HLSL = R"HLSL(
-#define SOULSL_CONST_FUNCTION
-#define SOULSL_INLINE
-
-#define SOULSL_SSBO_BINDING [[vk::binding(0, 0)]]
-#define SOULSL_SRV_BINDING [[vk::binding(0, 2)]]
-
-typedef int i32;
-typedef int64_t i64;
-typedef uint16_t u16;
-typedef uint u32;
-typedef uint64_t u64;
-typedef bool b8;
-
-typedef half f16;
-typedef float f32;
-typedef double f64;
-
-typedef vector <uint16_t, 2> vec2u16;
-typedef vector <uint16_t, 3> vec3u16;
-typedef vector <uint16_t, 4> vec4u16;
-
-typedef vector <int, 2> vec2i32;
-typedef vector <int, 3> vec3i32;
-typedef vector <int, 4> vec4i32;
-
-typedef vector <uint, 2> vec2u32;
-typedef vector <uint, 3> vec3u32;
-typedef vector <uint, 4> vec4u32;
-
-typedef vector <int64_t, 2> vec2i64;
-typedef vector <int64_t, 3> vec3i64;
-typedef vector <int64_t, 4> vec4i64;
-
-typedef vector <uint64_t, 2> vec2u64;
-typedef vector <uint64_t, 3> vec3u64;
-typedef vector <uint64_t, 4> vec4u64;
-
-typedef vector <float, 2> vec2f32;
-typedef vector <float, 3> vec3f32;
-typedef vector <float, 4> vec4f32;
-
-typedef vector <double, 2> vec2f64;
-typedef vector <double, 3> vec3f64;
-typedef vector <double, 4> vec4f64;
-
-typedef matrix <float, 2, 2> mat2f32;
-typedef matrix <float, 3, 3> mat3f32;
-typedef matrix <float, 4, 4> mat4f32;
-
-namespace soulsl
-{
-  static const uint UINT_MAX = 4294967295;
-  struct DescriptorID
-  {
-      uint id;
-
-      b8 is_null() {
-          return id == UINT_MAX;
-      }
-
-      b8 is_valid() {
-          return id != UINT_MAX;
-      }
-  };
-  static const DescriptorID DESCRIPTOR_ID_NULL = { UINT_MAX };
-
-}
-
-[[vk::binding(0, 0)]] ByteAddressBuffer global_buffer_arr[];
-[[vk::binding(0, 0)]] RWByteAddressBuffer global_rw_buffer_arr[];
-[[vk::binding(0, 1)]] SamplerState global_sampler_arr[];
-
-// srv bindings
-SOULSL_SRV_BINDING Texture2D global_texture_2d_arr[];
-
-SOULSL_SRV_BINDING Texture2D<u32> global_texture_2d_u32_arr[];
-
-SOULSL_SRV_BINDING Texture3D global_texture_3d_arr[];
-
-SOULSL_SRV_BINDING TextureCube global_texture_cube_arr[];
-
-// uav bindings
-[[vk::binding(0, 3)]] RWTexture2D<f32> global_rw_texture_2d_f32_arr[];
-[[vk::binding(0, 3)]] RWTexture2D<vec2f32> global_rw_texture_2d_vec2f32_arr[];
-[[vk::binding(0, 3)]] RWTexture2D<vec3f32> global_rw_texture_2d_vec3f32_arr[];
-[[vk::binding(0, 3)]] RWTexture2D<vec4f32> global_rw_texture_2d_vec4f32_arr[];
-[[vk::binding(0, 3)]] RWTexture2D<u32> global_rw_texture_2d_u32_arr[];
-
-template<typename T>
-T get_buffer(soulsl::DescriptorID descriptor_id, uint offset) {
-	return global_buffer_arr[descriptor_id.id].Load<T>(offset);
-}
-
-RWByteAddressBuffer get_rw_buffer(soulsl::DescriptorID descriptor_id) {
-	return global_rw_buffer_arr[descriptor_id.id];
-}
-
-template<typename T>
-T get_buffer_array(soulsl::DescriptorID descriptor_id, uint index) {
-  return global_buffer_arr[descriptor_id.id].Load<T>(index * sizeof(T));
-}
-
-template<typename T>
-T get_buffer_array_with_offset(soulsl::DescriptorID descriptor_id, u32 offset)
-{
-  return global_buffer_arr[descriptor_id.id].Load<T>(offset);
-}
-
-SamplerState get_sampler(soulsl::DescriptorID descriptor_id) {
-	return global_sampler_arr[descriptor_id.id];
-}
-
-Texture2D get_texture_2d(soulsl::DescriptorID descriptor_id) {
-	return global_texture_2d_arr[descriptor_id.id];
-}
-
-Texture2D<u32> get_texture_2d_u32(soulsl::DescriptorID descriptor_id) {
-	return global_texture_2d_u32_arr[descriptor_id.id];
-}
-
-Texture3D get_texture_3d(soulsl::DescriptorID descriptor_id) {
-  return global_texture_3d_arr[descriptor_id.id];
-}
-
-TextureCube get_texture_cube(soulsl::DescriptorID descriptor_id) {
-  return global_texture_cube_arr[descriptor_id.id];
-}
-
-RWTexture2D<f32> get_rw_texture_2d_f32(soulsl::DescriptorID descriptor_id) {
-  return global_rw_texture_2d_f32_arr[descriptor_id.id];
-}
-
-RWTexture2D<vec2f32> get_rw_texture_2d_vec2f32(soulsl::DescriptorID descriptor_id) {
-  return global_rw_texture_2d_vec2f32_arr[descriptor_id.id];
-}
-
-RWTexture2D<vec3f32> get_rw_texture_2d_vec3f32(soulsl::DescriptorID descriptor_id) {
-  return global_rw_texture_2d_vec3f32_arr[descriptor_id.id];
-}
-
-RWTexture2D<vec4f32> get_rw_texture_2d_vec4f32(soulsl::DescriptorID descriptor_id) {
-  return global_rw_texture_2d_vec4f32_arr[descriptor_id.id];
-}
-
-RWTexture2D<u32> get_rw_texture_2d_u32(soulsl::DescriptorID descriptor_id) {
-  return global_rw_texture_2d_u32_arr[descriptor_id.id];
-}
-
-template <typename T>
-vec2u32 get_texture_dimension(Texture2D<T> texture) {
-  u32 width;
-  u32 height;
-  texture.GetDimensions(width, height);
-  return vec2u32(width, height);
-}
-
-template <typename T>
-vec2u32 get_rw_texture_dimension(RWTexture2D<T> texture) {
-  u32 width;
-  u32 height;
-  texture.GetDimensions(width, height);
-  return vec2u32(width, height);
-}
-
-)HLSL";
-static constexpr auto RESOURCE_HLSL_SIZE   = std::char_traits<char>::length(RESOURCE_HLSL);
-
-static constexpr const char* RESOURCE_RT_EXT_HLSL = R"HLSL(
-
-[[vk::binding(0, 4)]] RaytracingAccelerationStructure global_as_arr[];
-
-RaytracingAccelerationStructure get_as(soulsl::DescriptorID descriptor_id) {
-  return global_as_arr[descriptor_id.id];
-  return global_as_arr[descriptor_id.id];
-}
-
-)HLSL";
-
-static constexpr auto RESOURCE_RT_EXT_HLSL_SIZE =
-  std::char_traits<char>::length(RESOURCE_RT_EXT_HLSL);
 
 namespace soul::gpu
 {
   using namespace impl;
-
-#ifdef __linux__
-  template <typename T>
-  using ComPtr = CComPtr<T>;
-#else
-  using Microsoft::WRL::ComPtr;
-#endif
-
-  struct DxcSession
-  {
-    ComPtr<IDxcLibrary> library;
-    ComPtr<IDxcCompiler3> compiler;
-    ComPtr<IDxcUtils> utils;
-    ComPtr<IDxcIncludeHandler> default_include_handler;
-  };
 
   namespace
   {
@@ -377,68 +178,7 @@ namespace soul::gpu
       return VK_FALSE;
     }
 
-    // NOLINTBEGIN(cert-err33-c)
-    inline auto load_file(const char* filepath, memory::Allocator& allocator) -> String
-    {
-      auto* file = std::fopen(filepath, "rb");
-      if (file == nullptr)
-      {
-        SOUL_PANIC_FORMAT("Fail to open file {}", filepath);
-      }
-      SCOPE_EXIT(fclose(file));
-
-      fseek(file, 0, SEEK_END);
-      const auto fsize = ftell(file);
-      fseek(file, 0, SEEK_SET); /* same as rewind(f); */
-
-      auto string = String::WithSize(fsize, &allocator);
-      fread(string.data(), 1, fsize, file);
-
-      return string;
-    }
-
-    // NOLINTEND(cert-err33-c)
   } // namespace
-
-  auto create_dxc_session() -> DxcSession
-  {
-    DxcSession dxc_session;
-    if (const auto result =
-          DxcCreateInstance(CLSID_DxcLibrary, IID_PPV_ARGS(&dxc_session.library));
-        FAILED(result))
-    {
-      SOUL_PANIC("Fail to create dxc library instance");
-    }
-
-    if (const auto result =
-          DxcCreateInstance(CLSID_DxcCompiler, IID_PPV_ARGS(&dxc_session.compiler));
-        FAILED(result))
-    {
-      SOUL_PANIC("Fail to create dxc compiler instance");
-    }
-
-    if (const auto result =
-          DxcCreateInstance(CLSID_DxcUtils, IID_PPV_ARGS(&dxc_session.utils));
-        FAILED(result))
-    {
-      SOUL_PANIC("Fail to create dxc utils instance");
-    }
-
-    if (const auto result = dxc_session.utils->CreateDefaultIncludeHandler(
-          &dxc_session.default_include_handler);
-        FAILED(result))
-    {
-      SOUL_PANIC("Fail to create dxc inlcude handler");
-    }
-
-    return dxc_session;
-  }
-
-  auto get_dxc_session() -> DxcSession*
-  {
-    static DxcSession dxc_global_session = create_dxc_session();
-    return &dxc_global_session;
-  }
 
   auto System::init(const Config& config) -> void
   {
@@ -1968,6 +1708,19 @@ namespace soul::gpu
     get_frame_context().gpu_resource_finalizer.finalize(buffer_ref(buffer_id));
   }
 
+  void System::read_buffer(BufferID buffer_id, void* dst, usize size) const
+  {
+    const auto& buffer = buffer_cref(buffer_id);
+    SOUL_ASSERT(0, buffer.memory_property_flags & VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT);
+    SOUL_ASSERT(0, size <= buffer.desc.size);
+    void* mapped = nullptr;
+    SOUL_VK_CHECK(vmaMapMemory(_db.gpu_allocator, buffer.allocation, &mapped), "Map readback");
+    SOUL_VK_CHECK(
+      vmaInvalidateAllocation(_db.gpu_allocator, buffer.allocation, 0, size), "Invalidate readback");
+    std::memcpy(dst, mapped, size);
+    vmaUnmapMemory(_db.gpu_allocator, buffer.allocation);
+  }
+
   auto System::destroy_buffer_descriptor(BufferID buffer_id) -> void
   {
     _db.descriptor_allocator.destroy_storage_buffer_descriptor(
@@ -2281,209 +2034,38 @@ namespace soul::gpu
   auto System::create_program(const ProgramDesc& program_desc) -> Result<ProgramID, Error>
   {
     SOUL_ASSERT(0, program_desc.entry_points.size() != 0);
-    runtime::ScopeAllocator<> scope_allocator("gpu::System::create_program(const ProgramDesc&"_str);
-
-    const auto program_id = ProgramID(_db.program_pool.create(Program()));
-    Program& program      = _db.program_pool.ref(program_id);
-
-    // ReSharper disable once CppLocalVariableMayBeConst
-    auto* session = get_dxc_session();
-
-    Vector<const String*> shader_sources(&scope_allocator);
-    shader_sources.reserve(program_desc.sources.size());
-    Vector<String> shader_file_sources(&scope_allocator);
-    shader_file_sources.reserve(program_desc.sources.size());
-
-    for (const auto& source : program_desc.sources)
+    auto result = compile_program(program_desc);
+    if (result.is_err())
     {
-      if (source.has_value<ShaderFile>())
-      {
-        const auto& shader_file = source.ref<ShaderFile>();
-        const Path& path        = shader_file.path;
-        const Path full_path    = [&path, &program_desc]() -> Path
-        {
-          if (path.is_absolute())
-          {
-            SOUL_ASSERT_FORMAT(
-              0, std::filesystem::exists(path), "%s does not exist", path.string().c_str());
-            return path.canonical();
-          }
-          for (const auto& search_path : program_desc.search_paths)
-          {
-            auto full_path_candidate = search_path / path;
-            if (exists(full_path_candidate))
-            {
-              return full_path_candidate.canonical();
-            }
-          }
-          SOUL_ASSERT_FORMAT(
-            0, false, "Cannot find file {} in any search path", path.string().c_str());
-          return Path::From(""_str);
-        }();
-        auto full_path_str = full_path.string();
-        shader_file_sources.push_back(load_file(full_path_str.c_str(), scope_allocator));
-        shader_sources.push_back(&shader_file_sources.back());
-      } else
-      {
-        const auto& shader_string = source.ref<ShaderString>();
-        shader_sources.push_back(&shader_string.source);
-      }
+      return Result<ProgramID, Error>::Err(result.err_ref());
     }
 
-    auto total_source_size = std::accumulate(
-      shader_sources.begin(),
-      shader_sources.end(),
-      usize(0),
-      [](const usize prev_size, const String* source) -> usize
-      {
-        return prev_size + source->size();
-      });
-
-    String full_source_string(&scope_allocator);
-    total_source_size += RESOURCE_HLSL_SIZE;
-    total_source_size += RESOURCE_RT_EXT_HLSL_SIZE;
-    full_source_string.reserve(total_source_size);
-    full_source_string.append(RESOURCE_HLSL);
-    full_source_string.append(RESOURCE_RT_EXT_HLSL);
-    for (const auto* shader_source : shader_sources)
+    Program program;
+    for (auto& compiled : result.ok_ref())
     {
-      full_source_string.append(*shader_source);
-    }
-    SOUL_LOG_DEBUG("Full source : {}", full_source_string.data());
-
-    auto code_page = soul::cast<u32>(CP_ACP);
-    ComPtr<IDxcBlobEncoding> source_blob;
-    if (auto result = session->utils->CreateBlob(
-          full_source_string.data(),
-          soul::cast<u32>(full_source_string.size()),
-          code_page,
-          &source_blob);
-        FAILED(result))
-    {
-      SOUL_PANIC("Fail to create source blob");
-    }
-
-    for (const auto& entry_point : program_desc.entry_points)
-    {
-      const auto stage = entry_point.stage;
-      if (entry_point.name.size() == 0)
-      {
-        continue;
-      }
-
-      auto entry_point_name = String::From(entry_point.name);
-      // Tell the compiler to output SPIR-V
-      Vector<LPCWSTR> arguments;
-
-      arguments.push_back(L"-HV");
-      arguments.push_back(L"2021");
-      arguments.push_back(L"-spirv");
-      arguments.push_back(L"-enable-16bit-types");
-      arguments.push_back(L"-O3");
-
-      // Matrix order
-      arguments.push_back(L"-fspv-use-legacy-buffer-matrix-order");
-      // memory layout for resources
-      arguments.push_back(L"-fvk-use-dx-layout");
-      // Vulkan version
-      arguments.push_back(L"-fspv-target-env=vulkan1.3");
-      // useful extensions
-      arguments.push_back(L"-fspv-extension=SPV_EXT_descriptor_indexing");
-      arguments.push_back(L"-fspv-extension=SPV_KHR_ray_tracing");
-      arguments.push_back(L"-fspv-extension=SPV_KHR_ray_query");
-      arguments.push_back(L"-fspv-extension=SPV_EXT_demote_to_helper_invocation");
-
-      const auto entry_point_name_size = entry_point.name.size() + 1;
-      auto* entry_point_wide_chars = scope_allocator.allocate_array<wchar_t>(entry_point_name_size);
-#ifdef __linux__
-      const auto result = std::mbstowcs(
-        entry_point_wide_chars, entry_point_name.c_str(), entry_point_name_size);
-#else
-      size_t entry_point_out_size;
-      const auto result = mbstowcs_s(
-        &entry_point_out_size,
-        entry_point_wide_chars,
-        entry_point_name_size,
-        entry_point_name.c_str(),
-        entry_point_name_size);
-#endif
-      SOUL_ASSERT(0, result != -1, "Invalid multibyte characters");
-      arguments.push_back(L"-E");
-      arguments.push_back(entry_point_wide_chars);
-
-      static constexpr auto target_profile_map = FlagMap<ShaderStage, LPCWSTR>::FromKeyValues({
-        {ShaderStage::VERTEX, L"vs_6_5"},
-        {ShaderStage::FRAGMENT, L"ps_6_5"},
-        {ShaderStage::COMPUTE, L"cs_6_5"},
-        {ShaderStage::GEOMETRY, L"gs_6_5"},
-        {ShaderStage::RAYGEN, L"lib_6_5"},
-        {ShaderStage::CLOSEST_HIT, L"lib_6_5"},
-        {ShaderStage::MISS, L"lib_6_5"},
-      });
-      arguments.push_back(L"-T");
-      arguments.push_back(target_profile_map[stage]);
-
-      if (program_desc.search_paths.size() > 0)
-      {
-        arguments.push_back(L"-I");
-      }
-
-      std::vector<std::wstring> search_paths;
-      for (const auto& search_path : program_desc.search_paths)
-      {
-        search_paths.push_back(search_path.wstring());
-        arguments.push_back(search_paths.back().c_str());
-      }
-
-      DxcBuffer source_buffer = {
-        .Ptr      = source_blob->GetBufferPointer(),
-        .Size     = source_blob->GetBufferSize(),
-        .Encoding = 0,
-      };
-
-      // Compile shader
-      ComPtr<IDxcResult> result_op;
-      auto hres = session->compiler->Compile(
-        &source_buffer,
-        arguments.data(),
-        soul::cast<uint32_t>(arguments.size()),
-        std::to_address(session->default_include_handler),
-        IID_PPV_ARGS(&result_op));
-
-      if (SUCCEEDED(hres))
-      {
-        result_op->GetStatus(&hres);
-      }
-      ComPtr<IDxcBlobUtf8> pErrors = nullptr;
-      // Note that d3dcompiler would return null if no errors or warnings are present.
-      // IDxcCompiler3::Compile will always return an error buffer,
-      // but its length will be zero if there are no warnings or errors.
-      if (
-        SUCCEEDED(result_op->GetOutput(DXC_OUT_ERRORS, IID_PPV_ARGS(&pErrors), nullptr)) &&
-        pErrors != nullptr && pErrors->GetStringLength() != 0)
-      {
-        std::fprintf(stderr, "Warnings and Errors:\n%s\n", pErrors->GetStringPointer()); // NOLINT
-      }
-
-      // Get compilation result
-      ComPtr<IDxcBlob> code;
-      result_op->GetResult(&code);
-
-      // Create a Vulkan shader module from the compilation result
       const VkShaderModuleCreateInfo shader_module_ci = {
         .sType    = VK_STRUCTURE_TYPE_SHADER_MODULE_CREATE_INFO,
-        .codeSize = code->GetBufferSize(),
-        .pCode    = soul::cast<u32*>(code->GetBufferPointer()),
+        .codeSize = compiled.code.size() * sizeof(u32),
+        .pCode    = compiled.code.data(),
       };
-      VkShaderModule shader_module;
-      vkCreateShaderModule(_db.device, &shader_module_ci, nullptr, &shader_module);
+      VkShaderModule shader_module = VK_NULL_HANDLE;
+      if (vkCreateShaderModule(_db.device, &shader_module_ci, nullptr, &shader_module) != VK_SUCCESS)
+      {
+        for (const auto& shader : program.shaders)
+        {
+          vkDestroyShaderModule(_db.device, shader.vk_handle, nullptr);
+        }
+        return Result<ProgramID, Error>::Err(
+          Error(ErrorKind::OTHER, "Shader module creation failed"_str));
+      }
       program.shaders.push_back(Shader{
-        .stage       = stage,
+        .stage       = compiled.stage,
         .vk_handle   = shader_module,
-        .entry_point = std::move(entry_point_name),
+        .entry_point = std::move(compiled.entry_point),
       });
     }
 
+    const auto program_id = ProgramID(_db.program_pool.create(std::move(program)));
     return Result<ProgramID, Error>::Ok(program_id);
   }
 

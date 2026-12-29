@@ -90,7 +90,7 @@ vec3f32 temporal_integrate(
   const vec2f32 current_uv = uv + jitter;
   const vec2f32 history_uv = uv + motion;
 
-  if (!push_constant.history_valid || any(history_uv <= 0.0) || any(history_uv >= 1.0))
+  if (push_constant.history_valid == 0 || any(history_uv <= 0.0) || any(history_uv >= 1.0))
   {
     return sanitize_hdr(current_color_texture.SampleLevel(sampler, current_uv, 0).rgb, vec3f32(0.0, 0.0, 0.0));
   }

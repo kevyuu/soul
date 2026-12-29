@@ -9,7 +9,7 @@ struct VSInput
   [[vk::location(1)]] vec3f32 normal : NORMAL;
   [[vk::location(2)]] vec4f32 tangent : TANGENT;
   [[vk::location(3)]] vec2f32 tex_coord : TEXCOORD;
-  uint instance_id : SV_InstanceID;
+  uint instance_id : SV_VulkanInstanceID;
 };
 
 struct VSOutput

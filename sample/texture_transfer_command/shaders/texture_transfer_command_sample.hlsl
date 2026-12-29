@@ -4,11 +4,11 @@ struct VSInput {
 	[[vk::location(2)]] float2 tex_coord: TEXCOORD;
 };
 
-[[vk::push_constant]]
-struct push_constant {
+struct PushConstant {
 	soulsl::DescriptorID texture_descriptor_id;
 	soulsl::DescriptorID sampler_descriptor_id;
-} push_constant;
+};
+[[vk::push_constant]] PushConstant push_constant;
 
 struct VSOutput
 {

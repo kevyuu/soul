@@ -1,6 +1,7 @@
 #pragma once
 
 #include "core/array.h"
+#include "core/flag_map.h"
 #include "core/not_null.h"
 #include "core/span.h"
 #include "core/string.h"
@@ -69,6 +70,14 @@ namespace renderlab
       Array<gpu::ColorAttachmentDesc, gpu::MAX_COLOR_ATTACHMENT_PER_SHADER> color_attachments;
       gpu::DepthStencilAttachmentDesc depth_stencil_attachment;
       gpu::DepthBiasDesc depth_bias_desc;
+      b8 position_only = false;
+      RenderInstanceId instance = RenderInstanceId::Null();
+    };
+
+    struct DrawRange
+    {
+      u32 first = 0;
+      u32 count = 0;
     };
 
     struct DrawArgs
@@ -108,6 +117,7 @@ namespace renderlab
       gpu::BufferID light_instance_buffer;
 
       Vector<DrawArgs> draw_args_list;
+      Vector<FlagMap<gpu::IndexType, DrawRange>> instance_draws;
 
       gpu::BlasGroupID blas_group_id;
       gpu::BlasGroupNodeID blas_group_node_id;

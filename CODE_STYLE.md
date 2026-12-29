@@ -142,7 +142,7 @@ shows how to pass resources between those phases.
    to the command list. Capture local values such as the viewport by value. A reference or
    captured `this` must remain valid until execution finishes.
 3. Keep push constants and workgroup dimensions in a [shared header](renderlab/render_nodes/tone_map/tone_map.shared.hlsl)
-   that both C++ and [HLSL](renderlab/render_nodes/tone_map/tone_map_main.hlsl) include.
+   that both C++ and [Slang](renderlab/render_nodes/tone_map/tone_map_main.hlsl) include.
    Check that the registered entry point matches the shader, such as `cs_main`.
 
 The same lifetime rule applies to runtime tasks. [CommandList](soul/src/gpu/command_list.h)

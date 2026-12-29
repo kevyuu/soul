@@ -5,17 +5,17 @@
 
 using namespace soul;
 
-static constexpr auto TEXTURE_2D_HLSL = R"HLSL(
+static constexpr auto TEXTURE_2D_SLANG = R"SLANG(
 struct VSInput {
 	[[vk::location(0)]] float2 position: POSITION;
 	[[vk::location(1)]] float2 tex_coord: TEXCOORD;
 };
 
-[[vk::push_constant]]
-struct push_constant {
+struct PushConstant {
 	soulsl::DescriptorID texture_descriptor_id;
 	soulsl::DescriptorID sampler_descriptor_id;
-} push_constant;
+};
+[[vk::push_constant]] PushConstant push_constant;
 
 struct VSOutput
 {
@@ -46,7 +46,7 @@ PSOutput ps_main(VSOutput input)
 	output.color = test_texture.Sample(test_sampler, input.tex_coord);
 	return output;
 }
-)HLSL"_str;
+)SLANG"_str;
 
 struct Vertex
 {
@@ -67,7 +67,7 @@ static constexpr Index INDICES[] = {0, 1, 2, 2, 3, 0};
 Texture2DRGPass::Texture2DRGPass(gpu::System* gpu_system) : gpu_system_(gpu_system)
 {
   const auto shader_source =
-    gpu::ShaderSource::From(gpu::ShaderString{String::From(TEXTURE_2D_HLSL)});
+    gpu::ShaderSource::From(gpu::ShaderString{String::From(TEXTURE_2D_SLANG)});
   const auto search_path      = Path::From("shaders/"_str);
   constexpr auto entry_points = soul::Array{
     gpu::ShaderEntryPoint{gpu::ShaderStage::VERTEX, "vs_main"_str},

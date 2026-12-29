@@ -74,7 +74,7 @@ LightRaySample sample_sun_light(
 
 LightRaySample sample_light(GPULightInstance light_instance, vec3f32 surface_pos)
 {
-  LightRaySample ray_sample;
+  LightRaySample ray_sample = {};
   switch (light_instance.radiation_type)
   {
   case (u32)(LightRadiationType::POINT):
