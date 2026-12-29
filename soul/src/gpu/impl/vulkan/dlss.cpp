@@ -75,7 +75,7 @@ namespace soul::gpu
       SOUL_LOG_WARN("NGX extension query failed: {:#x}", u32(result));
       return false;
     }
-    auto enumerate = [physical_device](u32* size, VkExtensionProperties* properties)
+    const auto enumerate = [physical_device](u32* size, VkExtensionProperties* properties)
     {
       return physical_device
                ? vkEnumerateDeviceExtensionProperties(physical_device, nullptr, size, properties)
@@ -95,7 +95,7 @@ namespace soul::gpu
     auto enabled = extensions.clone();
     for (u32 i = 0; i < count; ++i)
     {
-      const char* name = required[i].extensionName;
+      const char* const name = required[i].extensionName;
       if (
         std::ranges::none_of(
           supported,

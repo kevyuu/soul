@@ -15,7 +15,7 @@ namespace renderlab
     {
       gui->separator_text("Environment map"_str);
       auto setting = store_->get_env_map_setting();
-      bool changed = gui->slider("Intensity"_str, &setting.intensity, 0.f, 10.f);
+      auto changed = gui->slider("Intensity"_str, &setting.intensity, 0.f, 10.f);
       changed |= gui->color_field("Tint"_str, &setting.tint);
       if (changed)
       {

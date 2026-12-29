@@ -37,6 +37,15 @@ Use trailing return types for functions that return a value. Mark read-only memb
 `const`. Use `[[nodiscard]]` for queries and factories where discarding the result is a mistake.
 Both `void f()` and `auto f() -> void` occur in the engine. Match neighboring declarations.
 
+Strive for **Almost Always const**. Declare locals and read-only references `const` by
+default. Leave a value mutable when you change it, pass it as an output, or move from it.
+Use `constexpr` for compile-time constants.
+
+Prefer `auto` when it improves readability. For example, `const auto size = scene.get_viewport();`
+keeps the focus on the query, and `auto vertices = Vector<Vertex>::WithSize(count);` avoids
+repeating the type. Keep the type explicit when it conveys a unit, precision, or conversion.
+Use `const auto&` to borrow a read-only object without copying it.
+
 In [string_util.cpp](soul/src/misc/string_util.cpp), `find_char` returns the first match.
 The caller can distinguish a match at index zero from `nilopt`.
 
@@ -69,6 +78,19 @@ See `Rect2D` in [GPU types](soul/src/gpu/type.h).
 For [`FlagSet<E>`](soul/src/core/flag_set.h), start the scoped enum at zero, use consecutive
 values, and put `COUNT` last. The values are bit indices. For example, `BufferUsage::INDEX`
 selects bit zero.
+
+## Data structures
+
+Use [Soul core](soul/src/core) data structures. Do not use STL data structures in project code.
+Standard algorithms and utilities such as `std::ranges::find` and `std::move` work with Soul types.
+
+| Need | Soul type |
+| --- | --- |
+| Fixed-size array | [`Array<T, N>`](soul/src/core/array.h) |
+| Growable sequence | [`Vector<T>`](soul/src/core/vector.h) or [`SBOVector<T>`](soul/src/core/sbo_vector.h) for inline storage |
+| Keyed lookup | [`HashMap<K, V>`](soul/src/core/hash_map.h) or [`BTreeMap<K, V>`](soul/src/core/btree_map.h) for ordered keys |
+| Text | [`String`](soul/src/core/string.h) or [`StringView`](soul/src/core/string_view.h) for borrowed text |
+| Optional value or alternatives | [`Option<T>`](soul/src/core/option.h) or [`Variant<Ts...>`](soul/src/core/variant.h) |
 
 ## Ownership and lifetimes
 

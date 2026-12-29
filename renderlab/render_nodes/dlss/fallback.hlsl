@@ -11,6 +11,6 @@ void cs_main(uint3 id : SV_DispatchThreadID)
   color.GetDimensions(src.x, src.y);
   output.GetDimensions(dst.x, dst.y);
   if (any(id.xy >= dst)) return;
-  uint2 pixel = uint2((float2(id.xy) + 0.5) * src / dst);
+  const uint2 pixel = uint2((float2(id.xy) + 0.5) * src / dst);
   output[id.xy] = color.Load(int3(pixel, 0));
 }

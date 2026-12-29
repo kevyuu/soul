@@ -209,7 +209,7 @@ namespace soul::gpu
     SOUL_VK_CHECK(volkInitialize(), "Volk initialization fail!");
     SOUL_LOG_INFO("Volk initialization sucessful");
 
-    auto create_instance = [this, &config]() -> VkInstance
+    const auto create_instance = [this, &config]() -> VkInstance
     {
       const VkApplicationInfo app_info = {
         .sType              = VK_STRUCTURE_TYPE_APPLICATION_INFO,
