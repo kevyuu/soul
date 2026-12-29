@@ -6,7 +6,7 @@ interface SampleGenerator
   vec2f32 sample_2d();
 };
 
-class BlueNoiseSampleGenerator : SampleGenerator
+struct BlueNoiseSampleGenerator : SampleGenerator
 {
 
   Texture2D sobol_texture;
@@ -23,17 +23,14 @@ class BlueNoiseSampleGenerator : SampleGenerator
     BlueNoiseSampleGenerator result;
     result.sobol_texture              = get_texture_2d(sobol_descriptor_id);
     result.scrambling_ranking_texture = get_texture_2d(scrambling_ranking_descriptor_id);
-    result.texel_id                   = texel_id;
-    result.frame_index                = frame_index;
+    result.texel_id                   = texel_id % 128;
+    result.frame_index                = frame_index % 256;
     return result;
   }
 
   f32 sample_blue_noise(i32 sample_dimension)
   {
     // wrap arguments
-    texel_id.x       = texel_id.x % 128;
-    texel_id.y       = texel_id.y % 128;
-    frame_index      = frame_index % 256;
     sample_dimension = sample_dimension % 4;
 
     // xor index based on optimized ranking

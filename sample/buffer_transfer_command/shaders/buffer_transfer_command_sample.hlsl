@@ -5,11 +5,11 @@ struct VSInput {
 	[[vk::location(1)]] float3 color: COLOR;
 };
 
-[[vk::push_constant]]
-struct push_constant {
+struct PushConstant {
 	soulsl::DescriptorID transform_descriptor_id;
 	uint offset;
-} push_constant;
+};
+[[vk::push_constant]] PushConstant push_constant;
 
 struct VSOutput
 {

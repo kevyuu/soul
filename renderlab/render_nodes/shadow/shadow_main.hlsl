@@ -60,8 +60,8 @@ vec2f32 TexelIndexToUV(vec2u32 index, vec2u32 texture_size)
     const GPULightInstance light_instance = scene.get_light_instance(u32(0));
     vec2f32 rng_val                       = sample_generator.sample_2d();
     LightRaySample ray_sample = sample_sun_light(light_instance, world_position, rng_val);
-    result                    = query_visibility(
-      scene.get_tlas(), world_position + n * 0.05f, ray_sample.direction, ray_sample.distance);
+    result                    = u32(query_visibility(
+      scene.get_tlas(), world_position + n * 0.05f, ray_sample.direction, ray_sample.distance));
   }
 
   InterlockedOr(group_visibility, result << group_index);

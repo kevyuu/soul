@@ -36,7 +36,7 @@ add_executable(renderlab ${RENDERLAB_SOURCES})
 target_link_libraries(renderlab PRIVATE soul_app cgltf mikktspace)
 
 target_include_directories(renderlab PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
-executable_add_dxc_dependencies(renderlab)
+executable_add_slang_dependencies(renderlab)
 
 function(create_shaders_target shader_target_name shader_sources)
   set(SHADER_TARGET_BASE_DIR ${CMAKE_CURRENT_BINARY_DIR}/shaders)

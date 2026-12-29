@@ -3,14 +3,14 @@ struct VSInput {
 };
 
 
-[[vk::push_constant]]
-struct push_constant {
-	mat4f32 projection;
-	mat4f32 view;
+struct PushConstant {
+	SOULSL_COLUMN_MAJOR mat4f32 projection;
+	SOULSL_COLUMN_MAJOR mat4f32 view;
 	soulsl::DescriptorID texture_descriptor_id;
 	soulsl::DescriptorID sampler_descriptor_id;
 	f32 alignment1, alignment2;
-} push_constant;
+};
+[[vk::push_constant]] PushConstant push_constant;
 
 struct VSOutput
 {

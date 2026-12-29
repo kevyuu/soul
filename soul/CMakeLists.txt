@@ -20,6 +20,7 @@ set(SOUL_SOURCES
     src/gpu/impl/vulkan/common.cpp
     src/gpu/impl/vulkan/glfw_wsi.cpp
     src/gpu/impl/vulkan/gpu_system.cpp
+    src/gpu/impl/vulkan/shader_compiler.cpp
     src/gpu/impl/vulkan/render_compiler.cpp
     src/gpu/impl/vulkan/render_graph.cpp
     src/gpu/impl/vulkan/render_graph_registry.cpp
@@ -31,7 +32,13 @@ set(SOUL_SOURCES
     "$<$<STREQUAL:${CMAKE_SYSTEM_NAME},Darwin>:${SOUL_SOURCES_OSX}>"
     "$<$<STREQUAL:${CMAKE_SYSTEM_NAME},Windows>:${SOUL_SOURCES_WINDOWS}>")
 
+set(resource_shader "${CMAKE_CURRENT_SOURCE_DIR}/src/gpu/impl/vulkan/resources.slang")
+set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${resource_shader}")
+file(READ "${resource_shader}" RESOURCE_SLANG)
+configure_file(src/gpu/impl/vulkan/resources.h.in generated/resources.h @ONLY)
+
 add_library(soul STATIC ${SOUL_SOURCES})
+target_include_directories(soul PRIVATE "${CMAKE_CURRENT_BINARY_DIR}/generated")
 if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
   target_sources(soul PRIVATE src/memory/impl/linux/page_allocator.cpp)
 endif()
@@ -45,7 +52,7 @@ target_link_system_libraries(
   vk_mem_alloc
   Tracy::TracyClient
   PRIVATE
-  dxc)
+  slang::slang)
 target_compile_definitions(soul PUBLIC TRACY_ENABLE NOMINMAX SOUL_HOST_CODE)
 
 get_target_property(soul_include_directories soul INCLUDE_DIRECTORIES)

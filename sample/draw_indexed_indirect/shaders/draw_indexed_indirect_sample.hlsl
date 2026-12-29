@@ -1,5 +1,5 @@
-#include "shaders/draw_indexed_indirect_type.hlsl"
-#include "shaders/raster_type.hlsl"
+#include "draw_indexed_indirect_type.hlsl"
+#include "raster_type.hlsl"
 
 [[vk::push_constant]] RasterPushConstant push_constant;
 
@@ -8,7 +8,7 @@ struct VSInput {
   [[vk::location(1)]] float3 normal : NORMAL;
   [[vk::location(2)]] float3 color : COLOR;
   [[vk::location(3)]] float2 tex_coord : TEXCOORD;
-  uint instance_id: SV_InstanceID;
+  uint instance_id: SV_VulkanInstanceID;
 };
 
 struct VSOutput {
@@ -34,7 +34,7 @@ struct VSOutput {
 
   output.world_position = world_position.xyz;
 
-  output.world_normal = mul(instance_data.normal_matrix, input.normal);
+  output.world_normal = mul(instance_data.normal_matrix, float4(input.normal, 0.0)).xyz;
 
   output.color = input.color;
 
