@@ -233,14 +233,4 @@ namespace renderlab
   {
     render_scene_->set_env_map_setting(env_map_setting);
   }
-
-  auto EditorStore::get_render_setting() -> RenderSetting
-  {
-    return render_scene_->get_render_setting();
-  }
-
-  void EditorStore::set_render_setting(const RenderSetting& render_setting)
-  {
-    render_scene_->set_render_setting(render_setting);
-  }
 } // namespace renderlab

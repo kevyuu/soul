@@ -57,7 +57,6 @@ namespace renderlab::gui
     }
     if (store.ready())
     {
-      actions.push_back({"jitter", "Toggle camera jitter", "Setting"});
       actions.push_back({"entity", "Create empty entity", "Scene"});
       actions.push_back({"point", "Create point light", "Scene"});
       actions.push_back({"spot", "Create spot light", "Scene"});
@@ -100,12 +99,6 @@ namespace renderlab::gui
     } else if (key == "import")
     {
       import_scene = true;
-    } else if (key == "jitter")
-    {
-      auto setting          = store.get_render_setting();
-      setting.enable_jitter = !setting.enable_jitter;
-      store.set_render_setting(setting);
-      store.activity().notify("Camera jitter", setting.enable_jitter ? "Enabled" : "Disabled");
     } else if (actions[chosen].group == "Window")
     {
       gui.focus_window(key.c_str());

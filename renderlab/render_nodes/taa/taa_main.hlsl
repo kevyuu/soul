@@ -178,7 +178,7 @@ vec3f32 temporal_integrate(
     motion = motion_curve_gbuffer.SampleLevel(nearest_clamp_sampler, unjittered_uv, 0).xy;
     depth  = depth_texture.SampleLevel(nearest_clamp_sampler, unjittered_uv, 0).x;
   }
-  vec2f32 unjittered_motion = motion + scene.camera_data.jitter - scene.prev_camera_data.jitter;
+  vec2f32 unjittered_motion = scene.unjittered_motion(unjittered_uv, depth, motion);
 
   vec3f32 output = temporal_integrate(uv, scene.camera_data.jitter, unjittered_motion, depth, linear_clamp_sampler, texel_uv_size);
 

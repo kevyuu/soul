@@ -38,6 +38,16 @@ namespace renderlab
 
   class RenderPipeline
   {
+  public:
+    class Settings
+    {
+    public:
+      virtual ~Settings() = default;
+      [[nodiscard]]
+      virtual auto prepare_frame(vec2u32 display_size) -> vec2u32 = 0;
+      virtual void on_gui_render(NotNull<app::Gui*> gui)          = 0;
+    };
+
   private:
     struct RenderNodeInput
     {
@@ -56,7 +66,8 @@ namespace renderlab
 
     memory::Allocator* allocator_;
     NotNull<gpu::System*> gpu_system_;
-    NotNull<const RenderScene*> scene_;
+    NotNull<RenderScene*> scene_;
+    MaybeNull<Settings*> settings_ = nilopt;
     RenderConstant render_constant_;
     Vector<String> render_constant_texture_names_;
     Vector<RenderNodeContext> render_node_contexts_;
@@ -73,9 +84,8 @@ namespace renderlab
     gpu::TextureNodeID scene_depth_;
 
   public:
-    explicit RenderPipeline(
-      NotNull<const RenderScene*> scene,
-      NotNull<memory::Allocator*> allocator = get_default_allocator());
+    explicit RenderPipeline(NotNull<RenderScene*> scene,
+                            NotNull<memory::Allocator*> allocator = get_default_allocator());
 
     RenderPipeline(const RenderPipeline&) = delete;
 
@@ -89,15 +99,21 @@ namespace renderlab
 
     template <ts_invocable Fn>
       requires(can_convert_v<invoke_result_t<Fn>*, RenderNode*>)
-    void generate_node(String&& name, Fn render_node_fn)
+    auto generate_node(String&& name, Fn render_node_fn) -> NotNull<invoke_result_t<Fn>*>
     {
-      auto result_node = allocator_->generate(render_node_fn);
+      const auto node = allocator_->generate(render_node_fn).unwrap();
       render_node_contexts_.push_back(RenderNodeContext{
-        .node = result_node.some_ref().get(),
+        .node = node,
         .name = name.clone(),
       });
 
       name_to_node_index_.insert(std::move(name), render_node_contexts_.size() - 1);
+      return node;
+    }
+
+    void set_settings(NotNull<Settings*> settings)
+    {
+      settings_ = MaybeNull<Settings*>::Some(settings);
     }
 
     template <ts_fn<void, const RenderNode&, StringView> Fn>

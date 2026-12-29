@@ -31,7 +31,7 @@ vec2f32 texel_coord_to_uv(vec2u32 index, vec2u32 texture_size)
   RWTexture2D<vec4f32> out_texture = get_rw_texture_2d_vec4f32(push_constant.output_texture);
 
   const vec2i32 texel_coord = sv.global_id.xy;
-  const vec2f32 uv          = texel_coord_to_uv(texel_coord, vec2u32(1920, 1080));
+  const vec2f32 uv          = texel_coord_to_uv(texel_coord, get_texture_dimension(depth_texture));
   const vec3i32 load_index  = vec3u32(texel_coord, 0);
 
   const vec4f32 normal_roughness = normal_roughness_texture.Load(load_index);

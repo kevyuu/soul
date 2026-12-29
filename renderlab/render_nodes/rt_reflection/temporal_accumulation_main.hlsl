@@ -277,64 +277,54 @@ ReprojectResult reproject(
 
   AllMemoryBarrierWithGroupSync();
 
-  f32 depth = current_gbuffers.depth.Load(vec3u32(texel_coord, 0)).r;
+  const f32 depth = current_gbuffers.depth.Load(vec3u32(texel_coord, 0)).r;
 
   vec4f32 output_color_variance = 0.0f;
   vec4f32 output_moments        = 0.0f;
-  f32 history_length            = 0.0f;
 
   if (depth != 1.0f)
   {
-    vec4f32 color_ray_length = ray_trace_result_texture.Load(vec3u32(texel_coord, 0));
-    vec3f32 color            = color_ray_length.xyz;
-    f32 ray_length           = color_ray_length.w;
+    const vec4f32 color_ray_length = ray_trace_result_texture.Load(vec3u32(texel_coord, 0));
+    const vec3f32 color            = color_ray_length.xyz;
+    const f32 luma                 = luminance(color);
+    vec3f32 accumulated_color      = color;
+    vec2f32 moments                = vec2f32(luma, luma * luma);
+    f32 history_length             = 1.0f;
 
-    ReprojectResult result = reproject(
-      texel_coord,
-      depth,
-      camera_data.position,
-      camera_data.inv_proj_view_mat,
-      prev_camera_data.proj_view_mat,
-      ray_length,
-      current_gbuffers,
-      prev_gbuffers,
-      prev_color_variance_texture,
-      prev_moments_texture);
-
-    history_length        = min(32.0f, result.success ? result.history_length + 1.0f : 1.0f);
-    vec3f32 history_color = result.history_output;
-
-    if (result.success)
+    if (scene.history_valid != 0)
     {
-      const NeighborhoodStatistic statistic = calculate_neighborhood_statistic(texel_coord, sv);
+      const ReprojectResult result = reproject(
+        texel_coord,
+        depth,
+        camera_data.position,
+        camera_data.inv_proj_view_mat,
+        prev_camera_data.proj_view_mat,
+        color_ray_length.w,
+        current_gbuffers,
+        prev_gbuffers,
+        prev_color_variance_texture,
+        prev_moments_texture);
 
-      const vec3f32 radiance_min = statistic.mean - statistic.std_dev;
-      const vec3f32 radiance_max = statistic.mean + statistic.std_dev;
+      if (result.success)
+      {
+        const NeighborhoodStatistic statistic = calculate_neighborhood_statistic(texel_coord, sv);
+        const vec3f32 radiance_min = statistic.mean - statistic.std_dev;
+        const vec3f32 radiance_max = statistic.mean + statistic.std_dev;
+        vec3f32 history_color = clip_aabb(radiance_min, radiance_max, result.history_output);
+        history_color.x = isnan(history_color.x) ? color.x : history_color.x;
+        history_color.y = isnan(history_color.y) ? color.y : history_color.y;
+        history_color.z = isnan(history_color.z) ? color.z : history_color.z;
 
-      history_color = clip_aabb(radiance_min, radiance_max, history_color.xyz);
-      history_color.x = isnan(history_color.x) ? color.x : history_color.x;
-      history_color.y = isnan(history_color.y) ? color.y : history_color.y;
-      history_color.z = isnan(history_color.z) ? color.z : history_color.z;
+        history_length = min(32.0f, result.history_length + 1.0f);
+        const f32 alpha = max(push_constant.alpha, 1.0f / history_length);
+        const f32 alpha_moments = max(push_constant.moments_alpha, 1.0f / history_length);
+        accumulated_color = lerp(history_color, color, alpha);
+        moments = lerp(result.history_moments, moments, alpha_moments);
+      }
     }
 
-    const f32 alpha = result.success ? max(push_constant.alpha, 1.0f / history_length) : 1.0;
-    const f32 alpha_moments =
-      result.success ? max(push_constant.moments_alpha, 1.0f / history_length) : 1.0;
-
-    // compute first two moments of luminance
-    vec2f32 moments = 0.0f;
-    moments.r       = luminance(color);
-    moments.g       = moments.r * moments.r;
-
-    // temporal integration of the moments
-    moments = lerp(result.history_moments, moments, alpha_moments);
-
-    f32 variance = max(0.0f, moments.g - moments.r * moments.r);
-
-    // temporal integration of radiance
-    vec3f32 accumulated_color = lerp(history_color, color, alpha);
-
-    output_moments        = vec4f32(moments.xy, history_length, 0.0f);
+    const f32 variance    = max(0.0f, moments.g - moments.r * moments.r);
+    output_moments        = vec4f32(moments, history_length, 0.0f);
     output_color_variance = vec4f32(accumulated_color, variance);
   }
 

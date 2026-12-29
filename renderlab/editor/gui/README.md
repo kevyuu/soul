@@ -88,7 +88,7 @@ graph IDs each frame. Both the preview and numeric strip stay on the GPU.
   Click to type arithmetic with +, −, * and / (for example, \`1/3\`). Integer fields require
   a whole result. The reset arrow restores the first value shown for that property in this
   session. Right-click the label to reset even when the arrow does not fit.
-- In **Scene Setting → EnvMap**, click the intensity value to enter a number or drag the track.
+- In **Scene Setting → Environment map**, click the intensity value to enter a number or drag the track.
 - Click **Tint** or a light's **Color** swatch to edit it live. Pick a hue, then drag in the
   saturation and brightness field. Drag or type RGB or HSV values, or paste a six-digit hex
   color. The left swatch restores the original color and the right swatch copies the current
@@ -98,7 +98,33 @@ graph IDs each frame. Both the preview and numeric strip stay on the GPU.
 - Drag tabs and splitters to rearrange the workspace. **Setting → Reset workspace** restores the
   viewport, hierarchy and inspector layout.
 
+## Display size and viewport
+
+Choose **Render Pipeline → Anti-aliasing** to switch modes. TAA and DLAA render at the
+display size. DLSS renders at a smaller viewport and upscales before tone mapping.
+RenderLab falls back to TAA if the selected NVIDIA mode is unavailable.
+
+| [`RenderScene`](../../render/render_scene.h) query | What it measures in pixels | Use it for |
+| --- | --- | --- |
+| `get_display_size()` | Requested output image size | Tone mapping, viewport image aspect ratio and picking |
+| `get_viewport()` | Internal render size for this frame | G-buffer, lighting, temporal history and converting camera jitter to render pixels |
+
+`RenderScene::set_viewport()` sets the requested display size. During frame preparation
+the pipeline chooses the internal viewport and resets temporal history if its size changes.
+
+For example, DLSS Quality can render a 1280×720 viewport for a 1920×1080 display image.
+The center of the image is at (960, 540) in display coordinates and (640, 360) in the
+G-buffer. The editor panel can scale or letterbox the image. Compute the pointer's UV
+relative to the displayed image rectangle, then multiply by the size of the target texture.
+[ViewportPicker](../viewport_picker.cpp) takes display pixels.
+
 ## Editor integration
+
+[EditorStore](../store.cpp) holds a [`RenderPipeline`](../../render_pipeline.h).
+[`HybridRenderPipeline::Create()`](../../hybrid_render_pipeline.h) builds the nodes and
+registers the hybrid settings. `RenderPipeline::set_settings()` borrows its argument.
+Keep the settings alive at a stable address for the lifetime of the pipeline. The hybrid
+pipeline stores them in its anti-aliasing node, so moving the pipeline preserves the binding.
 
 [EditorView](../view.cpp) applies the shared theme and submits the dock layout.
 [WorldTree](world_tree.cpp) maps entities to tree rows and applies actions to the scene.
@@ -106,8 +132,9 @@ graph IDs each frame. Both the preview and numeric strip stay on the GPU.
 transform. Render nodes with no controls return false from `has_gui_settings()` so the inspector
 can show an empty section.
 
-For selection outlines, a pipeline can supply its full-resolution, single-sample camera
-depth in `RenderData::scene_depth`. Use the current `proj_view_mat` and a clear depth of 1.
+For selection outlines, a pipeline can supply single-sample camera depth at the internal
+render resolution in `RenderData::scene_depth`. Picking uses display coordinates even when
+the renderer upscales the image. Use the current `proj_view_mat` and a clear depth of 1.
 When this texture is absent, the editor renders scene depth while a visible mesh is selected.
 
 The [GUI tests](../../../test/test_gui.cpp) and [API check](../../../test/check_gui_api.cmake)

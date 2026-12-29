@@ -182,7 +182,17 @@ namespace renderlab
 
   GBufferGenerateNode::~GBufferGenerateNode()
   {
+    release_gbuffers();
     gpu_system_->destroy_program(program_id_);
+  }
+
+  void GBufferGenerateNode::release_gbuffers()
+  {
+    gpu_system_->destroy_texture(albedo_metal_gbuffer_);
+    gpu_system_->destroy_texture(prev_depth_texture_);
+    for (auto id : normal_roughness_gbuffers_) gpu_system_->destroy_texture(id);
+    for (auto id : motion_curve_gbuffers_) gpu_system_->destroy_texture(id);
+    for (auto id : meshid_gbuffers_) gpu_system_->destroy_texture(id);
   }
 
   void GBufferGenerateNode::setup_gbuffers(vec2u32 viewport)
@@ -192,6 +202,7 @@ namespace renderlab
       return;
     }
 
+    release_gbuffers();
     viewport_ = viewport;
 
     albedo_metal_gbuffer_ = gpu_system_->create_texture(

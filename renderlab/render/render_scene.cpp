@@ -349,7 +349,7 @@ namespace renderlab
 
   void RenderScene::set_viewport(vec2u32 viewport)
   {
-    viewport_ = viewport;
+    display_size_ = viewport;
   }
 
   auto RenderScene::upload_environment(vec2u32 dimension, const byte* pixels) -> gpu::TextureID
@@ -391,11 +391,6 @@ namespace renderlab
     env_map_.setting_data.intensity     = setting.intensity;
   }
 
-  void RenderScene::set_render_setting(const RenderSetting& setting)
-  {
-    render_setting_ = setting;
-  }
-
   auto RenderScene::get_env_map_setting() const -> EnvMapSetting
   {
     return {
@@ -407,11 +402,9 @@ namespace renderlab
 
   auto RenderScene::compute_camera_data() const -> GPUCameraData
   {
-    const vec2f32 current_jitter =
-      render_setting_.enable_jitter
-        ? jitter_samples_[render_data_.num_frames % jitter_samples_.size()] /
-            vec2f32(f32(viewport_.x), f32(viewport_.y)) * 0.5f
-        : vec2f32(0.0f, 0.0f);
+    const auto phase_count = all(viewport_ == display_size_) ? 16u : jitter_samples_.size();
+    const vec2f32 current_jitter = jitter_samples_[render_data_.num_frames % phase_count] /
+                                   vec2f32(f32(viewport_.x), f32(viewport_.y)) * 0.5f;
 
     const auto near_z = camera_desc_.near_z;
     const auto far_z  = camera_desc_.far_z;
@@ -1214,6 +1207,7 @@ namespace renderlab
           .light_count           = render_data_.light_instances.size(),
           .light_instance_buffer =
             gpu_system_->get_ssbo_descriptor_id(render_data_.light_instance_buffer),
+          .history_valid = history_valid_,
         };
 
         const auto region_copy = gpu::BufferRegionCopy{
@@ -1231,9 +1225,11 @@ namespace renderlab
     render_data_.scene_buffer_node = node.get_parameter().scene_buffer;
   }
 
-  void RenderScene::prepare_frame(NotNull<gpu::RenderGraph*> render_graph)
+  void RenderScene::prepare_frame(NotNull<gpu::RenderGraph*> render_graph, vec2u32 render_size)
   {
-    if (render_data_.num_frames == 0)
+    history_valid_ = render_data_.num_frames != 0 && all(viewport_ == render_size);
+    viewport_      = render_size;
+    if (!history_valid_)
     {
       render_data_.prev_camera_data = compute_camera_data();
     } else

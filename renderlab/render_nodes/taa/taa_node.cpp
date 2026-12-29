@@ -31,14 +31,6 @@ namespace renderlab
     const RenderData& inputs,
     NotNull<gpu::RenderGraph*> render_graph) -> RenderData
   {
-    if (!enable_pass_)
-    {
-      RenderData outputs;
-      history_valid_ = false;
-      outputs.textures.insert(String::From(OUTPUT), inputs.textures[COLOR_INPUT]);
-      outputs.textures.insert(String::From(HISTORY_OUTPUT), gpu::TextureNodeID());
-      return outputs;
-    }
     const auto viewport = scene.get_viewport();
     setup_images(viewport);
 
@@ -72,7 +64,7 @@ namespace renderlab
         parameter.depth_gbuffer  = builder.add_srv(inputs.textures[GBUFFER_DEPTH_INPUT]);
         parameter.output_texture = builder.add_uav(output_texture_node);
       },
-      [this, viewport, &scene](
+      [this, viewport, frame_id](
         const ComputePassParameter& parameter, auto& registry, auto& command_list)
       {
         const gpu::ComputePipelineStateDesc desc = {.program_id = program_id_};
@@ -88,10 +80,10 @@ namespace renderlab
           .feedback_min          = feedback_min_,
           .feedback_max          = math::clamp(feedback_max_, feedback_min_, 1.0f),
           .dilation_enable       = dilation_enable_,
-          .history_valid         = history_valid_,
+          .history_valid         = history_valid_for_frame_ == frame_id,
         };
 
-        history_valid_ = true;
+        history_valid_for_frame_ = frame_id + 1;
 
         const auto pipeline_state_id = registry.get_pipeline_state(desc);
         using Command                = gpu::RenderCommandDispatch;
@@ -115,7 +107,6 @@ namespace renderlab
 
   void TaaNode::on_gui_render(NotNull<app::Gui*> gui)
   {
-    gui->property("Enable"_str, &enable_pass_);
     gui->slider("Min Feedback"_str, &feedback_min_, 0.0f, 1.0f);
     gui->slider("Max Feedback"_str, &feedback_max_, 0.0f, 1.0f);
     gui->slider("Sharpness"_str, &sharpness_, 0.0f, 1.0f);
@@ -135,7 +126,7 @@ namespace renderlab
     }
 
     viewport_ = viewport;
-    history_valid_ = false;
+    history_valid_for_frame_ = 0;
     for (gpu::TextureID& texture_id : color_textures_)
     {
       gpu_system_->destroy_texture(texture_id);

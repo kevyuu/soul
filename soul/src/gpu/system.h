@@ -29,6 +29,7 @@ namespace soul::gpu
       u16 max_frame_in_flight   = 0;
       u16 thread_count          = 0;
       usize transient_pool_size = 50 * ONE_MEGABYTE;
+      b8 enable_dlss            = false;
     };
 
     void init(const Config& config);
@@ -144,11 +145,13 @@ namespace soul::gpu
 
     auto get_queue_data_from_queue_flags(QueueFlags flags) const -> impl::QueueData;
 
+    friend class Dlss;
     friend class impl::RenderCompiler;
     friend class impl::RenderGraphExecution;
 
   private:
     impl::Database _db;
+    b8 dlss_extensions_enabled_ = false;
 
     auto is_owned_by_presentation_engine(TextureID texture_id) -> b8;
     auto create_buffer(String&& name, const BufferDesc& desc, b8 use_linear_pool) -> BufferID;

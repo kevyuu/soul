@@ -29,7 +29,7 @@ namespace soul::app
     runtime::shutdown();
   }
 
-  App::App(StringView name)
+  App::App(StringView name, b8 enable_dlss)
       : name_(String::From(name)),
         storage_path_(Path::From(""_str)),
         window_(Window::Desc{.title = String::From(name)}, this),
@@ -40,6 +40,7 @@ namespace soul::app
       .wsi                 = &window_.wsi_ref(),
       .max_frame_in_flight = 3,
       .thread_count        = runtime::get_thread_count(),
+      .enable_dlss         = enable_dlss,
     };
     gpu_system_.init(config);
     gui_ = get_default_allocator()->create<Gui>(&gpu_system_, 1.0f);

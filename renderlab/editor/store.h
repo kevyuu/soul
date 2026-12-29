@@ -97,8 +97,5 @@ namespace renderlab
 
     auto get_env_map_setting() -> EnvMapSetting;
     void set_env_map_setting(const EnvMapSetting& env_map_setting);
-
-    auto get_render_setting() -> RenderSetting;
-    void set_render_setting(const RenderSetting& render_setting);
   };
 } // namespace renderlab

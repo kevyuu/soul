@@ -13,6 +13,7 @@ set(RENDERLAB_SOURCES
     render_nodes/deferred_shading/deferred_shading_node.cpp
     render_nodes/gbuffer_generate/gbuffer_generate_node.cpp
     render_nodes/shadow/shadow_node.cpp
+    render_nodes/dlss/dlss_node.cpp
     render_nodes/taa/taa_node.cpp
     render_nodes/tone_map/tone_map_node.cpp
     importer/gltf_importer.cpp
@@ -39,6 +40,12 @@ target_link_libraries(renderlab PRIVATE soul_app cgltf mikktspace)
 
 target_include_directories(renderlab PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
 executable_add_slang_dependencies(renderlab)
+if(SOUL_DLSS_SDK)
+  add_custom_command(TARGET renderlab POST_BUILD
+    COMMAND ${CMAKE_COMMAND} -E copy_if_different
+      "${SOUL_DLSS_SDK}/lib/Windows_x86_64/rel/nvngx_dlss.dll" "$<TARGET_FILE_DIR:renderlab>"
+    VERBATIM)
+endif()
 
 function(create_shaders_target shader_target_name shader_sources)
   set(SHADER_TARGET_BASE_DIR ${CMAKE_CURRENT_BINARY_DIR}/shaders)
@@ -118,6 +125,9 @@ set(RENDERLAB_SHADERS
     render_nodes/shadow/init_dispatch_args_main.hlsl
     render_nodes/shadow/temporal_denoise_main.hlsl
     render_nodes/shadow/shadow_main.hlsl
+    render_nodes/dlss/dlss.shared.hlsl
+    render_nodes/dlss/motion.hlsl
+    render_nodes/dlss/fallback.hlsl
     render_nodes/taa/taa.shared.hlsl
     render_nodes/taa/taa_main.hlsl
     render_nodes/tone_map/tone_map.shared.hlsl

@@ -134,6 +134,12 @@ namespace soul::gpu
       }
     }
 
+    auto evaluate_dlss(Dlss& dlss, const DlssInputs& inputs) -> b8
+      requires(pipeline_flags.test(PipelineType::COMPUTE))
+    {
+      return render_compiler_->evaluate_dlss(dlss, inputs);
+    }
+
   private:
     NotNull<impl::RenderCompiler*> render_compiler_;
     impl::PrimaryCommandBuffer primary_command_buffer_;

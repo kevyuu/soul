@@ -108,12 +108,10 @@ struct GPUCameraData
   vec2f32 jitter;
 
 #ifndef SOULSL_HOST_CODE
-  vec3f32 compute_non_normalized_ray_dir_pinhole(vec2u32 pixel, vec2u32 frame_dim)
+  vec3f32 world_ray_direction(vec2f32 uv)
   {
-    vec2f32 p   = (pixel + vec2f32(0.5f, 0.5f)) / frame_dim;
-    vec2f32 ndc = vec2f32(2, -2) * p + vec2f32(-1, 1);
-
-    return ndc.x * camera_u + ndc.y * camera_v + camera_w;
+    const vec4f32 view_pos = mul(inv_proj_mat, vec4f32(uv * 2.0f - 1.0f, 0.0f, 1.0f));
+    return mul(inv_view_mat, vec4f32(view_pos.xyz, 0.0f)).xyz;
   }
 
   RayDesc compute_ray_pinhole(vec2u32 pixel, vec2u32 frame_dim)
@@ -121,7 +119,7 @@ struct GPUCameraData
     RayDesc ray;
 
     ray.Origin    = position;
-    ray.Direction = normalize(compute_non_normalized_ray_dir_pinhole(pixel, frame_dim));
+    ray.Direction = normalize(world_ray_direction((pixel + 0.5f) / vec2f32(frame_dim)));
 
     f32 inv_cos = 1.f / dot(normalize(camera_w), ray.Direction);
     ray.TMin    = near_z * inv_cos;

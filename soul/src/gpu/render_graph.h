@@ -296,6 +296,10 @@ namespace soul::gpu
   enum class ShaderTextureWriteUsage : u8
   {
     STORAGE,
+    // NGX can clear the DLSS output with vkCmdClearColorImage and write it as a storage image
+    // in the same compute pass. The clear requires TRANSFER_DST. Track both writes in GENERAL
+    // because add_dst_texture() only supports non-shader passes and uses TRANSFER_DST_OPTIMAL.
+    STORAGE_TRANSFER_DST,
     COUNT
   };
 

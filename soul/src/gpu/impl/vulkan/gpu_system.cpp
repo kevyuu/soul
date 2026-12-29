@@ -23,6 +23,8 @@
 #include <volk.h>
 #include <vk_mem_alloc.h>
 
+#include "gpu/impl/vulkan/dlss.h"
+
 #include "core/compiler.h"
 #include "core/log.h"
 #include "core/panic_format.h"
@@ -207,7 +209,7 @@ namespace soul::gpu
     SOUL_VK_CHECK(volkInitialize(), "Volk initialization fail!");
     SOUL_LOG_INFO("Volk initialization sucessful");
 
-    auto create_instance = []() -> VkInstance
+    const auto create_instance = [this, &config]() -> VkInstance
     {
       const VkApplicationInfo app_info = {
         .sType              = VK_STRUCTURE_TYPE_APPLICATION_INFO,
@@ -226,10 +228,10 @@ namespace soul::gpu
         SOUL_PANIC("GLFW could not find Vulkan surface extensions");
         std::abort();
       }
-      std::vector<const char*> instance_extensions(extensions, extensions + extension_count);
+      auto instance_extensions = Vector<const char*>::From(u32span(extensions, extension_count));
       instance_extensions.push_back(VK_EXT_DEBUG_UTILS_EXTENSION_NAME);
 #else
-      static constexpr const char* instance_extensions[] = {
+      static constexpr const char* INSTANCE_REQUIRED_EXTENSIONS[] = {
         VK_KHR_SURFACE_EXTENSION_NAME,
 #if defined(SOUL_OS_WINDOWS)
         "VK_KHR_win32_surface",
@@ -238,6 +240,7 @@ namespace soul::gpu
         "VK_MVK_macos_surface",
 #endif // SOUL_
         VK_EXT_DEBUG_UTILS_EXTENSION_NAME};
+      auto instance_extensions = Vector<const char*>::From(INSTANCE_REQUIRED_EXTENSIONS);
 #endif
 
 #ifdef SOUL_VULKAN_VALIDATION_ENABLE
@@ -283,6 +286,8 @@ namespace soul::gpu
       constexpr u32 required_layers_count                 = 0;
       static constexpr const char* const* REQUIRED_LAYERS = nullptr;
 #endif
+
+      dlss_extensions_enabled_ = config.enable_dlss && add_dlss_extensions(instance_extensions);
 
       const VkInstanceCreateInfo instance_create_info = {
         .sType                   = VK_STRUCTURE_TYPE_INSTANCE_CREATE_INFO,
@@ -378,14 +383,18 @@ namespace soul::gpu
           .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_DESCRIPTOR_INDEXING_FEATURES_EXT,
           .pNext = &accel_features,
         };
+        VkPhysicalDeviceVulkan11Features device_1_1_features = {
+          .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_1_FEATURES,
+          .pNext = &indexing_features,
+        };
         VkPhysicalDeviceFeatures2 device_features{
           .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2,
-          .pNext = &indexing_features,
+          .pNext = &device_1_1_features,
         };
         vkGetPhysicalDeviceFeatures2(device, &device_features);
         const auto bindless_supported = indexing_features.descriptorBindingPartiallyBound &&
                                         indexing_features.runtimeDescriptorArray;
-        if (!bindless_supported)
+        if (!bindless_supported || !device_1_1_features.shaderDrawParameters)
         {
           continue;
         }
@@ -602,7 +611,7 @@ namespace soul::gpu
     _db.queue_family_indices = pick_physical_device(&_db);
 
     auto create_device_and_queue =
-      [](VkPhysicalDevice physicalDevice, FlagMap<QueueType, u32>& queue_family_indices)
+      [this](VkPhysicalDevice physicalDevice, FlagMap<QueueType, u32>& queue_family_indices)
       -> std::tuple<VkDevice, FlagMap<QueueType, u32>>
     {
       SOUL_LOG_INFO("Creating vulkan logical device");
@@ -714,19 +723,31 @@ namespace soul::gpu
         .vulkanMemoryModelDeviceScope                  = VK_TRUE,
       };
 
+      VkPhysicalDeviceVulkan11Features device_1_1_features = {
+        .sType                = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_1_FEATURES,
+        .pNext                = &device_1_2_features,
+        .shaderDrawParameters = VK_TRUE,
+      };
+
       const VkPhysicalDeviceFeatures2 device_features2 = {
         .sType    = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2,
-        .pNext    = &device_1_2_features,
+        .pNext    = &device_1_1_features,
         .features = device_features,
       };
+
+      auto extensions = Vector<const char*>::From(DEVICE_REQUIRED_EXTENSIONS);
+      if (dlss_extensions_enabled_)
+      {
+        dlss_extensions_enabled_ = add_dlss_extensions(extensions, _db.instance, physicalDevice);
+      }
 
       const VkDeviceCreateInfo device_create_info = {
         .sType                   = VK_STRUCTURE_TYPE_DEVICE_CREATE_INFO,
         .pNext                   = &device_features2,
         .queueCreateInfoCount    = queue_create_info_count,
         .pQueueCreateInfos       = queue_create_info,
-        .enabledExtensionCount   = DEVICE_REQUIRED_EXTENSION_COUNT,
-        .ppEnabledExtensionNames = DEVICE_REQUIRED_EXTENSIONS,
+        .enabledExtensionCount   = cast<u32>(extensions.size()),
+        .ppEnabledExtensionNames = extensions.data(),
         .pEnabledFeatures        = nullptr,
       };
 

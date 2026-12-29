@@ -93,7 +93,7 @@ namespace renderlab
       },
       [this, &scene, pixel](const Draw& draw, auto& registry, auto& commands)
       {
-        const auto resolution = scene.get_viewport();
+        const auto resolution = scene.get_display_size();
         const PickPC pc       = {
           .scene    = gpu_->get_ssbo_descriptor_id(registry.get_buffer(draw.scene)),
           .width    = f32(resolution.x),
