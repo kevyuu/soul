@@ -12,8 +12,7 @@
 
 namespace renderlab
 {
-  RenderPipeline::RenderPipeline(
-    NotNull<const RenderScene*> scene, NotNull<memory::Allocator*> allocator)
+  RenderPipeline::RenderPipeline(NotNull<RenderScene*> scene, NotNull<memory::Allocator*> allocator)
       : allocator_(allocator), gpu_system_(scene->get_gpu_system()), scene_(scene)
   {
     value_options_[0] = ValueOption::X;
@@ -153,6 +152,11 @@ namespace renderlab
 
   void RenderPipeline::submit_passes(NotNull<gpu::RenderGraph*> render_graph)
   {
+    const auto display_size = scene_->get_display_size();
+    const auto render_size =
+      settings_.is_some() ? settings_.some_ref()->prepare_frame(display_size) : display_size;
+    scene_->prepare_frame(render_graph, render_size);
+
     scene_depth_ = gpu::TextureNodeID();
     node_outputs_.cleanup();
     node_outputs_.reserve(render_node_contexts_.size());
@@ -295,8 +299,12 @@ namespace renderlab
   }
 
   void RenderPipeline::on_gui_render(NotNull<app::Gui*> gui)
-
   {
+    if (settings_.is_some())
+    {
+      settings_.some_ref()->on_gui_render(gui);
+    }
+
     for (const auto& context : render_node_contexts_)
     {
       const auto state = context.node->has_gui_settings() ? app::Gui::SectionState::COLLAPSED

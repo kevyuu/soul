@@ -7,7 +7,7 @@
 #include "handles.h"
 #include "importer/gltf_importer.h"
 #include "render/render_scene.h"
-#include "hybrid_render_pipeline.h"
+#include "render_pipeline.h"
 #include "scene/world.h"
 #include "type.h"
 
@@ -32,7 +32,7 @@ namespace renderlab
     NotNull<World*> world_;
     NotNull<AssetRegistry*> asset_registry_;
     NotNull<RenderScene*> render_scene_;
-    HybridRenderPipeline render_pipeline_;
+    RenderPipeline render_pipeline_;
     EntityId active_entity_id_;
     u64 selection_revision_ = 0;
     EditorIcons icons_;
@@ -72,8 +72,8 @@ namespace renderlab
     void set_world_transform(EntityId entity_id, const mat4f32& world_transform);
     void set_local_transform(EntityId entity_id, const mat4f32& local_transform);
 
-    [[nodiscard]] auto active_render_pipeline_ref() -> HybridRenderPipeline&;
-    [[nodiscard]] auto active_render_pipeline_ref() const -> const HybridRenderPipeline&;
+    [[nodiscard]] auto active_render_pipeline_ref() -> RenderPipeline&;
+    [[nodiscard]] auto active_render_pipeline_ref() const -> const RenderPipeline&;
     [[nodiscard]] auto get_render_output() const -> gpu::TextureNodeID;
 
     void select_entity(EntityId entity_id);

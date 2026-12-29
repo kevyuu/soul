@@ -79,14 +79,14 @@ flowchart LR
   DDGI["DDGI\n(RT Pipeline + Probes)"]
   RTRefl["RT Reflections\n(RT Pipeline + SVGF)"]
   Deferred["Deferred PBR\nShading"]
-  TAA["TAA\n(YCoCg Clip + Dilation)"]
+  AA["TAA, DLAA or DLSS"]
   ToneMap["ACES Tone Map"]
 
   GBuf --> Shadow --> Deferred
   GBuf --> RTAO --> Deferred
   GBuf --> DDGI --> Deferred
   GBuf --> RTRefl --> Deferred
-  GBuf --> Deferred --> TAA --> ToneMap
+  GBuf --> Deferred --> AA --> ToneMap
 ```
 
 - **G-Buffer Pass** ([`gbuffer_generate_node.cpp`](renderlab/render_nodes/gbuffer_generate/gbuffer_generate_node.cpp)): Outputs albedo/metallic, normal/roughness, emissive, motion vectors/curvature, mesh IDs, and depth while retaining previous-frame buffers for temporal reprojection.
@@ -95,7 +95,7 @@ flowchart LR
   - Denoises via temporal reprojection, tile classification with indirect compute dispatches, and SVGF-style variance-guided edge-stopping À-Trous / bilateral spatial filters.
 - **Ray-Traced Reflections** ([`rt_reflection_node.cpp`](renderlab/render_nodes/rt_reflection/rt_reflection_node.cpp)): Uses a hardware ray-tracing pipeline (`rgen`/`rmiss`/`rchit` SBT) with blue-noise sampling, temporal accumulation, tile classification, and variance-guided spatial filtering.
 - **Dynamic Diffuse Global Illumination (DDGI)** ([`ddgi_node.cpp`](renderlab/render_nodes/ddgi/ddgi_node.cpp)): Hardware ray-traced probe grid using octahedral irradiance and Chebyshev depth-moment encoding, `groupshared` ray-gather updates, probe border stitching, hysteresis blending, and live 3D probe/ray visualization overlays.
-- **Deferred PBR, TAA & Tone Mapping** ([`deferred_shading_main.hlsl`](renderlab/render_nodes/deferred_shading/deferred_shading_main.hlsl), [`taa_main.hlsl`](renderlab/render_nodes/taa/taa_main.hlsl), [`tone_map_main.hlsl`](renderlab/render_nodes/tone_map/tone_map_main.hlsl)): Combines direct lighting, split-sum BRDF LUT, shadows, RTAO, DDGI irradiance, and specular reflections, followed by TAA (3×3 closest-depth velocity dilation, YCoCg neighborhood AABB clipping, luminance-weighted adaptive feedback) and ACES filmic tone mapping.
+- **Deferred PBR, Anti-aliasing & Tone Mapping** — [Deferred shading](renderlab/render_nodes/deferred_shading/deferred_shading_main.hlsl) combines direct lighting, split-sum BRDF LUT, shadows, RTAO, DDGI irradiance, and specular reflections. The hybrid pipeline runs [TAA](renderlab/render_nodes/taa/taa_main.hlsl) or [DLAA/DLSS](renderlab/render_nodes/dlss/dlss_node.cpp) before [ACES filmic tone mapping](renderlab/render_nodes/tone_map/tone_map_main.hlsl).
 - **Interactive Editor & Async Scene Streaming** ([`editor/view.cpp`](renderlab/editor/view.cpp), [`asset/load_batch.h`](renderlab/asset/load_batch.h)):
   - Docking ImGui/ImGuizmo workspace with viewport, scene hierarchy, entity inspector, render pipeline/channel inspector, scene settings, and an `imnodes` graph panel.
   - Asynchronous glTF importer (`cgltf` + `mikktspace`) backed by `LoadBatch`, offloading CPU-side mesh/texture preparation onto Soul background workers with bounded memory budgets, progress UI, and cancellation.
@@ -235,6 +235,11 @@ and open the viewport. Choose a mode under **Render Pipeline > Anti-aliasing**.
 TAA is the default. DLAA also runs at native resolution. DLSS Quality, Balanced and
 Performance upscale a smaller image. Camera jitter stays on in every mode.
 RenderLab uses TAA when the SDK or device support is missing.
+
+The `viewport` is the internal render resolution. The `display_size` is the output resolution.
+For example, DLSS Quality can render at 1280×720 and display at 1920×1080. See
+[RenderLab's coordinate guide](renderlab/editor/gui/README.md#display-size-and-viewport)
+for picking, depth sampling and jitter.
 
 Keep the viewport visible when switching modes. After the first successful NGX evaluation,
 RenderLab logs the render and output resolutions. The lighting passes use 8x8 tiles,

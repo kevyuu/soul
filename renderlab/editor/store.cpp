@@ -4,6 +4,7 @@
 #include "core/compiler.h"
 #include "core/matrix.h"
 #include "hybrid_render_pipeline.h"
+#include "render_pipeline.h"
 #include "type.h"
 #include "type.shared.hlsl"
 
@@ -16,7 +17,7 @@ namespace renderlab
       : world_(world),
         asset_registry_(asset_registry),
         render_scene_(render_scene),
-        render_pipeline_(render_scene),
+        render_pipeline_(HybridRenderPipeline::Create(render_scene)),
         active_entity_id_(EntityId::Null())
   {
   }
@@ -86,12 +87,12 @@ namespace renderlab
     world_->set_local_transform(entity_id, local_transform);
   }
 
-  auto EditorStore::active_render_pipeline_ref() -> HybridRenderPipeline&
+  auto EditorStore::active_render_pipeline_ref() -> RenderPipeline&
   {
     return render_pipeline_;
   }
 
-  auto EditorStore::active_render_pipeline_ref() const -> const HybridRenderPipeline&
+  auto EditorStore::active_render_pipeline_ref() const -> const RenderPipeline&
   {
     return render_pipeline_;
   }

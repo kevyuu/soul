@@ -32,31 +32,71 @@ namespace renderlab
     };
 
   private:
-    NotNull<RenderScene*> scene_;
-    gpu::Dlss dlss_;
-    RenderPipeline pipeline_;
-    AntiAliasing anti_aliasing_ = AntiAliasing::TAA;
+    struct Settings final : RenderPipeline::Settings
+    {
+      gpu::Dlss dlss;
+      AntiAliasing anti_aliasing = AntiAliasing::TAA;
+
+      explicit Settings(NotNull<gpu::System*> system) : dlss(system) {}
+
+      auto prepare_frame(vec2u32 display_size) -> vec2u32 override
+      {
+        static constexpr FlagMap<AntiAliasing, gpu::DlssMode> DLSS_MODES = {
+          gpu::DlssMode::OFF,
+          gpu::DlssMode::DLAA,
+          gpu::DlssMode::QUALITY,
+          gpu::DlssMode::BALANCED,
+          gpu::DlssMode::PERFORMANCE,
+        };
+        const auto size = dlss.prepare(display_size, DLSS_MODES[anti_aliasing]);
+        if (!dlss.active())
+        {
+          anti_aliasing = AntiAliasing::TAA;
+        }
+        return size;
+      }
+
+      void on_gui_render(NotNull<app::Gui*> gui) override
+      {
+        static constexpr FlagMap<AntiAliasing, CompStr> MODES = {
+          "TAA"_str, "DLAA"_str, "DLSS Quality"_str, "DLSS Balanced"_str, "DLSS Performance"_str};
+        if (dlss.available())
+        {
+          gui->dropdown("Anti-aliasing"_str, &anti_aliasing, MODES, 12.f);
+          gui->text_wrapped("If DLAA or DLSS is unavailable, RenderLab falls back to TAA."_str);
+        } else
+        {
+          gui->property_text("Anti-aliasing"_str, "TAA"_str);
+          gui->text_wrapped("DLAA and DLSS are unavailable. RenderLab is using TAA."_str);
+        }
+      }
+    };
 
     class AntiAliasingNode final : public RenderNode
     {
-      gpu::Dlss& dlss_;
+    public:
+      Settings settings;
+
+    private:
       TaaNode taa_node_;
       DlssNode dlss_node_;
 
     public:
-      AntiAliasingNode(NotNull<gpu::System*> system, gpu::Dlss& dlss)
-          : dlss_(dlss), taa_node_(system), dlss_node_(system, dlss)
+      explicit AntiAliasingNode(NotNull<gpu::System*> system)
+          : settings(system), taa_node_(system), dlss_node_(system, settings.dlss)
       {
       }
 
       auto get_input_fields() const -> Span<const RenderNodeField*> override
       {
-        return dlss_.active() ? dlss_node_.get_input_fields() : taa_node_.get_input_fields();
+        return settings.dlss.active() ? dlss_node_.get_input_fields()
+                                      : taa_node_.get_input_fields();
       }
 
       auto get_output_fields() const -> Span<const RenderNodeField*> override
       {
-        return dlss_.active() ? dlss_node_.get_output_fields() : taa_node_.get_output_fields();
+        return settings.dlss.active() ? dlss_node_.get_output_fields()
+                                      : taa_node_.get_output_fields();
       }
 
       auto submit_pass(
@@ -65,14 +105,17 @@ namespace renderlab
         const RenderData& inputs,
         NotNull<gpu::RenderGraph*> graph) -> RenderData override
       {
-        if (dlss_.active())
+        if (settings.dlss.active())
         {
           return dlss_node_.submit_pass(scene, constants, inputs, graph);
         }
         return taa_node_.submit_pass(scene, constants, inputs, graph);
       }
 
-      auto has_gui_settings() const -> bool override { return !dlss_.active(); }
+      auto has_gui_settings() const -> bool override
+      {
+        return !settings.dlss.active();
+      }
       auto get_gui_label() const -> CompStr override { return "Anti-aliasing"_str; }
       void on_gui_render(NotNull<app::Gui*> gui) override { taa_node_.on_gui_render(gui); }
     };
@@ -81,7 +124,7 @@ namespace renderlab
     {
       static constexpr auto brdf_lut_size = 512;
 
-      Vector<u16> buffer = Vector<u16>::WithSize(brdf_lut_size * brdf_lut_size * 2);
+      auto buffer = Vector<u16>::WithSize(brdf_lut_size * brdf_lut_size * 2);
 
       std::fstream f(path.c_str(), std::ios::in | std::ios::binary);
 
@@ -131,11 +174,11 @@ namespace renderlab
     static constexpr CompStr aa_node_name               = "Temporal resolve"_str;
     static constexpr CompStr tone_map_node_name         = "Tone Map Node"_str;
 
-    explicit HybridRenderPipeline(NotNull<RenderScene*> scene)
-        : scene_(scene), dlss_(scene->get_gpu_system()), pipeline_(scene)
+    [[nodiscard]]
+    static auto Create(NotNull<RenderScene*> scene) -> RenderPipeline
     {
-      NotNull<gpu::System*> gpu_system = scene->get_gpu_system();
-      auto& render_pipeline = pipeline_;
+      const auto gpu_system = scene->get_gpu_system();
+      auto render_pipeline  = RenderPipeline(scene);
       render_pipeline.create_constant_texture(
         RenderConstantName::SOBOL_TEXTURE,
         ImageData::FromFile(Path::From("resources/textures/blue_noise/sobol_256_4d.png"_str), 4),
@@ -255,12 +298,12 @@ namespace renderlab
           return DeferredShadingNode(gpu_system);
         });
 
-      render_pipeline.generate_node(
-        String::From(aa_node_name),
-        [&]
-        {
-          return AntiAliasingNode(gpu_system, dlss_);
-        });
+      const auto aa_node = render_pipeline.generate_node(String::From(aa_node_name),
+                                                         [gpu_system]
+                                                         {
+                                                           return AntiAliasingNode(gpu_system);
+                                                         });
+      render_pipeline.set_settings(&aa_node->settings);
 
       render_pipeline.generate_node(
         String::From(tone_map_node_name),
@@ -466,43 +509,7 @@ namespace renderlab
         aa_node_name, TaaNode::OUTPUT, tone_map_node_name, ToneMapNode::INPUT);
 
       render_pipeline.set_output(tone_map_node_name, ToneMapNode::OUTPUT);
+      return render_pipeline;
     }
-
-    void set_anti_aliasing(AntiAliasing mode) { anti_aliasing_ = mode; }
-
-    void submit_passes(NotNull<gpu::RenderGraph*> graph)
-    {
-      static constexpr FlagMap<AntiAliasing, gpu::DlssMode> DLSS_MODES = {
-        gpu::DlssMode::OFF,
-        gpu::DlssMode::DLAA,
-        gpu::DlssMode::QUALITY,
-        gpu::DlssMode::BALANCED,
-        gpu::DlssMode::PERFORMANCE,
-      };
-      const auto size = dlss_.prepare(scene_->get_display_size(), DLSS_MODES[anti_aliasing_]);
-      if (!dlss_.active())
-      {
-        anti_aliasing_ = AntiAliasing::TAA;
-      }
-      scene_->prepare_frame(graph, size);
-      pipeline_.submit_passes(graph);
-    }
-
-    void on_gui_render(NotNull<app::Gui*> gui)
-    {
-      static constexpr FlagMap<AntiAliasing, CompStr> MODES = {
-        "TAA"_str, "DLAA"_str, "DLSS Quality"_str, "DLSS Balanced"_str, "DLSS Performance"_str};
-      if (dlss_.available())
-      {
-        gui->dropdown("Anti-aliasing"_str, &anti_aliasing_, MODES, 12.f);
-      } else
-      {
-        gui->property_text("Anti-aliasing"_str, "TAA (DLSS unavailable)"_str);
-      }
-      pipeline_.on_gui_render(gui);
-    }
-
-    [[nodiscard]] auto get_output() const -> gpu::TextureNodeID { return pipeline_.get_output(); }
-    [[nodiscard]] auto scene_depth() const -> gpu::TextureNodeID { return pipeline_.scene_depth(); }
   };
 } // namespace renderlab
