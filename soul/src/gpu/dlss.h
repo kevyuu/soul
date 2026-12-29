@@ -39,7 +39,7 @@ namespace soul::gpu
     Dlss(const Dlss&)                    = delete;
     auto operator=(const Dlss&) -> Dlss& = delete;
 
-    auto prepare(vec2u32 display) -> vec2u32;
+    auto prepare(vec2u32 display, DlssMode mode) -> vec2u32;
 
     auto active() const -> b8
     {
@@ -51,16 +51,6 @@ namespace soul::gpu
       return available_;
     }
 
-    auto requested_mode() const -> DlssMode
-    {
-      return requested_;
-    }
-
-    void request(DlssMode mode)
-    {
-      requested_ = mode;
-    }
-
   private:
     friend class impl::RenderCompiler;
     void release_feature();
@@ -68,7 +58,6 @@ namespace soul::gpu
     NotNull<System*> system_;
     NVSDK_NGX_Parameter* params_ = nullptr;
     NVSDK_NGX_Handle* handle_    = nullptr;
-    DlssMode requested_          = DlssMode::OFF;
     DlssMode mode_               = DlssMode::OFF;
     vec2u32 display_             = {};
     vec2u32 render_              = {};

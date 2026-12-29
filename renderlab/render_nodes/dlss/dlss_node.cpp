@@ -1,6 +1,5 @@
 #include "dlss_node.h"
 
-#include "app/gui.h"
 #include "dlss.shared.hlsl"
 #include "utils/util.h"
 
@@ -28,26 +27,6 @@ namespace renderlab
     }
   }
 
-  void DlssNode::on_gui_render(NotNull<app::Gui*> gui)
-  {
-    if (!dlss_.available())
-    {
-      gui->text("DLSS unavailable. Using the TAA node."_str);
-      return;
-    }
-    static constexpr CompStr modes[] = {
-      "Off"_str, "DLAA"_str, "DLSS Quality"_str, "DLSS Balanced"_str, "DLSS Performance"_str};
-    auto index = static_cast<i32>(dlss_.requested_mode());
-    if (gui->dropdown("Mode"_str, &index, modes))
-    {
-      dlss_.request(static_cast<gpu::DlssMode>(index));
-    }
-    if (dlss_.active())
-    {
-      gui->text("Camera jitter enabled. TAA bypassed."_str);
-    }
-  }
-
   auto DlssNode::submit_pass(
     const RenderScene& scene,
     const RenderConstant&,
@@ -55,11 +34,6 @@ namespace renderlab
     NotNull<gpu::RenderGraph*> graph) -> RenderData
   {
     RenderData outputs;
-    if (!dlss_.active())
-    {
-      outputs.textures.insert(String::From(OUTPUT), inputs.textures[COLOR_INPUT]);
-      return outputs;
-    }
     const auto size    = scene.get_viewport();
     const auto display = scene.get_display_size();
     const auto& data   = scene.render_data_cref();

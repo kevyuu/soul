@@ -231,10 +231,10 @@ cmake --build out/build/x64-Release-MSVC --target renderlab
 ```
 
 CMake copies `nvngx_dlss.dll` next to the executable. Launch RenderLab in that directory
-and open the viewport. In **Render Pipeline**, expand **DLSS / DLAA** and choose a mode.
-DLAA runs at native resolution. DLSS Quality, Balanced and Performance upscale a smaller image.
-Each mode enables camera jitter and bypasses TAA. Selecting Off restores your settings.
-RenderLab uses the TAA node if the SDK or device support is missing.
+and open the viewport. Choose a mode under **Render Pipeline > Anti-aliasing**.
+TAA is the default. DLAA also runs at native resolution. DLSS Quality, Balanced and
+Performance upscale a smaller image. Camera jitter stays on in every mode.
+RenderLab uses TAA when the SDK or device support is missing.
 
 Keep the viewport visible when switching modes. After the first successful NGX evaluation,
 RenderLab logs the render and output resolutions. The lighting passes use 8x8 tiles,

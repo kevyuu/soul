@@ -29,12 +29,11 @@ namespace renderlab
     Array<gpu::TextureID, 2> color_textures_;
     vec2u32 viewport_ = {0, 0};
 
-    b8 enable_pass_       = true;
-    f32 feedback_min_     = 0.88f;
-    f32 feedback_max_     = 0.97f;
-    f32 sharpness_        = 0.35f;
-    b8 dilation_enable_   = true;
-    b8 history_valid_     = false;
+    f32 feedback_min_              = 0.88f;
+    f32 feedback_max_              = 0.97f;
+    f32 sharpness_                 = 0.35f;
+    b8 dilation_enable_            = true;
+    usize history_valid_for_frame_ = 0;
 
   public:
     static constexpr auto COLOR_INPUT                = "color"_str;

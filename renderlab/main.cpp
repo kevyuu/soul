@@ -61,7 +61,6 @@ namespace renderlab
       {
         asset_registry_.sync_to_render_scene();
         world_.sync_to_render_scene(&render_scene_);
-        render_scene_.prepare_frame(render_graph);
         editor_store_.active_render_pipeline_ref().submit_passes(render_graph);
       }
       app::Gui& gui = gui_ref();

@@ -29,7 +29,7 @@ vec3f32 aces_film(vec3f32 x)
   uint2 overlay_size, output_size;
   overlay_texture.GetDimensions(overlay_size.x, overlay_size.y);
   out_texture.GetDimensions(output_size.x, output_size.y);
-  uint2 overlay_coord = (float2(texel_coord) + 0.5) * overlay_size / output_size;
+  uint2 overlay_coord = uint2((float2(texel_coord) + 0.5) * overlay_size / output_size);
   vec4f32 overlay_val = overlay_texture.Load(int3(overlay_coord, 0));
 
   vec4f32 color;

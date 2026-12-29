@@ -1,5 +1,6 @@
 #pragma once
 
+#include "gpu/dlss.h"
 #include "render_node.h"
 
 namespace renderlab
@@ -36,7 +37,8 @@ namespace renderlab
       const RenderConstant& constant,
       const RenderData& inputs,
       NotNull<gpu::RenderGraph*> graph) -> RenderData override;
-    void on_gui_render(NotNull<app::Gui*> gui) override;
+    auto has_gui_settings() const -> bool override { return false; }
+    void on_gui_render(NotNull<app::Gui*>) override {}
 
     auto get_gui_label() const -> CompStr override
     {

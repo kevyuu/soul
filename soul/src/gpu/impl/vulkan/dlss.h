@@ -1,12 +1,13 @@
 #pragma once
 
-#include <vector>
+#include "core/vector.h"
+
 #include <volk.h>
 
 namespace soul::gpu::impl
 {
   auto add_dlss_extensions(
-    std::vector<const char*>& extensions,
+    Vector<const char*>& extensions,
     VkInstance instance              = VK_NULL_HANDLE,
     VkPhysicalDevice physical_device = VK_NULL_HANDLE) -> bool;
 }

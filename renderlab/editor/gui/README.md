@@ -106,8 +106,9 @@ graph IDs each frame. Both the preview and numeric strip stay on the GPU.
 transform. Render nodes with no controls return false from `has_gui_settings()` so the inspector
 can show an empty section.
 
-For selection outlines, a pipeline can supply its full-resolution, single-sample camera
-depth in `RenderData::scene_depth`. Use the current `proj_view_mat` and a clear depth of 1.
+For selection outlines, a pipeline can supply single-sample camera depth at the internal
+render resolution in `RenderData::scene_depth`. Picking uses display coordinates even when
+the renderer upscales the image. Use the current `proj_view_mat` and a clear depth of 1.
 When this texture is absent, the editor renders scene depth while a visible mesh is selected.
 
 The [GUI tests](../../../test/test_gui.cpp) and [API check](../../../test/check_gui_api.cmake)

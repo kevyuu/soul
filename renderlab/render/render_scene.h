@@ -8,7 +8,6 @@
 #include "core/string_view.h"
 #include "core/vector.h"
 #include "gpu/render_graph.h"
-#include "gpu/dlss.h"
 #include "gpu/render_graph_registry.h"
 #include "gpu/type.h"
 #include "math/aabb.h"
@@ -207,10 +206,8 @@ namespace renderlab
     Array<vec2f32, 32> jitter_samples_;
     vec2u32 display_size_ = {1920, 1080};
     vec2u32 viewport_     = display_size_;
-    gpu::Dlss dlss_;
     b8 history_valid_ = false;
     EnvMap env_map_;
-    RenderSetting render_setting_ = {};
 
     RenderData render_data_;
 
@@ -261,9 +258,8 @@ namespace renderlab
     auto upload_environment(vec2u32 dimension, const byte* pixels) -> gpu::TextureID;
     void set_environment(gpu::TextureID texture_id);
     void set_env_map_setting(const EnvMapSetting& setting);
-    void set_render_setting(const RenderSetting& setting);
 
-    void prepare_frame(NotNull<gpu::RenderGraph*> render_graph);
+    void prepare_frame(NotNull<gpu::RenderGraph*> render_graph, vec2u32 render_size);
 
     [[nodiscard]]
     auto build_scene_dependencies(NotNull<gpu::RGRasterDependencyBuilder*> builder) const
@@ -285,15 +281,12 @@ namespace renderlab
       NotNull<gpu::RasterCommandList*> command_list) const;
 
     [[nodiscard]] auto render_data_cref() const -> const RenderData& { return render_data_; }
-    auto dlss() -> gpu::Dlss& { return dlss_; }
-    auto dlss() const -> const gpu::Dlss& { return dlss_; }
     [[nodiscard]] auto get_display_size() const -> vec2u32 { return display_size_; }
     [[nodiscard]] auto get_viewport() const -> vec2u32 { return viewport_; }
     [[nodiscard]] auto get_scene_aabb() const -> math::AABB { return render_data_.scene_aabb; }
     [[nodiscard]] auto get_frame_index() const -> usize { return render_data_.num_frames; }
     [[nodiscard]] auto get_render_camera_data() const -> GPUCameraData;
     [[nodiscard]] auto get_env_map_setting() const -> EnvMapSetting;
-    [[nodiscard]] auto get_render_setting() const -> RenderSetting { return render_setting_; }
     [[nodiscard]] auto get_gpu_system() const -> NotNull<gpu::System*> { return gpu_system_; }
   };
 }

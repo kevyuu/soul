@@ -18,8 +18,11 @@ namespace soul::gpu
 #ifdef SOUL_ENABLE_DLSS
   namespace
   {
-    constexpr NVSDK_NGX_ProjectIdDescription PROJECT = {
-      "c31ac1b4-efbf-4289-8e77-2d05a32afb61", NVSDK_NGX_ENGINE_TYPE_CUSTOM, "0.0.1"};
+    constexpr NVSDK_NGX_ProjectIdDescription NGX_PROJECT = {
+      .ProjectId     = "c31ac1b4-efbf-4289-8e77-2d05a32afb61",
+      .EngineType    = NVSDK_NGX_ENGINE_TYPE_CUSTOM,
+      .EngineVersion = SOUL_ENGINE_VERSION,
+    };
 
     auto quality(DlssMode mode) -> NVSDK_NGX_PerfQuality_Value
     {
@@ -50,7 +53,7 @@ namespace soul::gpu
 #endif
 
   auto impl::add_dlss_extensions(
-    std::vector<const char*>& extensions, VkInstance instance, VkPhysicalDevice physical_device)
+    Vector<const char*>& extensions, VkInstance instance, VkPhysicalDevice physical_device)
     -> bool
   {
 #ifdef SOUL_ENABLE_DLSS
@@ -58,7 +61,7 @@ namespace soul::gpu
     info.SDKVersion                     = NVSDK_NGX_Version_API;
     info.FeatureID                      = NVSDK_NGX_Feature_SuperSampling;
     info.Identifier.IdentifierType      = NVSDK_NGX_Application_Identifier_Type_Project_Id;
-    info.Identifier.v.ProjectDesc       = PROJECT;
+    info.Identifier.v.ProjectDesc       = NGX_PROJECT;
     info.ApplicationDataPath            = L".";
     u32 count                           = 0;
     VkExtensionProperties* required     = nullptr;
@@ -83,13 +86,13 @@ namespace soul::gpu
     {
       return false;
     }
-    std::vector<VkExtensionProperties> supported(size);
+    auto supported = Vector<VkExtensionProperties>::WithSize(size);
     if (enumerate(&size, supported.data()) != VK_SUCCESS)
     {
       return false;
     }
 
-    auto enabled = extensions;
+    auto enabled = extensions.clone();
     for (u32 i = 0; i < count; ++i)
     {
       const char* name = required[i].extensionName;
@@ -131,9 +134,9 @@ namespace soul::gpu
     }
     const auto& db    = system_->_db;
     const auto result = NVSDK_NGX_VULKAN_Init_with_ProjectID(
-      PROJECT.ProjectId,
-      PROJECT.EngineType,
-      PROJECT.EngineVersion,
+      NGX_PROJECT.ProjectId,
+      NGX_PROJECT.EngineType,
+      NGX_PROJECT.EngineVersion,
       L".",
       db.instance,
       db.physical_device,
@@ -185,19 +188,19 @@ namespace soul::gpu
 #endif
   }
 
-  auto Dlss::prepare(vec2u32 display) -> vec2u32
+  auto Dlss::prepare(vec2u32 display, DlssMode mode) -> vec2u32
   {
     if (!available_)
     {
-      requested_ = DlssMode::OFF;
+      mode = DlssMode::OFF;
     }
-    if (mode_ == requested_ && all(display_ == display))
+    if (mode_ == mode && all(display_ == display))
     {
       return render_;
     }
 
     release_feature();
-    mode_    = requested_;
+    mode_    = mode;
     display_ = render_ = display;
 #ifdef SOUL_ENABLE_DLSS
     if (mode_ != DlssMode::OFF && mode_ != DlssMode::DLAA)
@@ -226,8 +229,8 @@ namespace soul::gpu
         render_.y > display.y)
       {
         SOUL_LOG_WARN("Invalid DLSS render size, returning to TAA");
-        mode_ = requested_ = DlssMode::OFF;
-        render_            = display;
+        mode_   = DlssMode::OFF;
+        render_ = display;
       }
     }
 #endif

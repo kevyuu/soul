@@ -228,10 +228,10 @@ namespace soul::gpu
         SOUL_PANIC("GLFW could not find Vulkan surface extensions");
         std::abort();
       }
-      std::vector<const char*> instance_extensions(extensions, extensions + extension_count);
+      auto instance_extensions = Vector<const char*>::From(u32span(extensions, extension_count));
       instance_extensions.push_back(VK_EXT_DEBUG_UTILS_EXTENSION_NAME);
 #else
-      std::vector<const char*> instance_extensions = {
+      static constexpr const char* INSTANCE_REQUIRED_EXTENSIONS[] = {
         VK_KHR_SURFACE_EXTENSION_NAME,
 #if defined(SOUL_OS_WINDOWS)
         "VK_KHR_win32_surface",
@@ -240,6 +240,7 @@ namespace soul::gpu
         "VK_MVK_macos_surface",
 #endif // SOUL_
         VK_EXT_DEBUG_UTILS_EXTENSION_NAME};
+      auto instance_extensions = Vector<const char*>::From(INSTANCE_REQUIRED_EXTENSIONS);
 #endif
 
 #ifdef SOUL_VULKAN_VALIDATION_ENABLE
@@ -382,14 +383,18 @@ namespace soul::gpu
           .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_DESCRIPTOR_INDEXING_FEATURES_EXT,
           .pNext = &accel_features,
         };
+        VkPhysicalDeviceVulkan11Features device_1_1_features = {
+          .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_1_FEATURES,
+          .pNext = &indexing_features,
+        };
         VkPhysicalDeviceFeatures2 device_features{
           .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2,
-          .pNext = &indexing_features,
+          .pNext = &device_1_1_features,
         };
         vkGetPhysicalDeviceFeatures2(device, &device_features);
         const auto bindless_supported = indexing_features.descriptorBindingPartiallyBound &&
                                         indexing_features.runtimeDescriptorArray;
-        if (!bindless_supported)
+        if (!bindless_supported || !device_1_1_features.shaderDrawParameters)
         {
           continue;
         }
@@ -718,14 +723,19 @@ namespace soul::gpu
         .vulkanMemoryModelDeviceScope                  = VK_TRUE,
       };
 
+      VkPhysicalDeviceVulkan11Features device_1_1_features = {
+        .sType                = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_1_FEATURES,
+        .pNext                = &device_1_2_features,
+        .shaderDrawParameters = VK_TRUE,
+      };
+
       const VkPhysicalDeviceFeatures2 device_features2 = {
         .sType    = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2,
-        .pNext    = &device_1_2_features,
+        .pNext    = &device_1_1_features,
         .features = device_features,
       };
 
-      std::vector<const char*> extensions(
-        DEVICE_REQUIRED_EXTENSIONS, DEVICE_REQUIRED_EXTENSIONS + DEVICE_REQUIRED_EXTENSION_COUNT);
+      auto extensions = Vector<const char*>::From(DEVICE_REQUIRED_EXTENSIONS);
       if (dlss_extensions_enabled_)
       {
         dlss_extensions_enabled_ = add_dlss_extensions(extensions, _db.instance, physicalDevice);

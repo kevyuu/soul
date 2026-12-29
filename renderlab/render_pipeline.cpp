@@ -205,15 +205,27 @@ namespace renderlab
 
     const auto input_texture = [this]()
     {
-      if (selected_node_idx_.is_some() && selected_field_name_.is_some())
-      {
-        const auto node_idx      = selected_node_idx_.unwrap();
-        const auto& channel_name = selected_field_name_.some_ref();
-        return node_outputs_[node_idx].textures[channel_name.cview()];
-      } else
+      if (!selected_node_idx_.is_some() || !selected_field_name_.is_some())
       {
         return gpu::TextureNodeID();
       }
+      const auto node_idx  = selected_node_idx_.unwrap();
+      const auto& textures = node_outputs_[node_idx].textures;
+      const auto channel   = selected_field_name_.some_ref().cview();
+      if (textures.contains(channel))
+      {
+        return textures[channel];
+      }
+      for (const auto& field : render_node_contexts_[node_idx].node->get_output_fields())
+      {
+        if (textures.contains(field.name))
+        {
+          selected_field_name_ = String::From(field.name);
+          return textures[field.name];
+        }
+      }
+      selected_field_name_ = nilopt;
+      return gpu::TextureNodeID();
     }();
 
     const auto output_dim = [this, input_texture, &render_graph]()

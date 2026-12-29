@@ -2,24 +2,81 @@
 
 #include "render_pipeline.h"
 
+#include "app/gui.h"
 #include "render_nodes/ddgi/ddgi_node.h"
 #include "render_nodes/deferred_shading/deferred_shading_node.h"
+#include "render_nodes/dlss/dlss_node.h"
 #include "render_nodes/gbuffer_generate/gbuffer_generate_node.h"
 #include "render_nodes/render_constant_name.h"
 #include "render_nodes/rt_reflection/rt_reflection_node.h"
 #include "render_nodes/rtao/rtao_node.h"
 #include "render_nodes/shadow/shadow_node.h"
 #include "render_nodes/taa/taa_node.h"
-#include "render_nodes/dlss/dlss_node.h"
 #include "render_nodes/tone_map/tone_map_node.h"
 
 #include <fstream>
 
 namespace renderlab
 {
-  struct HybridRenderPipeline
+  class HybridRenderPipeline
   {
+  public:
+    enum class AntiAliasing : u8
+    {
+      TAA,
+      DLAA,
+      DLSS_QUALITY,
+      DLSS_BALANCED,
+      DLSS_PERFORMANCE,
+      COUNT,
+    };
+
   private:
+    NotNull<RenderScene*> scene_;
+    gpu::Dlss dlss_;
+    RenderPipeline pipeline_;
+    AntiAliasing anti_aliasing_ = AntiAliasing::TAA;
+
+    class AntiAliasingNode final : public RenderNode
+    {
+      gpu::Dlss& dlss_;
+      TaaNode taa_node_;
+      DlssNode dlss_node_;
+
+    public:
+      AntiAliasingNode(NotNull<gpu::System*> system, gpu::Dlss& dlss)
+          : dlss_(dlss), taa_node_(system), dlss_node_(system, dlss)
+      {
+      }
+
+      auto get_input_fields() const -> Span<const RenderNodeField*> override
+      {
+        return dlss_.active() ? dlss_node_.get_input_fields() : taa_node_.get_input_fields();
+      }
+
+      auto get_output_fields() const -> Span<const RenderNodeField*> override
+      {
+        return dlss_.active() ? dlss_node_.get_output_fields() : taa_node_.get_output_fields();
+      }
+
+      auto submit_pass(
+        const RenderScene& scene,
+        const RenderConstant& constants,
+        const RenderData& inputs,
+        NotNull<gpu::RenderGraph*> graph) -> RenderData override
+      {
+        if (dlss_.active())
+        {
+          return dlss_node_.submit_pass(scene, constants, inputs, graph);
+        }
+        return taa_node_.submit_pass(scene, constants, inputs, graph);
+      }
+
+      auto has_gui_settings() const -> bool override { return !dlss_.active(); }
+      auto get_gui_label() const -> CompStr override { return "Anti-aliasing"_str; }
+      void on_gui_render(NotNull<app::Gui*> gui) override { taa_node_.on_gui_render(gui); }
+    };
+
     inline static void CreateBrdfLutFromFile(NotNull<RenderPipeline*> pipeline, const Path& path)
     {
       static constexpr auto brdf_lut_size = 512;
@@ -71,14 +128,14 @@ namespace renderlab
     static constexpr CompStr rtao_node_name             = "Rtao Node"_str;
     static constexpr CompStr ddgi_node_name             = "Ddgi Node"_str;
     static constexpr CompStr rt_reflection_node_name    = "Rt Reflection Node"_str;
-    static constexpr CompStr taa_node_name              = "Taa Node"_str;
-    static constexpr CompStr dlss_node_name             = "DLSS / DLAA"_str;
+    static constexpr CompStr aa_node_name               = "Temporal resolve"_str;
     static constexpr CompStr tone_map_node_name         = "Tone Map Node"_str;
 
-    static auto Create(NotNull<RenderScene*> scene) -> RenderPipeline
+    explicit HybridRenderPipeline(NotNull<RenderScene*> scene)
+        : scene_(scene), dlss_(scene->get_gpu_system()), pipeline_(scene)
     {
       NotNull<gpu::System*> gpu_system = scene->get_gpu_system();
-      RenderPipeline render_pipeline(scene);
+      auto& render_pipeline = pipeline_;
       render_pipeline.create_constant_texture(
         RenderConstantName::SOBOL_TEXTURE,
         ImageData::FromFile(Path::From("resources/textures/blue_noise/sobol_256_4d.png"_str), 4),
@@ -199,17 +256,10 @@ namespace renderlab
         });
 
       render_pipeline.generate_node(
-        String::From(taa_node_name),
+        String::From(aa_node_name),
         [&]
         {
-          return TaaNode(gpu_system);
-        });
-
-      render_pipeline.generate_node(
-        String::From(dlss_node_name),
-        [&]
-        {
-          return DlssNode(gpu_system, scene->dlss());
+          return AntiAliasingNode(gpu_system, dlss_);
         });
 
       render_pipeline.generate_node(
@@ -402,31 +452,57 @@ namespace renderlab
       render_pipeline.add_texture_edge(
         deferred_shading_node_name,
         DeferredShadingNode::OUTPUT,
-        taa_node_name,
+        aa_node_name,
         TaaNode::COLOR_INPUT);
       render_pipeline.add_texture_edge(
-        gbuffer_node_name, GBufferGenerateNode::GBUFFER_DEPTH, taa_node_name, TaaNode::GBUFFER_DEPTH_INPUT);
+        gbuffer_node_name, GBufferGenerateNode::GBUFFER_DEPTH, aa_node_name, TaaNode::GBUFFER_DEPTH_INPUT);
       render_pipeline.add_texture_edge(
         gbuffer_node_name,
         GBufferGenerateNode::GBUFFER_MOTION_CURVE,
-        taa_node_name,
+        aa_node_name,
         TaaNode::GBUFFER_MOTION_CURVE_INPUT);
 
       render_pipeline.add_texture_edge(
-        taa_node_name, TaaNode::OUTPUT, dlss_node_name, DlssNode::COLOR_INPUT);
-      render_pipeline.add_texture_edge(
-        gbuffer_node_name, GBufferGenerateNode::GBUFFER_DEPTH, dlss_node_name, DlssNode::DEPTH_INPUT);
-      render_pipeline.add_texture_edge(
-        gbuffer_node_name,
-        GBufferGenerateNode::GBUFFER_MOTION_CURVE,
-        dlss_node_name,
-        DlssNode::MOTION_INPUT);
-      render_pipeline.add_texture_edge(
-        dlss_node_name, DlssNode::OUTPUT, tone_map_node_name, ToneMapNode::INPUT);
+        aa_node_name, TaaNode::OUTPUT, tone_map_node_name, ToneMapNode::INPUT);
 
       render_pipeline.set_output(tone_map_node_name, ToneMapNode::OUTPUT);
-
-      return std::move(render_pipeline);
     }
+
+    void set_anti_aliasing(AntiAliasing mode) { anti_aliasing_ = mode; }
+
+    void submit_passes(NotNull<gpu::RenderGraph*> graph)
+    {
+      static constexpr FlagMap<AntiAliasing, gpu::DlssMode> DLSS_MODES = {
+        gpu::DlssMode::OFF,
+        gpu::DlssMode::DLAA,
+        gpu::DlssMode::QUALITY,
+        gpu::DlssMode::BALANCED,
+        gpu::DlssMode::PERFORMANCE,
+      };
+      const auto size = dlss_.prepare(scene_->get_display_size(), DLSS_MODES[anti_aliasing_]);
+      if (!dlss_.active())
+      {
+        anti_aliasing_ = AntiAliasing::TAA;
+      }
+      scene_->prepare_frame(graph, size);
+      pipeline_.submit_passes(graph);
+    }
+
+    void on_gui_render(NotNull<app::Gui*> gui)
+    {
+      static constexpr FlagMap<AntiAliasing, CompStr> MODES = {
+        "TAA"_str, "DLAA"_str, "DLSS Quality"_str, "DLSS Balanced"_str, "DLSS Performance"_str};
+      if (dlss_.available())
+      {
+        gui->dropdown("Anti-aliasing"_str, &anti_aliasing_, MODES, 12.f);
+      } else
+      {
+        gui->property_text("Anti-aliasing"_str, "TAA (DLSS unavailable)"_str);
+      }
+      pipeline_.on_gui_render(gui);
+    }
+
+    [[nodiscard]] auto get_output() const -> gpu::TextureNodeID { return pipeline_.get_output(); }
+    [[nodiscard]] auto scene_depth() const -> gpu::TextureNodeID { return pipeline_.scene_depth(); }
   };
 } // namespace renderlab

@@ -317,9 +317,4 @@ namespace renderlab
     gpu::TextureID texture_id;
     EnvMapSettingData setting_data;
   };
-
-  struct RenderSetting
-  {
-    b8 enable_jitter = true;
-  };
 } // namespace renderlab

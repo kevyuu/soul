@@ -41,8 +41,7 @@ namespace renderlab
           "Index MegaBuffer"_str,
           {gpu::BufferUsage::INDEX, gpu::BufferUsage::STORAGE, gpu::BufferUsage::AS_BUILD_INPUT},
           {gpu::QueueType::GRAPHIC, gpu::QueueType::COMPUTE},
-          100000),
-        dlss_(gpu_system)
+          100000)
   {
     for (i32 i = 0; i < jitter_samples_.size(); ++i)
     {
@@ -392,11 +391,6 @@ namespace renderlab
     env_map_.setting_data.intensity     = setting.intensity;
   }
 
-  void RenderScene::set_render_setting(const RenderSetting& setting)
-  {
-    render_setting_ = setting;
-  }
-
   auto RenderScene::get_env_map_setting() const -> EnvMapSetting
   {
     return {
@@ -409,11 +403,8 @@ namespace renderlab
   auto RenderScene::compute_camera_data() const -> GPUCameraData
   {
     const auto phase_count = all(viewport_ == display_size_) ? 16u : jitter_samples_.size();
-    const vec2f32 current_jitter =
-      (render_setting_.enable_jitter || dlss_.active())
-        ? jitter_samples_[render_data_.num_frames % phase_count] /
-            vec2f32(f32(viewport_.x), f32(viewport_.y)) * 0.5f
-        : vec2f32(0.0f, 0.0f);
+    const vec2f32 current_jitter = jitter_samples_[render_data_.num_frames % phase_count] /
+                                   vec2f32(f32(viewport_.x), f32(viewport_.y)) * 0.5f;
 
     const auto near_z = camera_desc_.near_z;
     const auto far_z  = camera_desc_.far_z;
@@ -1234,11 +1225,10 @@ namespace renderlab
     render_data_.scene_buffer_node = node.get_parameter().scene_buffer;
   }
 
-  void RenderScene::prepare_frame(NotNull<gpu::RenderGraph*> render_graph)
+  void RenderScene::prepare_frame(NotNull<gpu::RenderGraph*> render_graph, vec2u32 render_size)
   {
-    const auto previous_viewport = viewport_;
-    viewport_                    = dlss_.prepare(display_size_);
-    history_valid_               = render_data_.num_frames != 0 && all(previous_viewport == viewport_);
+    history_valid_ = render_data_.num_frames != 0 && all(viewport_ == render_size);
+    viewport_      = render_size;
     if (!history_valid_)
     {
       render_data_.prev_camera_data = compute_camera_data();
