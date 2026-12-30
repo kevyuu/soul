@@ -26,6 +26,8 @@ find_package(slang ${SLANG_VERSION} EXACT CONFIG REQUIRED
              NO_DEFAULT_PATH)
 
 function(executable_add_slang_dependencies target_name)
+  configure_file("${PROJECT_SOURCE_DIR}/soul/shaders/soul.slangh"
+                 "${CMAKE_CURRENT_BINARY_DIR}/shaders/soul.slangh" COPYONLY)
   if(WIN32)
     add_custom_command(
       TARGET ${target_name} POST_BUILD

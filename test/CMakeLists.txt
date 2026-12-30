@@ -125,5 +125,6 @@ add_executable(test_shader_compiler test_shader_compiler.cpp default_allocator.c
 target_link_libraries(test_shader_compiler PRIVATE GTest::gtest_main soul)
 target_include_directories(test_shader_compiler PRIVATE ../renderlab)
 executable_add_slang_dependencies(test_shader_compiler)
+add_dependencies(test_shader_compiler renderlab_shaders)
 add_test(NAME test_shader_compiler COMMAND test_shader_compiler
-         WORKING_DIRECTORY "${PROJECT_SOURCE_DIR}/renderlab")
+         WORKING_DIRECTORY "${PROJECT_BINARY_DIR}/renderlab/shaders")

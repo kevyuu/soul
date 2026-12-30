@@ -1,6 +1,8 @@
 #ifndef RENDERLAB_TYPE_HLSL
 #define RENDERLAB_TYPE_HLSL
 
+#include "soul.slangh"
+
 enum class MeshInstanceFlag : u32
 {
   USE_16_BIT_INDICES,

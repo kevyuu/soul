@@ -1,3 +1,4 @@
+#include "soul.slangh"
 #include "editor/outline.shared.hlsl"
 
 [[vk::push_constant]] OutlinePC pc;

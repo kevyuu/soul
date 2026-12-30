@@ -1,3 +1,4 @@
+#include "soul.slangh"
 #include "render_nodes/common/edge_stopping.hlsl"
 #include "render_nodes/common/sv.hlsl"
 #include "render_nodes/rtao/rtao.shared.hlsl"

@@ -1,3 +1,4 @@
+#include "soul.slangh"
 #include "transform.hlsl"
 
 struct VSInput {

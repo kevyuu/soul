@@ -1,3 +1,4 @@
+#include "soul.slangh"
 #include "render_nodes/gbuffer_generate/gbuffer_generate_type.hlsl"
 #include "scene.hlsl"
 

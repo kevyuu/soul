@@ -1,3 +1,4 @@
+#include "soul.slangh"
 #include "render_nodes/rtao/rtao.shared.hlsl"
 
 [[vk::push_constant]] InitDispatchArgsPC push_constant;

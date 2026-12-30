@@ -98,6 +98,28 @@ namespace soul::gpu
     }
   }
 
+  TEST(ShaderCompiler, InMemorySourceIncludesResourcesExplicitly)
+  {
+    const auto root   = Path::From("."_str);
+    const auto source = ShaderSource::From(ShaderString{String::From(R"SLANG(
+#ifdef SOULSL_INLINE
+#error Unexpected implicit resource definitions
+#endif
+#include "soul.slangh"
+#include "soul.slangh"
+[numthreads(1, 1, 1)]
+void cs_main() { soulsl::DescriptorID id = soulsl::DESCRIPTOR_ID_NULL; }
+)SLANG"_str)});
+    const ShaderEntryPoint entry{ShaderStage::COMPUTE, "cs_main"_str};
+    const auto result = impl::compile_program({
+      .search_paths = u32cspan(&root, 1),
+      .sources      = u32cspan(&source, 1),
+      .entry_points = u32cspan(&entry, 1),
+    });
+    ASSERT_TRUE(result.is_ok());
+    EXPECT_EQ(result.ok_ref().size(), 1);
+  }
+
   TEST(ShaderCompiler, InMemorySourceRejectsMissingEntryPoint)
   {
     const auto source =

@@ -1,6 +1,7 @@
 #ifndef RASTER_TYPE_HLSL
 #define RASTER_TYPE_HLSL
 
+#include "soul.slangh"
 #include "wavefront_material.hlsl"
 
 struct RasterObjInstanceData {

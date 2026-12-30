@@ -1,6 +1,8 @@
 #ifndef RENDERLAB_TAA_SHARED_HLSL
 #define RENDERLAB_TAA_SHARED_HLSL
 
+#include "soul.slangh"
+
 #define WORK_GROUP_SIZE_X 8
 #define WORK_GROUP_SIZE_Y 8
 

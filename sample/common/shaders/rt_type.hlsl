@@ -1,6 +1,7 @@
 #ifndef RT_TYPE_HLSL
 #define RT_TYPE_HLSL
 
+#include "soul.slangh"
 #include "wavefront_material.hlsl"
 
 struct RTObjDesc

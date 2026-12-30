@@ -1,3 +1,4 @@
+#include "soul.slangh"
 #include "draw_indexed_indirect_type.hlsl"
 #include "raster_type.hlsl"
 

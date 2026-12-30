@@ -1,3 +1,4 @@
+#include "soul.slangh"
 #include "rt_type.hlsl"
 #include "rt_basic_type.hlsl"
 

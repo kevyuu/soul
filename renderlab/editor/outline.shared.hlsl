@@ -1,3 +1,5 @@
+#include "soul.slangh"
+
 struct OutlineDepthPC
 {
   soulsl::DescriptorID scene;

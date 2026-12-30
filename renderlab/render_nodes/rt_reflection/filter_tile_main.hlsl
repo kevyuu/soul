@@ -1,3 +1,4 @@
+#include "soul.slangh"
 #include "utils/math.hlsl"
 
 #include "render_nodes/common/edge_stopping.hlsl"

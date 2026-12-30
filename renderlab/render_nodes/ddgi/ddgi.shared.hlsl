@@ -1,6 +1,8 @@
 #ifndef RENDERLAB_DDGI_SHARED_HLSL
 #define RENDERLAB_DDGI_SHARED_HLSL
 
+#include "soul.slangh"
+
 #ifndef SOULSL_HOST_CODE
 #  include "utils/math.hlsl"
 #endif

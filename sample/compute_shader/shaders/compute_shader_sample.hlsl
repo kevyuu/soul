@@ -1,3 +1,4 @@
+#include "soul.slangh"
 #include "compute_type.hlsl"
 
 [[vk::push_constant]]

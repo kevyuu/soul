@@ -1,6 +1,8 @@
 #ifndef WAVEFRONT_MATERIAL_HLSL
 #define WAVEFRONT_MATERIAL_HLSL
 
+#include "soul.slangh"
+
 struct WavefrontMaterial
 {
 	vec3f32 ambient;

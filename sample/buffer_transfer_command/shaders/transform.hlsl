@@ -1,3 +1,5 @@
+#include "soul.slangh"
+
 struct Transform {
 	vec3f32 color;
 	mat4f32 scale;

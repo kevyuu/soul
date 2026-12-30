@@ -1,6 +1,8 @@
 #ifndef SOULSL_RAY_QUERY_HLSL
 #define SOULSL_RAY_QUERY_HLSL
 
+#include "soul.slangh"
+
 f32 query_visibility(
   RaytracingAccelerationStructure tlas, vec3f32 world_pos, vec3f32 direction, f32 t_max)
 {

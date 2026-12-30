@@ -1,6 +1,8 @@
 #ifndef SOULSL_MATH_HLSL
 #define SOULSL_MATH_HLSL
 
+#include "soul.slangh"
+
 #include "utils/constant.hlsl"
 
 /******************************************************************************

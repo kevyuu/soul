@@ -1,3 +1,4 @@
+#include "soul.slangh"
 #include "render_nodes/ddgi/ddgi.shared.hlsl"
 #include "scene.hlsl"
 

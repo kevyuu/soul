@@ -1,3 +1,5 @@
+#include "soul.slangh"
+
 struct PickPC
 {
   soulsl::DescriptorID scene;

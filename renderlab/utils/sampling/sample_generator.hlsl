@@ -1,6 +1,8 @@
 #ifndef SOULSL_SAMPLING_SAMPLE_GENERATOR_HLSL
 #define SOULSL_SAMPLING_SAMPLE_GENERATOR_HLSL
 
+#include "soul.slangh"
+
 interface SampleGenerator
 {
   vec2f32 sample_2d();

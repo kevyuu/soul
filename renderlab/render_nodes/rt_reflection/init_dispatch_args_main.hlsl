@@ -1,3 +1,4 @@
+#include "soul.slangh"
 #include "render_nodes/rt_reflection/rt_reflection.shared.hlsl"
 
 [[vk::push_constant]] InitDispatchArgsPC push_constant;

@@ -1,6 +1,7 @@
 #ifndef SOULSL_BRDF_HLSL
 #define SOULSL_BRDF_HLSL
 
+#include "soul.slangh"
 #include "utils/math.hlsl"
 #include "utils/constant.hlsl"
 #include "type.shared.hlsl"

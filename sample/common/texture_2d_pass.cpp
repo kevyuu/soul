@@ -6,6 +6,8 @@
 using namespace soul;
 
 static constexpr auto TEXTURE_2D_SLANG = R"SLANG(
+#include "soul.slangh"
+
 struct VSInput {
 	[[vk::location(0)]] float2 position: POSITION;
 	[[vk::location(1)]] float2 tex_coord: TEXCOORD;

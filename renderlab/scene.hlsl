@@ -1,6 +1,7 @@
 #ifndef RENDERLAB_SCENE_HLSL
 #define RENDERLAB_SCENE_HLSL
 
+#include "soul.slangh"
 #include "type.shared.hlsl"
 
 #include "env_map.hlsl"

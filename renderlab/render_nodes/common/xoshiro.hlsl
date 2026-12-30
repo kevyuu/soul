@@ -1,6 +1,8 @@
 #ifndef SOULSL_XOSHIRO_HLSL
 #define SOULSL_XOSHIRO_HLSL
 
+#include "soul.slangh"
+
 struct Xoroshiro64StarRng
 {
   vec2u32 state;

@@ -1,3 +1,5 @@
+#include "soul.slangh"
+
 struct RayTracingPushConstant
 {
 	soulsl::DescriptorID scene_descriptor_id;

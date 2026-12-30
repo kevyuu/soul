@@ -1,6 +1,8 @@
 #ifndef SOULSL_EDGE_STOPPING_HLSL
 #define SOULSL_EDGE_STOPPING_HLSL
 
+#include "soul.slangh"
+
 #define DEPTH_FACTOR 0.5
 
 f32 normal_edge_stopping_weight(vec3f32 center_normal, vec3f32 sample_normal, f32 power)
