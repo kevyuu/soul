@@ -1,3 +1,4 @@
+#include "soul.slangh"
 #include "render_nodes/common/edge_stopping.hlsl"
 #include "render_nodes/shadow/shadow_type.hlsl"
 

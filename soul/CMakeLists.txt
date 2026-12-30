@@ -33,13 +33,7 @@ set(SOUL_SOURCES
     "$<$<STREQUAL:${CMAKE_SYSTEM_NAME},Darwin>:${SOUL_SOURCES_OSX}>"
     "$<$<STREQUAL:${CMAKE_SYSTEM_NAME},Windows>:${SOUL_SOURCES_WINDOWS}>")
 
-set(resource_shader "${CMAKE_CURRENT_SOURCE_DIR}/src/gpu/impl/vulkan/resources.slang")
-set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${resource_shader}")
-file(READ "${resource_shader}" RESOURCE_SLANG)
-configure_file(src/gpu/impl/vulkan/resources.h.in generated/resources.h @ONLY)
-
 add_library(soul STATIC ${SOUL_SOURCES})
-target_include_directories(soul PRIVATE "${CMAKE_CURRENT_BINARY_DIR}/generated")
 
 set(SOUL_DLSS_SDK "$ENV{SOUL_DLSS_SDK}" CACHE PATH "Optional NVIDIA DLSS SDK root (Windows x64)")
 if(SOUL_DLSS_SDK)
@@ -54,7 +48,7 @@ endif()
 if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
   target_sources(soul PRIVATE src/memory/impl/linux/page_allocator.cpp)
 endif()
-target_include_directories(soul PUBLIC src ${PROJECT_SOURCE_DIR}/dependencies)
+target_include_directories(soul PUBLIC src shaders ${PROJECT_SOURCE_DIR}/dependencies)
 target_link_system_libraries(
   soul
   PUBLIC

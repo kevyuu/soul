@@ -1,6 +1,8 @@
 #ifndef SOULSL_MATH_MATRIX_HLSL
 #define SOULSL_MATH_MATRIX_HLSL
 
+#include "soul.slangh"
+
 static const mat3f32 MAT3F32_IDENTITY = {vec3f32(1, 0, 0), vec3f32(0, 1, 0), vec3f32(0, 0, 1)};
 static const mat4f32 MAT4F32_IDENTITY = {
   vec4f32(1, 0, 0, 0), vec4f32(0, 1, 0, 0), vec4f32(0, 0, 1, 0), vec4f32(0, 0, 0, 1)};

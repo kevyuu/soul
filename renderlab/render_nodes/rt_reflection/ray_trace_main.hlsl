@@ -1,3 +1,4 @@
+#include "soul.slangh"
 #include "render_nodes/common/brdf.hlsl"
 #include "render_nodes/common/lighting.hlsl"
 #include "render_nodes/common/ray_query.hlsl"

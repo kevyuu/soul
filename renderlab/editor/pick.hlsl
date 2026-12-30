@@ -1,3 +1,4 @@
+#include "soul.slangh"
 #include "editor/pick.shared.hlsl"
 #include "scene.hlsl"
 

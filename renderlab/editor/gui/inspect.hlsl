@@ -1,3 +1,4 @@
+#include "soul.slangh"
 #include "editor/gui/inspect.shared.hlsl"
 
 [[vk::push_constant]] InspectPC pc;

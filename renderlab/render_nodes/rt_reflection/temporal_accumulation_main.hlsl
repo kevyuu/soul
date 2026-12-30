@@ -1,3 +1,4 @@
+#include "soul.slangh"
 #include "render_nodes/common/sv.hlsl"
 #include "render_nodes/common/misc.hlsl"
 #include "render_nodes/rt_reflection/rt_reflection.shared.hlsl"

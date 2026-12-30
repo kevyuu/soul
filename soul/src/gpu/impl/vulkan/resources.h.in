@@ -1,8 +1,0 @@
-#pragma once
-
-namespace soul::gpu::impl
-{
-  inline constexpr char RESOURCE_SLANG[] = R"SLANG(
-@RESOURCE_SLANG@
-)SLANG";
-}

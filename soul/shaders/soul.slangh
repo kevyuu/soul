@@ -1,3 +1,6 @@
+#if defined(__SLANG__) && !defined(SOUL_SLANGH)
+#define SOUL_SLANGH
+
 #define SOULSL_CONST_FUNCTION
 #define SOULSL_INLINE
 // Match the original push constant layout. Raw buffer matrices use Soul's row order.
@@ -164,3 +167,5 @@ vec2u32 get_rw_texture_dimension<T : ITexelElement>(RWTexture2D<T> texture) {
 RaytracingAccelerationStructure get_as(soulsl::DescriptorID descriptor_id) {
   return global_as_arr[descriptor_id.id];
 }
+
+#endif

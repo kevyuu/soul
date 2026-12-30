@@ -8,8 +8,6 @@
 #include <slang.h>
 #include <slang-com-ptr.h>
 
-#include "resources.h"
-
 namespace soul::gpu::impl
 {
   namespace
@@ -97,7 +95,7 @@ namespace soul::gpu::impl
       return CompileResult::Err(Error(ErrorKind::OTHER, "Failed to create Slang session"_str));
     }
 
-    std::string source = RESOURCE_SLANG;
+    std::string source;
     for (const auto& input : desc.sources)
     {
       if (input.has_value<ShaderFile>())

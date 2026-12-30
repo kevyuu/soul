@@ -1,6 +1,7 @@
 #ifndef SOULSL_MISC_HLSL
 #define SOULSL_MISC_HLSL
 
+#include "soul.slangh"
 #include "utils/math.hlsl"
 
 vec4f32 clip_aabb(vec3f32 aabb_min, vec3f32 aabb_max, vec4f32 clip_origin, vec4f32 clip_input)

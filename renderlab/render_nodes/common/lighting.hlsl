@@ -1,6 +1,7 @@
 #ifndef SOULSL_LIGHTING_HLSL
 #define SOULSL_LIGHTING_HLSL
 
+#include "soul.slangh"
 #include "scene.hlsl"
 #include "type.shared.hlsl"
 #include "utils/constant.hlsl"

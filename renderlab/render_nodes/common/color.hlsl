@@ -1,6 +1,8 @@
 #ifndef SOULSL_COLOR_HLSL
 #define SOULSL_COLOR_HLSL
 
+#include "soul.slangh"
+
 inline vec3f32 RGB_to_YCoCg(vec3f32 c)
 {
   return vec3f32(

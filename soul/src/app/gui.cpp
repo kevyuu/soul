@@ -35,6 +35,7 @@
 using namespace soul::literals;
 
 static constexpr soul::CompStr IMGUI_SLANG = R"SLANG(
+#include "soul.slangh"
 
 struct Transform {
   float2 scale;

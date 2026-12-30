@@ -1,6 +1,8 @@
 #ifndef RENDERLAB_RENDER_PIPELINE_SHARED_HLSL
 #define RENDERLAB_RENDER_PIPELINE_SHARED_HLSL
 
+#include "soul.slangh"
+
 enum class PostProcessOption : u32 {
   NONE,
   ACES,

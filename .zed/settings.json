@@ -1,0 +1,17 @@
+{
+  "file_types": {
+    "Slang": ["*.hlsl", "*.slangh"]
+  },
+  "lsp": {
+    "slangd": {
+      "settings": {
+        "slang.searchInAllWorkspaceDirectories": false,
+        "slang.additionalSearchPaths": [
+          "renderlab",
+          "sample/common/shaders",
+          "soul/shaders"
+        ]
+      }
+    }
+  }
+}

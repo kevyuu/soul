@@ -1,6 +1,8 @@
 #ifndef SOULSL_SV_HLSL
 #define SOULSL_SV_HLSL
 
+#include "soul.slangh"
+
 struct ComputeSV
 {
   vec3u32 global_id : SV_DispatchThreadID;

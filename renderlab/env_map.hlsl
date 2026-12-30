@@ -1,6 +1,8 @@
 #ifndef RENDERLAB_ENV_MAP_HLSL
 #define RENDERLAB_ENV_MAP_HLSL
 
+#include "soul.slangh"
+
 #ifndef SOULSL_HOST_CODE
 #  include "type.shared.hlsl"
 #  include "utils/math.hlsl"

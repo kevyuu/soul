@@ -1,3 +1,5 @@
+#include "soul.slangh"
+
 struct VSInput {
 	[[vk::location(0)]] float2 position: POSITION;
 	[[vk::location(1)]] float3 color: COLOR;

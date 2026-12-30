@@ -33,7 +33,7 @@ Soul abstracts Vulkan 1.3 behind a compile-and-execute frame graph so render pas
 - **Global Bindless Descriptor Tables** ([`bindless_descriptor_allocator.h`](soul/src/gpu/impl/vulkan/bindless_descriptor_allocator.h)):
   - Uses `VK_EXT_descriptor_indexing` with global arrays (512K storage buffers, 512K sampled images, 512K storage images, 4K samplers, and 512 acceleration structures) indexed by typed `DescriptorID` handles passed via push constants.
 - **Runtime Slang Compilation & Shared Host/Device Types** ([`shader_compiler.cpp`](soul/src/gpu/impl/vulkan/shader_compiler.cpp), [`sl_type.h`](soul/src/gpu/sl_type.h)):
-  - Compiles each program with the Slang API and emits SPIR-V 1.6 directly for Vulkan 1.3. The engine embeds the bindless resource helpers from `resources.slang`. Existing `.hlsl` files are included as Slang source to preserve asset paths.
+  - Compiles each program with the Slang API and emits SPIR-V 1.6 directly for Vulkan 1.3. Shaders include [`soul.slangh`](soul/shaders/soul.slangh) for Soul types and bindless resource helpers. Existing `.hlsl` files are included as Slang source to preserve asset paths.
   - Push constants, workgroup dimensions, and GPU structs live in `*.shared.hlsl` headers included by both C++ and Slang. Raw buffer matrices use row-major storage. Use `SOULSL_COLUMN_MAJOR` on push constant matrices to preserve the existing layout.
 - **Automatic Multi-Threaded Command Recording** ([`command_list.h`](soul/src/gpu/command_list.h)):
   - When a raster pass exceeds `SECONDARY_COMMAND_BUFFER_THRESHOLD` (128 draw commands), `CommandList::push` transparently distributes command recording across worker threads via `parallel_for` into per-thread secondary `VkCommandBuffer`s and executes them with `vkCmdExecuteCommands`.
@@ -150,6 +150,21 @@ Every container and subsystem accepts an explicit [`memory::Allocator`](soul/src
 | [`CODE_STYLE.md`](CODE_STYLE.md) | Engine conventions covering ownership, allocator discipline, RenderGraph pass design, and testing practices. |
 
 ---
+
+## Editing shaders in Zed
+
+Install the [Slang extension](https://zed.dev/extensions/slang) and put `slangd` on your
+`PATH` using the Vulkan SDK or the Slang SDK's `bin` directory. Open the repository root
+as a trusted project. [Zed's project settings](.zed/settings.json) associate `.hlsl`
+and `.slangh` files with Slang and supply the shader include paths.
+
+Include the shared header in any shader or shader string that uses Soul types or GPU helpers.
+CMake copies it into each application's `shaders/` directory. When compiling directly from
+the source tree, add `soul/shaders` to the shader search paths.
+
+```hlsl
+#include "soul.slangh"
+```
 
 ## Building & Running
 

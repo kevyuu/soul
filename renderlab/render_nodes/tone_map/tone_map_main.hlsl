@@ -1,3 +1,4 @@
+#include "soul.slangh"
 #include "render_nodes/common/sv.hlsl"
 #include "render_nodes/tone_map/tone_map.shared.hlsl"
 

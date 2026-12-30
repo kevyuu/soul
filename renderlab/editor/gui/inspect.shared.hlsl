@@ -1,3 +1,5 @@
+#include "soul.slangh"
+
 struct InspectSource
 {
   soulsl::DescriptorID texture_id;

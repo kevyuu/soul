@@ -1,6 +1,8 @@
 #ifndef SOUL_REPROJECTION_HLSL
 #define SOUL_REPROJECTION_HLSL
 
+#include "soul.slangh"
+
 #define NORMAL_DISTANCE 0.1f
 #define PLANE_DISTANCE  5.0f
 

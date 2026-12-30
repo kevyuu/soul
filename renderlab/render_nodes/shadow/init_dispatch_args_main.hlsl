@@ -1,3 +1,4 @@
+#include "soul.slangh"
 #include "render_nodes/shadow/shadow_type.hlsl"
 
 [[vk::push_constant]] InitDispatchArgsPC push_constant;

@@ -10,6 +10,7 @@
 using namespace soul;
 
 static constexpr auto IMGUI_SLANG = R"SLANG(
+#include "soul.slangh"
 
 struct Transform {
     float2 scale;

@@ -1,6 +1,8 @@
 #ifndef RENDERLAB_BND_SAMPLER_HLSL
 #define RENDERLAB_BND_SAMPLER_HLSL
 
+#include "soul.slangh"
+
 f32 sample_blue_noise(
   vec2i32 coord,
   i32 sample_index,

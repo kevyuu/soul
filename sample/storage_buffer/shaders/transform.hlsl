@@ -1,3 +1,5 @@
+#include "soul.slangh"
+
 struct Transform {
 	f32 dummy;
 	vec3f32 color;

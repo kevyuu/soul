@@ -1,3 +1,5 @@
+#include "soul.slangh"
+
 #define RAY_QUERY_WORK_GROUP_SIZE_X 8
 #define RAY_QUERY_WORK_GROUP_SIZE_Y 4
 

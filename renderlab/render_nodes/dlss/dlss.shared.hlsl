@@ -1,5 +1,7 @@
 #pragma once
 
+#include "soul.slangh"
+
 struct DlssPC
 {
   soulsl::DescriptorID input_texture;
