@@ -6,12 +6,11 @@
 f32 query_visibility(
   RaytracingAccelerationStructure tlas, vec3f32 world_pos, vec3f32 direction, f32 t_max)
 {
-  RayQuery<
+  var query : RayQuery<
     RAY_FLAG_CULL_NON_OPAQUE | RAY_FLAG_SKIP_PROCEDURAL_PRIMITIVES |
-    RAY_FLAG_ACCEPT_FIRST_HIT_AND_END_SEARCH>
-    query;
+    RAY_FLAG_ACCEPT_FIRST_HIT_AND_END_SEARCH>;
 
-  RayDesc ray_desc;
+  var ray_desc : RayDesc;
   ray_desc.Origin    = world_pos;
   ray_desc.Direction = direction;
   ray_desc.TMin      = 0.001;
@@ -27,6 +26,5 @@ f32 query_visibility(
   }
   return 0.0;
 }
-
 
 #endif

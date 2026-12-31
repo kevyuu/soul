@@ -21,14 +21,13 @@ struct VSOutput {
 };
 
 [shader("vertex")] VSOutput vs_main(VSInput input) {
+  var output : VSOutput;
 
-  VSOutput output;
+  let scene = *push_constant.gpu_scene;
 
-  RasterObjScene scene = push_constant.gpu_scene[0];
+  let instance_data = scene.get_instance_data(input.instance_id);
 
-  RasterObjInstanceData instance_data = scene.get_instance_data(input.instance_id);
-
-  float4 world_position = mul(instance_data.transform, float4(input.position, 1.0));
+  let world_position = mul(instance_data.transform, float4(input.position, 1.0));
 
   output.position = mul(scene.projection, mul(scene.view, world_position));
 
@@ -50,41 +49,35 @@ struct PSOutput {
 };
 
 [shader("pixel")] PSOutput ps_main(VSOutput input, uint primitive_id : SV_PrimitiveId) {
-  RasterObjScene scene = push_constant.gpu_scene[0];
+  let scene = *push_constant.gpu_scene;
 
-  RasterObjInstanceData instance_data = scene.get_instance_data(input.instance_id);
+  let instance_data = scene.get_instance_data(input.instance_id);
 
-  float3 L;
-  f32 light_intensity = scene.light_intensity;
-  f32 light_distance = 100000.0;
-  float3 light_color = float3(1.0, 1.0, 1.0);
+  var L : float3;
+  var light_intensity = scene.light_intensity;
 
-  uint primitive_debug_idx = primitive_id;
-  if (input.instance_id == 1) {
-    primitive_debug_idx = 3;
-  }
-  WavefrontMaterial material = instance_data.get_material_by_primitive_id(primitive_id);
+  let material = instance_data.get_material_by_primitive_id(primitive_id);
 
   if (scene.light_type == 0) {
-    float3 light_dir = scene.light_position - input.world_position;
-    light_distance = length(light_dir);
+    let light_dir = scene.light_position - input.world_position;
+    let light_distance = length(light_dir);
     light_intensity = scene.light_intensity / (light_distance * light_distance);
     L = normalize(light_dir);
   } else {
     L = normalize(scene.light_position);
   }
 
-  float3 diffuse = compute_diffuse(material, L, input.world_normal);
+  var diffuse = compute_diffuse(material, L, input.world_normal);
   if (material.diffuse_texture.is_valid()) {
-    Texture2D diffuse_texture = material.diffuse_texture.get();
-    SamplerState diffuse_sampler = push_constant.sampler_handle.get();
+    let diffuse_texture = *material.diffuse_texture.get();
+    let diffuse_sampler = push_constant.sampler_handle.get();
     diffuse = diffuse_texture.SampleLevel(diffuse_sampler, input.tex_coord, 0).xyz;
   }
 
-  float3 view_dir = normalize(scene.camera_position - input.world_position);
-  float3 specular = compute_specular(material, view_dir, L, input.world_normal);
+  let view_dir = normalize(scene.camera_position - input.world_position);
+  let specular = compute_specular(material, view_dir, L, input.world_normal);
 
-  PSOutput output;
+  var output : PSOutput;
   output.color = float4(light_intensity * (diffuse + specular), 1.0);
   return output;
 }

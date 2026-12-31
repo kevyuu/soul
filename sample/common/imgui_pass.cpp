@@ -16,44 +16,48 @@ static constexpr auto IMGUI_SLANG = R"SLANG(
 #include "gui.shared.hlsl"
 
 struct VSInput {
-	[[vk::location(0)]] float2 position: POSITION;
-	[[vk::location(1)]] float2 tex_coord: TEXCOORD;
-	[[vk::location(2)]] uint color: COLOR;
+  [[vk::location(0)]] float2 position: POSITION;
+  [[vk::location(1)]] float2 tex_coord: TEXCOORD;
+  [[vk::location(2)]] uint color: COLOR;
 };
 
 [[vk::push_constant]] GuiPC push_constant;
 
 struct VSOutput
 {
-	float4 position : SV_POSITION;
-	float4 color: COLOR0;
-	float2 tex_coord: TEXCOORD;
+  float4 position : SV_POSITION;
+  float4 color: COLOR0;
+  float2 tex_coord: TEXCOORD;
 };
 
 [shader("vertex")]
 VSOutput vs_main(VSInput input)
 {
-    GuiTransform transform = push_constant.transforms[0];
-	VSOutput output;
-	output.position = float4((input.position * transform.scale) + transform.translate, 0.0, 1.0);
-	output.color = float4((input.color & 0xFF) / 255.0f, ((input.color >> 8) & 0xFF) / 255.0f, ((input.color >> 16) & 0xFF) / 255.0f, ((input.color >> 24) & 0xFF) / 255.0f);
-	output.tex_coord = input.tex_coord;
-	return output;
+  let transform = *push_constant.transforms;
+  var output : VSOutput;
+  output.position = float4((input.position * transform.scale) + transform.translate, 0.0, 1.0);
+  output.color = float4(
+    (input.color & 0xFF) / 255.0f,
+    ((input.color >> 8) & 0xFF) / 255.0f,
+    ((input.color >> 16) & 0xFF) / 255.0f,
+    ((input.color >> 24) & 0xFF) / 255.0f);
+  output.tex_coord = input.tex_coord;
+  return output;
 }
 
 struct PSOutput
 {
-	[[vk::location(0)]] float4 color: SV_Target;
+  [[vk::location(0)]] float4 color: SV_Target;
 };
 
 [shader("pixel")]
 PSOutput ps_main(VSOutput input)
 {
-	PSOutput output;
-	Texture2D render_texture = push_constant.texture_handle.get();
-	SamplerState render_sampler = push_constant.sampler_handle.get();
-	output.color = render_texture.Sample(render_sampler, input.tex_coord) * input.color;
-	return output;
+  var output : PSOutput;
+  let render_texture = *push_constant.texture_handle.get();
+  let render_sampler = push_constant.sampler_handle.get();
+  output.color = render_texture.Sample(render_sampler, input.tex_coord) * input.color;
+  return output;
 }
 
 )SLANG"_str;

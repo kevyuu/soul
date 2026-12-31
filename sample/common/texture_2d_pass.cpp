@@ -12,40 +12,40 @@ static constexpr auto TEXTURE_2D_SLANG = R"SLANG(
 #include "texture.shared.hlsl"
 
 struct VSInput {
-	[[vk::location(0)]] float2 position: POSITION;
-	[[vk::location(1)]] float2 tex_coord: TEXCOORD;
+  [[vk::location(0)]] float2 position: POSITION;
+  [[vk::location(1)]] float2 tex_coord: TEXCOORD;
 };
 
 [[vk::push_constant]] Texture2DPC push_constant;
 
 struct VSOutput
 {
-	float4 position : SV_POSITION;
-	float2 tex_coord: TEXCOORD;
+  float4 position : SV_POSITION;
+  float2 tex_coord: TEXCOORD;
 };
 
 [shader("vertex")]
 VSOutput vs_main(VSInput input)
 {
-	VSOutput output;
-	output.position = float4(input.position, 0.0, 1.0);
-	output.tex_coord = float2(input.tex_coord.x, input.tex_coord.y);
-	return output;
+  var output : VSOutput;
+  output.position = float4(input.position, 0.0, 1.0);
+  output.tex_coord = float2(input.tex_coord.x, input.tex_coord.y);
+  return output;
 }
 
 struct PSOutput
 {
-	[[vk::location(0)]] float4 color: SV_Target;
+  [[vk::location(0)]] float4 color: SV_Target;
 };
 
 [shader("pixel")]
 PSOutput ps_main(VSOutput input)
 {
-	PSOutput output;
-	Texture2D test_texture = push_constant.texture_handle.get();
-	SamplerState test_sampler = push_constant.sampler_handle.get();
-	output.color = test_texture.Sample(test_sampler, input.tex_coord);
-	return output;
+  var output : PSOutput;
+  let test_texture = *push_constant.texture_handle.get();
+  let test_sampler = push_constant.sampler_handle.get();
+  output.color = test_texture.Sample(test_sampler, input.tex_coord);
+  return output;
 }
 )SLANG"_str;
 

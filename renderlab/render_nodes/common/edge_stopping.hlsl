@@ -31,11 +31,10 @@ f32 compute_edge_stopping_weight(
   f32 sample_luma,
   f32 phi_luma)
 {
-  const f32 wZ = depth_edge_stopping_weight(center_depth, sample_depth, phi_z);
-  const f32 wNormal = normal_edge_stopping_weight(center_normal, sample_normal, phi_normal);
-  const f32 wL = luma_edge_stopping_weight(center_luma, sample_luma, phi_luma);
-  const f32 w = exp(0.0 - max(wL, 0.0) - max(wZ, 0.0)) * wNormal;
-  return w;
+  let wZ = depth_edge_stopping_weight(center_depth, sample_depth, phi_z);
+  let wNormal = normal_edge_stopping_weight(center_normal, sample_normal, phi_normal);
+  let wL = luma_edge_stopping_weight(center_luma, sample_luma, phi_luma);
+  return exp(0.0 - max(wL, 0.0) - max(wZ, 0.0)) * wNormal;
 }
 
 #endif // SOULSL_EDGE_STOPPING_HLSL

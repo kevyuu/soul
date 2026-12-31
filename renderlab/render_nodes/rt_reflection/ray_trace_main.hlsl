@@ -18,62 +18,51 @@ struct Payload
 
 [[vk::push_constant]] RayTracePC push_constant;
 
-GPUScene get_scene()
-{
-  return push_constant.gpu_scene[0];
-}
-
 vec2u32 generate_rng_val(vec2u32 id, u32 frame_idx)
 {
-  u32 s0 = (id.x << 16) | id.y;
-  u32 s1 = frame_idx;
-  return vec2u32(pcg_hash(s0), pcg_hash(s1));
+  let s0 = (id.x << 16) | id.y;
+  return vec2u32(pcg_hash(s0), pcg_hash(frame_idx));
 }
 
 vec2f32 next_sample(vec2i32 coord)
 {
-  Texture2D sobol_tex              = push_constant.sobol_texture.get();
-  Texture2D scrambling_ranking_tex = push_constant.scrambling_ranking_texture.get();
+  let sobol_tex = *push_constant.sobol_texture.get();
+  let scrambling_ranking_tex = *push_constant.scrambling_ranking_texture.get();
 
   return vec2f32(
     sample_blue_noise(coord, i32(push_constant.num_frames), 0, sobol_tex, scrambling_ranking_tex),
     sample_blue_noise(coord, i32(push_constant.num_frames), 1, sobol_tex, scrambling_ranking_tex));
 }
 
-
 [shader("raygeneration")] void rgen_main()
 {
-  const vec3u32 launch_id     = DispatchRaysIndex();
-  const vec3u32 launch_size   = DispatchRaysDimensions();
-  const vec2i32 current_coord = launch_id.xy;
-  const vec2f32 pixel_center  = vec2f32(current_coord) + vec2f32(0.5, 0.5f);
-  const vec2f32 current_uv    = pixel_center / launch_size.xy;
+  let launch_id = DispatchRaysIndex();
+  let launch_size = DispatchRaysDimensions();
+  let current_coord = vec2i32(launch_id.xy);
+  let pixel_center = vec2f32(current_coord) + vec2f32(0.5, 0.5f);
+  let current_uv = pixel_center / launch_size.xy;
 
-  RWTexture2D<vec4f32> output_texture = push_constant.output_texture.get();
-  Texture2D normal_roughness_texture  = push_constant.normal_roughness_gbuffer.get();
-  Texture2D depth_texture             = push_constant.depth_gbuffer.get();
+  let scene = *push_constant.gpu_scene;
 
-  GPUScene scene = get_scene();
+  let normal_roughness =
+    push_constant.normal_roughness_gbuffer.get().Load(vec3u32(current_coord, 0));
+  let normal = normal_roughness.xyz * 2.0f - 1.0f;
+  let roughness = normal_roughness.w;
+  let depth = push_constant.depth_gbuffer.get().Load(vec3u32(current_coord, 0)).x;
 
-  const vec4f32 normal_roughness = normal_roughness_texture.Load(vec3u32(current_coord, 0));
-  const vec3f32 normal           = normal_roughness.xyz * 2.0f - 1.0f;
-  const f32 roughness            = normal_roughness.w;
-  const f32 depth                = depth_texture.Load(vec3u32(current_coord, 0)).x;
+  let camera_data = scene.camera_data;
+  let inv_proj_view_mat = camera_data.inv_proj_view_mat;
+  let world_position = world_position_from_depth(current_uv, depth, inv_proj_view_mat);
+  let wo = normalize(camera_data.position.xyz - world_position);
 
-  const GPUCameraData camera_data = scene.camera_data;
-  const mat4f32 inv_proj_view_mat = camera_data.inv_proj_view_mat;
-  const vec3f32 world_position =
-    world_position_from_depth(current_uv, depth, inv_proj_view_mat);
-  const vec3f32 wo = normalize(camera_data.position.xyz - world_position);
-
-  RayDesc ray_desc;
+  var ray_desc : RayDesc;
   ray_desc.Origin = world_position + push_constant.trace_normal_bias * normal;
   ray_desc.TMin   = 0.001;
   ray_desc.TMax   = 10000.0;
 
-  u32 flags = RAY_FLAG_FORCE_OPAQUE;
+  let flags = RAY_FLAG_FORCE_OPAQUE;
 
-  Payload payload;
+  var payload : Payload;
   payload.irradiance   = vec3f32(0, 0, 0);
   payload.hit_distance = -1;
 
@@ -83,25 +72,21 @@ vec2f32 next_sample(vec2i32 coord)
     TraceRay(scene.get_tlas(), flags, 0xff, 0, 0, 0, ray_desc, payload);
   } else
   {
-    const vec2f32 rng_val = next_sample(current_coord) * push_constant.lobe_trim;
-    const vec4f32 wh_pdf = importance_sample_ggx(rng_val, normal, roughness);
+    let rng_val = next_sample(current_coord) * push_constant.lobe_trim;
+    let wh_pdf = importance_sample_ggx(rng_val, normal, roughness);
 
-
-    const f32 pdf = wh_pdf.w;
-    vec3f32 wi  = reflect(-wo, wh_pdf.xyz);
     ray_desc.Direction = reflect(-wo, wh_pdf.xyz);
     TraceRay(scene.get_tlas(), flags, 0xff, 0, 0, 0, ray_desc, payload);
   }
 
-  output_texture[current_coord] = vec4f32(payload.irradiance, payload.hit_distance);
+  push_constant.output_texture.get()[current_coord] =
+    vec4f32(payload.irradiance, payload.hit_distance);
 }
 
-  [shader("miss")] void rmiss_main(inout Payload payload)
+[shader("miss")] void rmiss_main(inout Payload payload)
 {
-  GPUScene scene     = get_scene();
-  EnvMap env_map     = scene.get_env_map();
-  vec3f32 irradiance = env_map.sample_by_direction(WorldRayDirection());
-  payload.irradiance = irradiance;
+  let env_map = push_constant.gpu_scene.get_env_map();
+  payload.irradiance = env_map.sample_by_direction(WorldRayDirection());
 }
 
 vec3f32 evaluate_punctual_light(
@@ -112,8 +97,8 @@ vec3f32 evaluate_punctual_light(
   f32 normal_bias,
   MaterialInstance material_instance)
 {
-  const LightRaySample ray_sample = sample_light(light_instance, surface_position);
-  const f32 visibility            = query_visibility(
+  let ray_sample = sample_light(light_instance, surface_position);
+  let visibility = query_visibility(
     tlas,
     surface_position + normal_bias * material_instance.normal,
     ray_sample.direction,
@@ -123,25 +108,27 @@ vec3f32 evaluate_punctual_light(
          ray_sample.radiance * visibility;
 }
 
-
 [shader("closesthit")] void rchit_main(inout Payload payload, in BuiltInTriangleIntersectionAttributes attribs)
 {
-  const vec3f32 barycentrics = vec3f32(1.0f - attribs.barycentrics.x - attribs.barycentrics.y, attribs.barycentrics.x, attribs.barycentrics.y);
-  GPUScene scene             = push_constant.gpu_scene[0];
+  let barycentrics = vec3f32(
+    1.0f - attribs.barycentrics.x - attribs.barycentrics.y,
+    attribs.barycentrics.x,
+    attribs.barycentrics.y);
+  let scene = *push_constant.gpu_scene;
 
-  const MeshGeometryID mesh_geometry_id = MeshGeometryID::New(InstanceID(), GeometryIndex());
+  let mesh_geometry_id = MeshGeometryID::New(InstanceID(), GeometryIndex());
 
-  VertexData vertex_data = scene.get_vertex_data(mesh_geometry_id, PrimitiveIndex(), barycentrics);
+  let vertex_data = scene.get_vertex_data(mesh_geometry_id, PrimitiveIndex(), barycentrics);
 
-  const mat3f32 tbn_matrix = mat3_from_columns(
+  let tbn_matrix = mat3_from_columns(
     vertex_data.world_tangent, vertex_data.world_bitangent, normalize(vertex_data.world_normal));
-  MaterialInstance material_instance =
+  let material_instance =
     scene.get_material_instance(vertex_data.material_index, vertex_data.tex_coord, tbn_matrix);
 
-  const vec3f32 wo = -WorldRayDirection();
+  let wo = -WorldRayDirection();
 
-  vec3f32 irradiance = vec3f32(0.0f, 0.0f, 0.0f);
-  for (u32 light_index = 0; light_index < scene.light_count; light_index++)
+  var irradiance = vec3f32(0.0f, 0.0f, 0.0f);
+  for (var light_index = 0u; light_index < scene.light_count; light_index++)
   {
     irradiance += evaluate_punctual_light(
       scene.get_light_instance(light_index),

@@ -18,7 +18,7 @@ struct VSOutput
 [shader("vertex")]
 VSOutput vs_main(VSInput input)
 {
-	VSOutput output;
+	var output : VSOutput;
 	output.position = float4(input.position, 0.0, 1.0);
 	output.color = input.color;
 	output.tex_coord = input.tex_coord;
@@ -33,9 +33,9 @@ struct PSOutput
 [shader("pixel")]
 PSOutput ps_main(VSOutput input)
 {
-	PSOutput output;
-	Texture2D test_texture = push_constant.texture_handle.get();
-	SamplerState test_sampler = push_constant.sampler_handle.get();
+	var output : PSOutput;
+	let test_texture = *push_constant.texture_handle.get();
+	let test_sampler = push_constant.sampler_handle.get();
 	output.color = test_texture.Sample(test_sampler, input.tex_coord) * float4(input.color, 1.0);
 	return output;
 }

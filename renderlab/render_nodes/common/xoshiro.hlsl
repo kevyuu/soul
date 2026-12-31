@@ -14,7 +14,7 @@ struct Xoroshiro64StarRng
 
   u32 rotl(u32 k)
   {
-    u32 result = state.x * 0x9e3779bb;
+    let result = state.x * 0x9e3779bb;
 
     state.y ^= state.x;
     state.x = rng_rotl(state.x, 26) ^ state.y ^ (state.y << 9);
@@ -25,7 +25,7 @@ struct Xoroshiro64StarRng
 
   u32 next()
   {
-    u32 result = state.x * 0x9e3779bb;
+    let result = state.x * 0x9e3779bb;
 
     state.y ^= state.x;
     state.x = rng_rotl(26) ^ state.y ^ (state.y << 9);

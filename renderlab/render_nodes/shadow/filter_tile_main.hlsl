@@ -14,18 +14,18 @@ struct ComputeSV
 
 f32 compute_variance_center(vec2i32 texel_coord, Texture2D visibility_texture)
 {
-  f32 sum = 0.0f;
+  var sum = 0.0f;
 
-  const f32 kernel[2][2] = {{1.0 / 4.0, 1.0 / 8.0}, {1.0 / 8.0, 1.0 / 16.0}};
+  let kernel : f32[2][2] = {{1.0 / 4.0, 1.0 / 8.0}, {1.0 / 8.0, 1.0 / 16.0}};
 
-  const i32 radius = 1;
-  for (i32 yy = -radius; yy <= radius; yy++)
+  let radius = 1;
+  for (var yy = -radius; yy <= radius; yy++)
   {
-    for (i32 xx = -radius; xx <= radius; xx++)
+    for (var xx = -radius; xx <= radius; xx++)
     {
-      vec2i32 sample_texel_coord = texel_coord + vec2i32(xx, yy);
+      let sample_texel_coord = texel_coord + vec2i32(xx, yy);
 
-      f32 k = kernel[abs(xx)][abs(yy)];
+      let k = kernel[abs(xx)][abs(yy)];
 
       sum += visibility_texture.Load(vec3i32(sample_texel_coord, 0)).g * k;
     }
@@ -38,30 +38,30 @@ f32 compute_variance_center(vec2i32 texel_coord, Texture2D visibility_texture)
   void
   cs_main(ComputeSV sv)
 {
-  RWTexture2D<vec2f32> output_texture = push_constant.output_texture.get();
+  let output_texture = *push_constant.output_texture.get();
 
-  Texture2D visibility_texture       = push_constant.visibility_texture.get();
-  Texture2D gbuffer_normal_roughness = push_constant.gbuffer_normal_roughness.get();
-  Texture2D gbuffer_depth            = push_constant.gbuffer_depth.get();
+  let visibility_texture = *push_constant.visibility_texture.get();
+  let gbuffer_normal_roughness = *push_constant.gbuffer_normal_roughness.get();
+  let gbuffer_depth = *push_constant.gbuffer_depth.get();
 
-  vec2i32 size = get_texture_dimension(gbuffer_depth);
-  vec2u32 texel_coord =
+  let size = vec2i32(get_texture_dimension(gbuffer_depth));
+  let texel_coord =
     push_constant.filter_coords_buffer[sv.group_id.x] +
     vec2u32(sv.local_id.xy);
-  vec3u32 load_coord = vec3u32(texel_coord, 0);
+  let load_coord = vec3u32(texel_coord, 0);
 
-  const f32 eps_variance      = 1e-10;
-  const f32 kernel_weights[3] = {1.0, 2.0 / 3.0, 1.0 / 6.0};
+  let eps_variance = 1e-10;
+  let kernel_weights : f32[3] = {1.0, 2.0 / 3.0, 1.0 / 6.0};
 
   // constant samplers to prevent the compiler from generating code which
   // fetches the sampler descriptor from memory for each texture access
-  const vec2f32 center_visibility = visibility_texture.Load(load_coord).rg;
+  let center_visibility = visibility_texture.Load(load_coord).rg;
 
   // variance for direct and indirect, filtered using 3x3 gaussin blur
-  const f32 var = compute_variance_center(texel_coord, visibility_texture);
+  let variance = compute_variance_center(texel_coord, visibility_texture);
 
-  vec3f32 center_normal = gbuffer_normal_roughness.Load(load_coord).xyz;
-  f32 center_depth      = gbuffer_depth.Load(load_coord).r;
+  let center_normal = gbuffer_normal_roughness.Load(load_coord).xyz;
+  let center_depth = gbuffer_depth.Load(load_coord).r;
 
   if (center_depth < 0)
   {
@@ -69,30 +69,30 @@ f32 compute_variance_center(vec2i32 texel_coord, Texture2D visibility_texture)
     return;
   }
 
-  const f32 phi_visibility = push_constant.phi_visibility * sqrt(max(0.0, eps_variance + var));
+  let phi_visibility = push_constant.phi_visibility * sqrt(max(0.0, eps_variance + variance));
 
   // explicitly store/accumulate center pixel with weight 1 to prevent issues
   // with the edge-stopping functions
-  f32 sum_w_visibility   = 1.0;
-  vec2f32 sum_visibility = center_visibility;
+  var sum_w_visibility = 1.0;
+  var sum_visibility = center_visibility;
 
-  for (i32 yy = -push_constant.radius; yy <= push_constant.radius; yy++)
+  for (var yy = -push_constant.radius; yy <= push_constant.radius; yy++)
   {
-    for (i32 xx = -push_constant.radius; xx <= push_constant.radius; xx++)
+    for (var xx = -push_constant.radius; xx <= push_constant.radius; xx++)
     {
-      const vec2i32 sample_texel_coord                 = texel_coord + vec2i32(xx, yy) * push_constant.step_size;
-      const vec3i32 sample_load_coord = vec3i32(sample_texel_coord, 0);
-      const b8 inside                 = all(sample_texel_coord >= vec2i32(0, 0)) && all(sample_texel_coord < size);
-      const f32 kernel                = kernel_weights[abs(xx)] * kernel_weights[abs(yy)];
+      let sample_texel_coord : vec2i32 = texel_coord + vec2i32(xx, yy) * push_constant.step_size;
+      let sample_load_coord = vec3i32(sample_texel_coord, 0);
+      let inside = all(sample_texel_coord >= vec2i32(0, 0)) && all(sample_texel_coord < size);
+      let kernel = kernel_weights[abs(xx)] * kernel_weights[abs(yy)];
 
       if (inside && (xx != 0 || yy != 0)) // skip center pixel, it is already accumulated
       {
-        const vec2f32 sample_visibility = visibility_texture.Load(sample_load_coord).rg;
-        vec3f32 sample_normal           = gbuffer_normal_roughness.Load(sample_load_coord).xyz;
-        f32 sample_depth                = gbuffer_depth.Load(sample_load_coord).r;
+        let sample_visibility = visibility_texture.Load(sample_load_coord).rg;
+        let sample_normal = gbuffer_normal_roughness.Load(sample_load_coord).xyz;
+        let sample_depth = gbuffer_depth.Load(sample_load_coord).r;
 
         // compute the edge-stopping functions
-        const f32 edge_stopping_weight = compute_edge_stopping_weight(
+        let edge_stopping_weight = compute_edge_stopping_weight(
           center_depth,
           sample_depth,
           push_constant.sigma_depth,
@@ -103,7 +103,7 @@ f32 compute_variance_center(vec2i32 texel_coord, Texture2D visibility_texture)
           sample_visibility.r,
           phi_visibility);
 
-        const f32 w_visibility = edge_stopping_weight * kernel;
+        let w_visibility = edge_stopping_weight * kernel;
 
         sum_w_visibility += w_visibility;
         sum_visibility += vec2f32(w_visibility, w_visibility * w_visibility) * sample_visibility;
@@ -112,7 +112,7 @@ f32 compute_variance_center(vec2i32 texel_coord, Texture2D visibility_texture)
   }
 
   // renormalization is different for variance, check paper for the formula
-  vec2f32 out_visibility =
+  var out_visibility =
     sum_visibility / vec2f32(sum_w_visibility, sum_w_visibility * sum_w_visibility);
 
   // temporal integration

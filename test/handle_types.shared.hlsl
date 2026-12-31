@@ -75,7 +75,7 @@ void cs_main()
 {
   let record = layout_pc.textures[layout_pc.index];
   let filter = layout_pc.filters[layout_pc.index % 2];
-  layout_pc.output[0] = record.texture_1d.index + filter.mip_level + u32(layout_pc.tlas.address);
+  *layout_pc.output = record.texture_1d.index + filter.mip_level + u32(layout_pc.tlas.address);
 }
 #else
 [[vk::push_constant]] FilterPC pc;

@@ -8,12 +8,9 @@
   void
   cs_main(ComputeSV sv)
 {
-  Texture2D input_texture = push_constant.input_texture.get();
-  RWTexture2D<vec4f32> output = push_constant.output_texture.get();
-
-  vec2u32 coord = push_constant.copy_coords_buffer[sv.group_id.x] +
-                  vec2u32(sv.local_id.xy);
-  output[coord] = input_texture.Load(vec3i32(coord, 0));
+  let coord = push_constant.copy_coords_buffer[sv.group_id.x] + vec2u32(sv.local_id.xy);
+  push_constant.output_texture.get()[coord] =
+    push_constant.input_texture.get().Load(vec3i32(coord, 0));
 }
 
 // ------------------------------------------------------------------

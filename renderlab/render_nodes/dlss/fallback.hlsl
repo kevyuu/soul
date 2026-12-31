@@ -6,12 +6,13 @@
 [numthreads(8, 8, 1)]
 void cs_main(uint3 id : SV_DispatchThreadID)
 {
-  Texture2D color = pc.input_texture.get();
-  RWTexture2D<float4> output = pc.output_texture.get();
-  uint2 src, dst;
+  let color = *pc.input_texture.get();
+  let output = *pc.output_texture.get();
+  var src : uint2;
+  var dst : uint2;
   color.GetDimensions(src.x, src.y);
   output.GetDimensions(dst.x, dst.y);
   if (any(id.xy >= dst)) return;
-  const uint2 pixel = uint2((float2(id.xy) + 0.5) * src / dst);
+  let pixel = uint2((float2(id.xy) + 0.5) * src / dst);
   output[id.xy] = color.Load(int3(pixel, 0));
 }

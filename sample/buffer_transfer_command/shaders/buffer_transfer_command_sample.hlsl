@@ -17,8 +17,8 @@ struct VSOutput
 [shader("vertex")]
 VSOutput vs_main(VSInput input)
 {
-	VSOutput output;
-	Transform transform = push_constant.transforms[push_constant.index];
+	var output : VSOutput;
+	let transform = push_constant.transforms[push_constant.index];
 	output.position = mul(transform.translation, mul(transform.rotation, mul(transform.scale, float4(input.position, 0, 1))));
 	output.color = transform.color + input.color;
 	return output;
@@ -32,7 +32,7 @@ struct PSOutput
 [shader("pixel")]
 PSOutput ps_main(VSOutput input)
 {
-	PSOutput output;
+	var output : PSOutput;
 	output.color = float4(input.color, 1.0);
 	return output;
 }

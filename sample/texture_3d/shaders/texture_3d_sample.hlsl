@@ -16,7 +16,7 @@ struct VSOutput
 [shader("vertex")]
 VSOutput vs_main(VSInput input)
 {
-	VSOutput output;
+	var output : VSOutput;
 	output.position = float4(input.position, 0.0, 1.0);
 	output.tex_coord = input.tex_coord;
 	return output;
@@ -30,10 +30,10 @@ struct PSOutput
 [shader("pixel")]
 PSOutput ps_main(VSOutput input)
 {
-	PSOutput output;
-	Texture3D test_texture = push_constant.texture_handle.get();
-	SamplerState test_sampler = push_constant.sampler_handle.get();
-	f32 color = test_texture.Sample(test_sampler, float3(input.tex_coord, push_constant.depth)).r;
+	var output : PSOutput;
+	let test_texture = *push_constant.texture_handle.get();
+	let test_sampler = push_constant.sampler_handle.get();
+	let color = test_texture.Sample(test_sampler, float3(input.tex_coord, push_constant.depth)).r;
 	output.color = float4(color, color, color, 1.0);
     return output;
 }

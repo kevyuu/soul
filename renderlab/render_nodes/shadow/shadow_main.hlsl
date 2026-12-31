@@ -10,7 +10,7 @@
 #include "scene.hlsl"
 #include "type.shared.hlsl"
 
-groupshared u32 group_visibility;
+groupshared var group_visibility : u32;
 
 [[vk::push_constant]] ShadowPushConstant push_constant;
 
@@ -32,35 +32,34 @@ vec2f32 TexelIndexToUV(vec2u32 index, vec2u32 texture_size)
 
   AllMemoryBarrierWithGroupSync();
 
-  const GPUScene scene               = push_constant.gpu_scene[0];
-  const GPUCameraData camera_data    = scene.camera_data;
-  Texture2D depth_texture            = push_constant.depth_texture.get();
-  Texture2D normal_roughness_texture = push_constant.normal_roughness_texture.get();
+  let scene = *push_constant.gpu_scene;
+  let camera_data = scene.camera_data;
+  let depth_texture = *push_constant.depth_texture.get();
 
-  const vec2i32 texel_coord = dispatch_thread_id.xy;
-  const vec2f32 uv          = TexelIndexToUV(texel_coord, get_texture_dimension(depth_texture));
-  const vec3i32 load_index  = uint3(texel_coord, 0);
+  let texel_coord = vec2i32(dispatch_thread_id.xy);
+  let uv = TexelIndexToUV(texel_coord, get_texture_dimension(depth_texture));
+  let load_index = vec3i32(texel_coord, 0);
 
-  const vec4f32 normal_roughness = normal_roughness_texture.Load(load_index);
+  let normal_roughness = push_constant.normal_roughness_texture.get().Load(load_index);
 
-  const f32 ndc_depth = depth_texture.Load(load_index).x;
-  const vec3f32 n     = normal_roughness.xyz * 2.0 - 1.0;
+  let ndc_depth = depth_texture.Load(load_index).x;
+  let n = normal_roughness.xyz * 2.0 - 1.0;
 
-  const mat4f32 inv_proj_view_mat = camera_data.inv_proj_view_mat;
-  const vec3f32 world_position    = world_position_from_depth(uv, ndc_depth, inv_proj_view_mat);
+  let inv_proj_view_mat = camera_data.inv_proj_view_mat;
+  let world_position = world_position_from_depth(uv, ndc_depth, inv_proj_view_mat);
 
-  BlueNoiseSampleGenerator sample_generator = BlueNoiseSampleGenerator::New(
+  let sample_generator = BlueNoiseSampleGenerator::New(
     push_constant.sobol_texture,
     push_constant.scrambling_ranking_texture,
     texel_coord,
     i32(push_constant.num_frames));
 
-  u32 result = 0;
+  var result = 0u;
   if (ndc_depth != 1.0f && scene.light_count > 0)
   {
-    const GPULightInstance light_instance = scene.get_light_instance(u32(0));
-    vec2f32 rng_val                       = sample_generator.sample_2d();
-    LightRaySample ray_sample = sample_sun_light(light_instance, world_position, rng_val);
+    let light_instance = scene.get_light_instance(u32(0));
+    let rng_val = sample_generator.sample_2d();
+    let ray_sample = sample_sun_light(light_instance, world_position, rng_val);
     result                    = u32(query_visibility(
       scene.get_tlas(), world_position + n * 0.05f, ray_sample.direction, ray_sample.distance));
   }
@@ -71,7 +70,6 @@ vec2f32 TexelIndexToUV(vec2u32 index, vec2u32 texture_size)
 
   if (group_index == 0)
   {
-    RWTexture2D<u32> out_texture = push_constant.output_texture.get();
-    out_texture[group_id.xy]     = group_visibility;
+    push_constant.output_texture.get()[group_id.xy] = group_visibility;
   }
 }

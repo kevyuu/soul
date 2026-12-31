@@ -38,7 +38,7 @@ vec2f32 sign_not_zero(vec2f32 v)
 
 mat3f32 mat3_identity()
 {
-  mat3f32 result;
+  var result : mat3f32;
   result[0] = vec3f32(1, 0, 0);
   result[1] = vec3f32(0, 1, 0);
   result[2] = vec3f32(0, 0, 1);
@@ -47,7 +47,7 @@ mat3f32 mat3_identity()
 
 mat4f32 mat4_identity()
 {
-  mat4f32 result;
+  var result : mat4f32;
   result[0] = vec4f32(1, 0, 0, 0);
   result[1] = vec4f32(0, 1, 0, 0);
   result[2] = vec4f32(0, 0, 1, 0);
@@ -57,7 +57,7 @@ mat4f32 mat4_identity()
 
 mat3f32 mat3_from_columns(vec3f32 col0, vec3f32 col1, vec3f32 col2)
 {
-  mat3f32 result;
+  var result : mat3f32;
   result[0] = vec3f32(col0.x, col1.x, col2.x);
   result[1] = vec3f32(col0.y, col1.y, col2.y);
   result[2] = vec3f32(col0.z, col1.z, col2.z);
@@ -66,7 +66,7 @@ mat3f32 mat3_from_columns(vec3f32 col0, vec3f32 col1, vec3f32 col2)
 
 mat4f32 mat4_from_columns(vec4f32 col0, vec4f32 col1, vec4f32 col2, vec4f32 col3)
 {
-  mat4f32 result;
+  var result : mat4f32;
   result[0] = vec4f32(col0.x, col1.x, col2.x, col3.x);
   result[1] = vec4f32(col0.y, col1.y, col2.y, col3.x);
   result[2] = vec4f32(col0.z, col1.z, col2.z, col3.z);
@@ -76,7 +76,7 @@ mat4f32 mat4_from_columns(vec4f32 col0, vec4f32 col1, vec4f32 col2, vec4f32 col3
 
 mat3f32 mat3_from_upper_mat4(mat4f32 original_mat)
 {
-  mat3f32 result;
+  var result : mat3f32;
   result[0] = original_mat[0].xyz;
   result[1] = original_mat[1].xyz;
   result[2] = original_mat[2].xyz;
@@ -85,42 +85,41 @@ mat3f32 mat3_from_upper_mat4(mat4f32 original_mat)
 
 mat3f32 create_basis_matrix(vec3f32 z)
 {
-  const vec3f32 ref = abs(dot(z, vec3f32(0, 1, 0))) > 0.99f ? vec3f32(0, 0, 1) : vec3f32(0, 1, 0);
+  let ref = abs(dot(z, vec3f32(0, 1, 0))) > 0.99f ? vec3f32(0, 0, 1) : vec3f32(0, 1, 0);
 
-  const vec3f32 x = normalize(cross(ref, z));
-  const vec3f32 y = cross(z, x);
+  let x = normalize(cross(ref, z));
+  let y = cross(z, x);
 
   return mat3_from_columns(x, y, z);
 }
 
 mat4f32 mat4_rotation_from_direction(vec3f32 z)
 {
-  const vec3f32 ref = abs(dot(z, vec3f32(0, 1, 0))) > 0.99f ? vec3f32(0, 0, 1) : vec3f32(0, 1, 0);
+  let ref = abs(dot(z, vec3f32(0, 1, 0))) > 0.99f ? vec3f32(0, 0, 1) : vec3f32(0, 1, 0);
 
-  const vec3f32 x = normalize(cross(ref, z));
-  const vec3f32 y = cross(z, x);
+  let x = normalize(cross(ref, z));
+  let y = cross(z, x);
   
   return mat4_from_columns(vec4f32(x, 0), vec4f32(y, 0), vec4f32(z, 0), vec4f32(0, 0, 0, 1));
 }
 
 f32 gaussian_weight(f32 offset, f32 deviation)
 {
-  f32 weight = 1.0 / sqrt(2.0 * M_PI * deviation * deviation);
+  var weight = 1.0 / sqrt(2.0 * M_PI * deviation * deviation);
   weight *= exp(-(offset * offset) / (2.0 * deviation * deviation));
   return weight;
 }
 
 vec3f32 world_position_from_depth(vec2f32 uv, f32 ndc_depth, mat4f32 inv_proj_view_mat)
 {
-
   // Take texture coordinate and remap to [-1.0, 1.0] range.
-  const vec2f32 screen_pos = uv * 2.0 - 1.0;
+  let screen_pos = uv * 2.0 - 1.0;
 
   // // Create NDC position.
-  const vec4f32 ndc_pos = vec4f32(screen_pos, ndc_depth, 1.0);
+  let ndc_pos = vec4f32(screen_pos, ndc_depth, 1.0);
 
   // Transform back into world position.
-  vec4f32 world_pos = mul(inv_proj_view_mat, ndc_pos);
+  var world_pos = mul(inv_proj_view_mat, ndc_pos);
 
   // Undo projection.
   world_pos = world_pos / world_pos.w;
@@ -130,10 +129,10 @@ vec3f32 world_position_from_depth(vec2f32 uv, f32 ndc_depth, mat4f32 inv_proj_vi
 
 vec2f32 equirectangular_uv_from_direction(vec3f32 dir)
 {
-  const f32 phi     = atan2(dir.z, dir.x);
-  const f32 thetha  = asin(dir.y);
-  const f32 rng_val = (phi / (2 * M_PI)) + 0.5f;
-  const f32 v       = (thetha / M_PI) + 0.5f;
+  let phi = atan2(dir.z, dir.x);
+  let thetha = asin(dir.y);
+  let rng_val = (phi / (2 * M_PI)) + 0.5f;
+  let v = (thetha / M_PI) + 0.5f;
 
   return vec2f32(rng_val, -v);
 }
@@ -150,8 +149,8 @@ vec2f32 equirectangular_uv_from_direction(vec3f32 dir)
 ******************************************************************************/
 vec2f32 oct_snorm_from_ndir(vec3f32 v)
 {
-  f32 l1norm     = abs(v.x) + abs(v.y) + abs(v.z);
-  vec2f32 result = v.xy * (1.0 / l1norm);
+  let l1norm = abs(v.x) + abs(v.y) + abs(v.z);
+  var result = v.xy * (1.0 / l1norm);
   if (v.z < 0.0)
   {
     result = (1.0 - abs(result.yx)) * sign_not_zero(result.xy);
@@ -166,7 +165,7 @@ vec2f32 oct_unorm_from_ndir(vec3f32 v)
 
 vec3f32 ndir_from_oct_snorm(vec2f32 o)
 {
-  vec3f32 v = vec3f32(o.x, o.y, 1.0 - abs(o.x) - abs(o.y));
+  var v = vec3f32(o.x, o.y, 1.0 - abs(o.x) - abs(o.y));
 
   if (v.z < 0.0)
   {
@@ -193,8 +192,8 @@ vec3f32 ndir_from_oct_unorm(vec2f32 o)
  */
 vec2f32 sample_disk_polar(vec2f32 rng_val)
 {
-  const f32 r   = sqrt(rng_val.x);
-  const f32 phi = rng_val.y * M_2PI;
+  let r = sqrt(rng_val.x);
+  let phi = rng_val.y * M_2PI;
   return vec2f32(r * cos(phi), r * sin(phi));
 }
 
@@ -210,7 +209,8 @@ vec2f32 sample_disk_concentric(vec2f32 rng_val)
   {
     return rng_val;
   }
-  f32 phi, r;
+  var phi : f32;
+  var r : f32;
   if (abs(rng_val.x) > abs(rng_val.y))
   {
     r   = rng_val.x;
@@ -231,38 +231,38 @@ vec2f32 sample_disk_concentric(vec2f32 rng_val)
  */
 vec3f32 sample_cone(vec2f32 rng_val, f32 cos_theta)
 {
-  const f32 z   = rng_val.x * (1.f - cos_theta) + cos_theta;
-  const f32 r   = sqrt(1.f - z * z);
-  const f32 phi = M_PI * 2 * rng_val.y;
+  let z = rng_val.x * (1.f - cos_theta) + cos_theta;
+  let r = sqrt(1.f - z * z);
+  let phi = M_PI * 2 * rng_val.y;
   return vec3f32(r * cos(phi), r * sin(phi), z);
 }
 
 vec3f32 sample_hemisphere_cosine_w(vec3f32 n, vec2f32 r)
 {
-  f32 min_value       = 0.00001f;
-  vec2f32 rand_sample = max(vec2f32(min_value, min_value), r);
+  let min_value = 0.00001f;
+  let rand_sample = max(vec2f32(min_value, min_value), r);
 
-  const f32 phi = 2.0f * M_PI * rand_sample.y;
+  let phi = 2.0f * M_PI * rand_sample.y;
 
-  const f32 cos_theta = sqrt(rand_sample.x);
-  const f32 sin_theta = sqrt(1 - rand_sample.x);
+  let cos_theta = sqrt(rand_sample.x);
+  let sin_theta = sqrt(1 - rand_sample.x);
 
-  vec3f32 t = vec3f32(sin_theta * cos(phi), sin_theta * sin(phi), cos_theta);
+  let t = vec3f32(sin_theta * cos(phi), sin_theta * sin(phi), cos_theta);
 
   return normalize(mul(create_basis_matrix(n), t));
 }
 
 vec3f32 sample_hemisphere_uniform(vec3f32 n, vec2f32 r)
 {
-  f32 min_value       = 0.00001f;
-  vec2f32 rand_sample = max(vec2f32(min_value, min_value), r);
+  let min_value = 0.00001f;
+  let rand_sample = max(vec2f32(min_value, min_value), r);
 
-  const f32 phi = 2.0f * M_PI * rand_sample.y;
+  let phi = 2.0f * M_PI * rand_sample.y;
 
-  const f32 cos_theta = rand_sample.x;
-  const f32 sin_theta = 1 - rand_sample.x;
+  let cos_theta = rand_sample.x;
+  let sin_theta = 1 - rand_sample.x;
 
-  vec3f32 t = vec3f32(sin_theta * cos(phi), sin_theta * sin(phi), cos_theta);
+  let t = vec3f32(sin_theta * cos(phi), sin_theta * sin(phi), cos_theta);
 
   return normalize(mul(create_basis_matrix(n), t));
 }
@@ -284,20 +284,20 @@ u32 wang_hash(u32 seed)
 
 u32 pcg_hash(u32 input)
 {
-  u32 state = input * 747796405u + 2891336453u;
-  u32 word  = ((state >> ((state >> 28u) + 4u)) ^ state) * 277803737u;
+  let state = input * 747796405u + 2891336453u;
+  let word = ((state >> ((state >> 28u) + 4u)) ^ state) * 277803737u;
   return (word >> 22u) ^ word;
 }
 
 vec3f32 spherical_fibonacci(f32 i, f32 n)
 {
-  const f32 PHI = sqrt(5) * 0.5 + 0.5;
+  let PHI = sqrt(5) * 0.5 + 0.5;
 
 #define madfrac(A, B) ((A) * (B)-floor((A) * (B)))
 
-  f32 phi      = 2.0 * M_PI * madfrac(i, PHI - 1);
-  f32 cosTheta = 1.0 - (2.0 * i + 1.0) * (1.0 / n);
-  f32 sinTheta = sqrt(saturate(1.0 - cosTheta * cosTheta));
+  let phi = 2.0 * M_PI * madfrac(i, PHI - 1);
+  let cosTheta = 1.0 - (2.0 * i + 1.0) * (1.0 / n);
+  let sinTheta = sqrt(saturate(1.0 - cosTheta * cosTheta));
 
   return vec3f32(cos(phi) * sinTheta, sin(phi) * sinTheta, cosTheta);
 

@@ -4,11 +4,11 @@
 
 vec3f32 aces_film(vec3f32 x)
 {
-  f32 a = 2.51f;
-  f32 b = 0.03f;
-  f32 c = 2.43f;
-  f32 d = 0.59f;
-  f32 e = 0.14f;
+  let a = 2.51f;
+  let b = 0.03f;
+  let c = 2.43f;
+  let d = 0.59f;
+  let e = 0.14f;
   return clamp((x * (a * x + b)) / (x * (c * x + d) + e), 0.0f, 1.0f);
 }
 
@@ -23,16 +23,13 @@ vec3f32 reinhard(vec3f32 x)
   void
   cs_main(ComputeSV sv)
 {
-  Texture2D input_texture             = push_constant.input_texture.get();
-  RWTexture2D<vec4f32> output_texture = push_constant.output_texture.get();
+  let texel_id = vec2i32(sv.global_id.xy);
+  let load_id = vec3i32(texel_id, 0);
 
-  const vec2i32 texel_id = sv.global_id.xy;
-  const vec3i32 load_id  = vec3i32(texel_id, 0);
-
-  vec3f32 output           = aces_film(input_texture.Load(load_id).xyz);
-  f32 gamma                = 2.2;
+  var output = aces_film(push_constant.input_texture.get().Load(load_id).xyz);
+  let gamma = 2.2;
   output                   = pow(output, 1.0f / gamma);
-  output_texture[texel_id] = vec4f32(output, 1.0f);
+  push_constant.output_texture.get()[texel_id] = vec4f32(output, 1.0f);
 }
 
 // ------------------------------------------------------------------

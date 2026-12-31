@@ -452,7 +452,7 @@ namespace soul::gpu
 #include "soul.slangh"
 #include "soul.slangh"
 [numthreads(1, 1, 1)]
-void cs_main() { soulsl::Texture2DHandle<vec4f32> tex = { soulsl::UINT_MAX }; }
+void cs_main() { let tex : soulsl::Texture2DHandle<vec4f32> = { soulsl::UINT_MAX }; }
 )SLANG"_str)});
     const ShaderEntryPoint entry{ShaderStage::COMPUTE, "cs_main"_str};
     const auto result = impl::compile_program({
@@ -495,21 +495,28 @@ void cs_main() { soulsl::Texture2DHandle<vec4f32> tex = { soulsl::UINT_MAX }; }
 
   TEST(ShaderCompiler, ReadPtrRejectsWrites)
   {
-    const auto root   = Path::From("."_str);
-    const auto source = ShaderSource::From(ShaderString{String::From(R"SLANG(
+    constexpr auto writes = Array{"*pc.value = 1;"_str, "pc.values[pc.index] = 1;"_str};
+    const auto root       = Path::From("."_str);
+    const ShaderEntryPoint entry{ShaderStage::COMPUTE, "cs_main"_str};
+    for (const auto write : writes)
+    {
+      auto text = String::From(R"SLANG(
 #include "soul.slangh"
-struct PC { soulsl::ReadPtr<u32> values; };
+struct PC { soulsl::ReadPtr<u32> value; soulsl::ReadPtr<u32> values; u32 index; };
 [[vk::push_constant]] PC pc;
 [numthreads(1, 1, 1)]
-void cs_main() { pc.values[0] = 1; }
-)SLANG"_str)});
-    const ShaderEntryPoint entry{ShaderStage::COMPUTE, "cs_main"_str};
-    const auto result = impl::compile_program({
-      .search_paths = u32cspan(&root, 1),
-      .sources      = u32cspan(&source, 1),
-      .entry_points = u32cspan(&entry, 1),
-    });
-    EXPECT_TRUE(result.is_err());
+void cs_main() {
+)SLANG"_str);
+      text.append(write.c_str());
+      text.append("}");
+      const auto source = ShaderSource::From(ShaderString{std::move(text)});
+      const auto result = impl::compile_program({
+        .search_paths = u32cspan(&root, 1),
+        .sources      = u32cspan(&source, 1),
+        .entry_points = u32cspan(&entry, 1),
+      });
+      EXPECT_TRUE(result.is_err()) << write.c_str();
+    }
   }
 
   TEST(ShaderCompiler, InMemorySourceRejectsMissingEntryPoint)
