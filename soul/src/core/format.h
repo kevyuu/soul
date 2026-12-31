@@ -1,5 +1,7 @@
 #pragma once
 
+#include <format>
+
 #include "core/builtins.h"
 #include "core/rid.h"
 

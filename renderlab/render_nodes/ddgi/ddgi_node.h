@@ -1,5 +1,7 @@
 #pragma once
 
+#include <random>
+
 #include "gpu/sl_type.h"
 using namespace soul;
 

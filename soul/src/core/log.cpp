@@ -1,4 +1,5 @@
 #include <fstream>
+#include <iostream>
 
 #include "core/log.h"
 #include "core/mutex.h"

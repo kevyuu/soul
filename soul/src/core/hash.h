@@ -10,8 +10,6 @@
 #include "core/type_traits.h"
 #include "core/util.h"
 
-#include <iostream>
-
 namespace soul
 {
 

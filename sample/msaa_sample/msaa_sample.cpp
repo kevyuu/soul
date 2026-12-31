@@ -2,8 +2,6 @@
 #include "gpu/type.h"
 #include <imgui/imgui.h>
 
-#include <random>
-
 #include "core/type.h"
 #include "gpu/gpu.h"
 #include "math/math.h"
