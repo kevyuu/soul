@@ -122,7 +122,7 @@ if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
 endif()
 
 add_executable(test_shader_compiler test_shader_compiler.cpp default_allocator.cpp util.cpp)
-target_link_libraries(test_shader_compiler PRIVATE GTest::gtest_main soul)
+target_link_libraries(test_shader_compiler PRIVATE GTest::gtest_main soul slang::slang)
 target_include_directories(test_shader_compiler PRIVATE ../renderlab)
 executable_add_slang_dependencies(test_shader_compiler)
 add_dependencies(test_shader_compiler renderlab_shaders)

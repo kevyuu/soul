@@ -27,7 +27,6 @@ namespace soul::gpu::impl
 
     using Option                                   = slang::CompilerOptionName;
     constexpr slang::CompilerOptionEntry OPTIONS[] = {
-      // Shared structs use C++ offsets, including adjacent four-byte DescriptorIDs.
       {Option::ForceCLayout, {.intValue0 = 1}},
       {Option::VulkanUseEntryPointName, {.intValue0 = 1}},
       {Option::Optimization, {.intValue0 = SLANG_OPTIMIZATION_LEVEL_MAXIMAL}},
@@ -46,6 +45,25 @@ namespace soul::gpu::impl
       return SLANG_SUCCEEDED(result);
     }
   } // namespace
+
+  auto create_shader_session(
+    slang::IGlobalSession& global, slang::SessionDesc config, slang::ISession** session) -> bool
+  {
+    slang::TargetDesc target;
+    target.format                                   = SLANG_SPIRV;
+    target.profile                                  = global.findProfile("spirv_1_6");
+    const slang::CompilerOptionEntry capabilities[] = {
+      {Option::Capability, {.intValue0 = global.findCapability("spvRayQueryKHR")}},
+    };
+    target.compilerOptionEntries    = capabilities;
+    target.compilerOptionEntryCount = std::size(capabilities);
+    config.targets                  = &target;
+    config.targetCount              = 1;
+    config.defaultMatrixLayoutMode  = SLANG_MATRIX_LAYOUT_ROW_MAJOR;
+    config.compilerOptionEntries    = OPTIONS;
+    config.compilerOptionEntryCount = std::size(OPTIONS);
+    return SLANG_SUCCEEDED(global.createSession(config, session));
+  }
 
   auto compile_program(const ProgramDesc& desc) -> CompileResult
   {
@@ -71,26 +89,13 @@ namespace soul::gpu::impl
       defines.push_back({define.key.c_str(), define.value.c_str()});
     }
 
-    slang::TargetDesc target;
-    target.format                                   = SLANG_SPIRV;
-    target.profile                                  = global->findProfile("spirv_1_6");
-    const slang::CompilerOptionEntry capabilities[] = {
-      {Option::Capability, {.intValue0 = global->findCapability("spvRayQueryKHR")}},
-    };
-    target.compilerOptionEntries    = capabilities;
-    target.compilerOptionEntryCount = std::size(capabilities);
     slang::SessionDesc config;
-    config.targets                  = &target;
-    config.targetCount              = 1;
-    config.defaultMatrixLayoutMode  = SLANG_MATRIX_LAYOUT_ROW_MAJOR;
-    config.searchPaths              = search_paths.data();
-    config.searchPathCount          = static_cast<SlangInt>(search_paths.size());
-    config.preprocessorMacros       = defines.data();
-    config.preprocessorMacroCount   = static_cast<SlangInt>(defines.size());
-    config.compilerOptionEntries    = OPTIONS;
-    config.compilerOptionEntryCount = std::size(OPTIONS);
+    config.searchPaths            = search_paths.data();
+    config.searchPathCount        = static_cast<SlangInt>(search_paths.size());
+    config.preprocessorMacros     = defines.data();
+    config.preprocessorMacroCount = static_cast<SlangInt>(defines.size());
     ComPtr<slang::ISession> session;
-    if (SLANG_FAILED(global->createSession(config, session.writeRef())))
+    if (!create_shader_session(*global.get(), config, session.writeRef()))
     {
       return CompileResult::Err(Error(ErrorKind::OTHER, "Failed to create Slang session"_str));
     }
