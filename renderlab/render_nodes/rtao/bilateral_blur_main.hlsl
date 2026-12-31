@@ -13,15 +13,15 @@
   void
   cs_main(ComputeSV sv)
 {
-  RWTexture2D<vec2f32> output_texture = get_rw_texture_2d_vec2f32(push_constant.output_texture);
+  RWTexture2D<vec2f32> output_texture = push_constant.output_texture.get();
 
-  Texture2D gbuffer_normal_roughness = get_texture_2d(push_constant.gbuffer_normal_roughness);
-  Texture2D gbuffer_depth            = get_texture_2d(push_constant.gbuffer_depth);
-  Texture2D ao_input_texture         = get_texture_2d(push_constant.ao_input_texture);
+  Texture2D gbuffer_normal_roughness = push_constant.gbuffer_normal_roughness.get();
+  Texture2D gbuffer_depth            = push_constant.gbuffer_depth.get();
+  Texture2D ao_input_texture         = push_constant.ao_input_texture.get();
 
   vec2i32 size = get_texture_dimension(ao_input_texture);
   vec2u32 texel_coord =
-    get_buffer<vec2u32>(push_constant.filter_coords_buffer, sv.group_id.x * sizeof(vec2u32)) +
+    push_constant.filter_coords_buffer[sv.group_id.x] +
     vec2u32(sv.local_id.xy);
   vec3u32 load_coord = vec3u32(texel_coord, 0);
 

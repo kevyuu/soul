@@ -1,37 +1,24 @@
 #ifndef RENDERLAB_RT_REFLECTION_SHARED_HLSL
 #define RENDERLAB_RT_REFLECTION_SHARED_HLSL
 
-#include "soul.slangh"
+#include "scene.hlsl"
 
 #define MIRROR_REFLECTIONS_ROUGHNESS_THRESHOLD 0.05f
 #define DDGI_REFLECTIONS_ROUGHNESS_THRESHOLD 0.75f
 
 struct RayTracePC
 {
-  soulsl::DescriptorID gpu_scene_id;
-  soulsl::DescriptorID sobol_texture;
-  soulsl::DescriptorID scrambling_ranking_texture;
-  soulsl::DescriptorID depth_gbuffer;
-  soulsl::DescriptorID normal_roughness_gbuffer;
+  soulsl::ReadPtr<GPUScene> gpu_scene;
+  soulsl::Texture2DHandle<vec4f32> sobol_texture;
+  soulsl::Texture2DHandle<vec4f32> scrambling_ranking_texture;
+  soulsl::Texture2DHandle<vec4f32> depth_gbuffer;
+  soulsl::Texture2DHandle<vec4f32> normal_roughness_gbuffer;
 
-  soulsl::DescriptorID output_texture;
+  soulsl::RWTexture2DHandle<vec4f32> output_texture;
 
   u32 num_frames;
   f32 trace_normal_bias;
   f32 lobe_trim;
-};
-
-struct InitDispatchArgsPC
-{
-  soulsl::DescriptorID filter_dispatch_arg_buffer;
-  soulsl::DescriptorID copy_dispatch_arg_buffer;
-};
-
-struct DispatchArg
-{
-  u32 x;
-  u32 y;
-  u32 z;
 };
 
 #define TEMPORAL_ACCUMULATION_WORK_GROUP_SIZE_X 8
@@ -39,32 +26,32 @@ struct DispatchArg
 
 struct TemporalAccumulationPC
 {
-  soulsl::DescriptorID gpu_scene_id;
+  soulsl::ReadPtr<GPUScene> gpu_scene;
 
   // Current GBuffers
-  soulsl::DescriptorID current_normal_roughness_gbuffer;
-  soulsl::DescriptorID current_motion_curve_gbuffer;
-  soulsl::DescriptorID current_meshid_gbuffer;
-  soulsl::DescriptorID current_depth_gbuffer;
+  soulsl::Texture2DHandle<vec4f32> current_normal_roughness_gbuffer;
+  soulsl::Texture2DHandle<vec4f32> current_motion_curve_gbuffer;
+  soulsl::Texture2DHandle<u32> current_meshid_gbuffer;
+  soulsl::Texture2DHandle<vec4f32> current_depth_gbuffer;
 
   // Prev GBuffers
-  soulsl::DescriptorID prev_normal_roughness_gbuffer;
-  soulsl::DescriptorID prev_motion_curve_gbuffer;
-  soulsl::DescriptorID prev_meshid_gbuffer;
-  soulsl::DescriptorID prev_depth_gbuffer;
+  soulsl::Texture2DHandle<vec4f32> prev_normal_roughness_gbuffer;
+  soulsl::Texture2DHandle<vec4f32> prev_motion_curve_gbuffer;
+  soulsl::Texture2DHandle<u32> prev_meshid_gbuffer;
+  soulsl::Texture2DHandle<vec4f32> prev_depth_gbuffer;
 
-  soulsl::DescriptorID ray_trace_result_texture;
+  soulsl::Texture2DHandle<vec4f32> ray_trace_result_texture;
 
-  soulsl::DescriptorID output_color_variance_texture;
-  soulsl::DescriptorID output_moments_texture;
+  soulsl::RWTexture2DHandle<vec4f32> output_color_variance_texture;
+  soulsl::RWTexture2DHandle<vec4f32> output_moments_texture;
 
-  soulsl::DescriptorID prev_color_variance_texture;
-  soulsl::DescriptorID prev_moments_texture;
+  soulsl::Texture2DHandle<vec4f32> prev_color_variance_texture;
+  soulsl::Texture2DHandle<vec4f32> prev_moments_texture;
 
-  soulsl::DescriptorID filter_dispatch_arg_buffer;
-  soulsl::DescriptorID copy_dispatch_arg_buffer;
-  soulsl::DescriptorID filter_coords_buffer;
-  soulsl::DescriptorID copy_coords_buffer;
+  soulsl::RWPtr<DispatchArg> filter_dispatch_arg_buffer;
+  soulsl::RWPtr<DispatchArg> copy_dispatch_arg_buffer;
+  soulsl::RWPtr<vec2u32> filter_coords_buffer;
+  soulsl::RWPtr<vec2u32> copy_coords_buffer;
 
   f32 alpha;
   f32 moments_alpha;
@@ -75,9 +62,9 @@ struct TemporalAccumulationPC
 
 struct CopyTilePC
 {
-  soulsl::DescriptorID input_texture;
-  soulsl::DescriptorID output_texture;
-  soulsl::DescriptorID copy_coords_buffer;
+  soulsl::Texture2DHandle<vec4f32> input_texture;
+  soulsl::RWTexture2DHandle<vec4f32> output_texture;
+  soulsl::ReadPtr<vec2u32> copy_coords_buffer;
 };
 
 #define FILTER_TILE_WORK_GROUP_SIZE_X 8
@@ -85,12 +72,12 @@ struct CopyTilePC
 
 struct FilterTilePC
 {
-  soulsl::DescriptorID output_texture;
+  soulsl::RWTexture2DHandle<vec4f32> output_texture;
 
-  soulsl::DescriptorID filter_coords_buffer;
-  soulsl::DescriptorID color_texture;
-  soulsl::DescriptorID gbuffer_normal_roughness;
-  soulsl::DescriptorID gbuffer_depth;
+  soulsl::ReadPtr<vec2u32> filter_coords_buffer;
+  soulsl::Texture2DHandle<vec4f32> color_texture;
+  soulsl::Texture2DHandle<vec4f32> gbuffer_normal_roughness;
+  soulsl::Texture2DHandle<vec4f32> gbuffer_depth;
 
   i32 radius;
   i32 step_size;

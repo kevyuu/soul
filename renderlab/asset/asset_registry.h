@@ -104,7 +104,8 @@ namespace renderlab
     void release_texture(TextureAssetId id);
     [[nodiscard]] auto is_valid_texture(TextureAssetId id) const -> b8;
     [[nodiscard]] auto get_gpu_texture(TextureAssetId id) const -> gpu::TextureID;
-    [[nodiscard]] auto get_srv_descriptor_id(TextureAssetId id) const -> gpu::DescriptorID;
+    [[nodiscard]]
+    auto get_srv_handle(TextureAssetId id) const -> gpu::SampledImageHandle;
 
     [[nodiscard]] auto create_material(const MaterialAssetDesc& desc) -> MaterialAssetId;
     void update_material(MaterialAssetId id, const MaterialAssetDesc& desc);

@@ -22,9 +22,9 @@ vec3f32 aces_film(vec3f32 x)
   const vec2i32 texel_coord = sv.global_id.xy;
   const vec3u32 load_index  = vec3u32(texel_coord, 0);
 
-  Texture2D input_texture          = get_texture_2d(push_constant.input_texture);
-  Texture2D overlay_texture          = get_texture_2d(push_constant.overlay_texture);
-  RWTexture2D<vec4f32> out_texture = get_rw_texture_2d_vec4f32(push_constant.output_texture);
+  Texture2D input_texture          = push_constant.input_texture.get();
+  Texture2D overlay_texture          = push_constant.overlay_texture.get();
+  RWTexture2D<vec4f32> out_texture = push_constant.output_texture.get();
 
   vec4f32 input_val = input_texture.Load(load_index);
   uint2 overlay_size, output_size;

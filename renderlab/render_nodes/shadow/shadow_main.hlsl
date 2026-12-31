@@ -32,10 +32,10 @@ vec2f32 TexelIndexToUV(vec2u32 index, vec2u32 texture_size)
 
   AllMemoryBarrierWithGroupSync();
 
-  const GPUScene scene               = get_buffer<GPUScene>(push_constant.gpu_scene_id, 0);
+  const GPUScene scene               = push_constant.gpu_scene[0];
   const GPUCameraData camera_data    = scene.camera_data;
-  Texture2D depth_texture            = get_texture_2d(push_constant.depth_texture);
-  Texture2D normal_roughness_texture = get_texture_2d(push_constant.normal_roughness_texture);
+  Texture2D depth_texture            = push_constant.depth_texture.get();
+  Texture2D normal_roughness_texture = push_constant.normal_roughness_texture.get();
 
   const vec2i32 texel_coord = dispatch_thread_id.xy;
   const vec2f32 uv          = TexelIndexToUV(texel_coord, get_texture_dimension(depth_texture));
@@ -71,7 +71,7 @@ vec2f32 TexelIndexToUV(vec2u32 index, vec2u32 texture_size)
 
   if (group_index == 0)
   {
-    RWTexture2D<u32> out_texture = get_rw_texture_2d_u32(push_constant.output_texture);
+    RWTexture2D<u32> out_texture = push_constant.output_texture.get();
     out_texture[group_id.xy]     = group_visibility;
   }
 }

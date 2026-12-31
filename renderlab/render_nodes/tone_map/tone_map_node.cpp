@@ -62,8 +62,8 @@ namespace renderlab
         const gpu::ComputePipelineStateDesc desc = {.program_id = program_id_};
 
         ToneMapPC push_constant = {
-          .input_texture  = registry.get_srv_descriptor_id(parameter.input_texture),
-          .output_texture = registry.get_uav_descriptor_id(parameter.output_texture),
+          .input_texture  = registry.get_srv_handle(parameter.input_texture),
+          .output_texture = registry.get_uav_handle(parameter.output_texture),
         };
 
         const auto pipeline_state_id = registry.get_pipeline_state(desc);

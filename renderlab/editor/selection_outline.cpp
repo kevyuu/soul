@@ -44,7 +44,7 @@ namespace renderlab
         },
         [this, &scene, size, instance](const auto& buffer, auto& registry, auto& commands)
         {
-          const OutlineDepthPC pc = {registry.get_ssbo_descriptor_id(buffer)};
+          const OutlineDepthPC pc = {registry.get_gpu_address(buffer)};
           scene.rasterize(
             {
               .push_constant_data = &pc,
@@ -95,9 +95,9 @@ namespace renderlab
       [this, display_size, jitter](const Parameters& p, auto& registry, auto& commands)
       {
         OutlinePC pc = {
-          .scene_depth     = registry.get_srv_descriptor_id(p.scene),
-          .selection_depth = registry.get_srv_descriptor_id(p.selection),
-          .overlay         = registry.get_uav_descriptor_id(p.overlay),
+          .scene_depth     = registry.get_srv_handle(p.scene),
+          .selection_depth = registry.get_srv_handle(p.selection),
+          .overlay         = registry.get_uav_handle(p.overlay),
           .jitter_x        = jitter.x,
           .jitter_y        = jitter.y,
         };

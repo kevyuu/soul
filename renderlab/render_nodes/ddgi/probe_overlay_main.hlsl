@@ -22,7 +22,7 @@ struct VsOutput
 
 [shader("vertex")] VsOutput vs_main(VsInput input)
 {
-  const GPUScene scene = get_buffer<GPUScene>(push_constant.gpu_scene_id, 0);
+  const GPUScene scene = push_constant.gpu_scene[0];
 
   const u32 probe_index = input.instance_id;
 
@@ -53,8 +53,8 @@ struct PsOutput
 
 [shader("pixel")] PsOutput ps_main(VsOutput input)
 {
-  const GPUScene scene               = get_buffer<GPUScene>(push_constant.gpu_scene_id, 0);
-  Texture2D irradiance_probe_texture = get_texture_2d(push_constant.irradiance_probe_texture);
+  const GPUScene scene               = push_constant.gpu_scene[0];
+  Texture2D irradiance_probe_texture = push_constant.irradiance_probe_texture.get();
   const f32 plane_distance           = length(input.local_position);
 
   // Make a nice round circle out of a quad

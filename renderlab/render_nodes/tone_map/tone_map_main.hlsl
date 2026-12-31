@@ -23,8 +23,8 @@ vec3f32 reinhard(vec3f32 x)
   void
   cs_main(ComputeSV sv)
 {
-  Texture2D input_texture             = get_texture_2d(push_constant.input_texture);
-  RWTexture2D<vec4f32> output_texture = get_rw_texture_2d_vec4f32(push_constant.output_texture);
+  Texture2D input_texture             = push_constant.input_texture.get();
+  RWTexture2D<vec4f32> output_texture = push_constant.output_texture.get();
 
   const vec2i32 texel_id = sv.global_id.xy;
   const vec3i32 load_id  = vec3i32(texel_id, 0);

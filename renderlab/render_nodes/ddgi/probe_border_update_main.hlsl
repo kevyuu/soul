@@ -27,7 +27,7 @@ void copy_texel(
   vec2i32 probe_base_coord,
   u32 border_index,
   RWTexture2D<vec4f32> irradiance_probe_texture,
-  RWTexture2D<vec4f32> depth_probe_texture)
+  RWTexture2D<vec2f32> depth_probe_texture)
 {
   const vec2i32 src_coord = probe_base_coord + probe_border_offsets[border_index].xy;
   const vec2i32 dst_coord = probe_base_coord + probe_border_offsets[border_index].zw;
@@ -44,9 +44,9 @@ void copy_texel(
     (vec2i32(sv.group_id.xy) * PROBE_OCT_SIZE_WITH_BORDER) + vec2i32(1, 1);
 
   RWTexture2D<vec4f32> irradiance_probe_texture =
-    get_rw_texture_2d_vec4f32(push_constant.irradiance_probe_texture);
-  RWTexture2D<vec4f32> depth_probe_texture =
-    get_rw_texture_2d_vec4f32(push_constant.depth_probe_texture);
+    push_constant.irradiance_probe_texture.get();
+  RWTexture2D<vec2f32> depth_probe_texture =
+    push_constant.depth_probe_texture.get();
 
   copy_texel(probe_base_coord, sv.local_index, irradiance_probe_texture, depth_probe_texture);
 

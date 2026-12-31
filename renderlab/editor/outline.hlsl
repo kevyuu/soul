@@ -8,9 +8,9 @@ groupshared float mask[12][12];
 [numthreads(8, 8, 1)]
 void cs_main(uint2 group : SV_GroupID, uint2 local : SV_GroupThreadID, uint index : SV_GroupIndex)
 {
-  Texture2D selected = get_texture_2d(pc.selection_depth);
-  Texture2D scene = get_texture_2d(pc.scene_depth);
-  RWTexture2D<float4> overlay = get_rw_texture_2d_vec4f32(pc.overlay);
+  Texture2D selected = pc.selection_depth.get();
+  Texture2D scene = pc.scene_depth.get();
+  RWTexture2D<float4> overlay = pc.overlay.get();
   uint2 display_size = get_rw_texture_dimension(overlay);
   uint2 depth_size = get_texture_dimension(selected);
   for (uint i = index; i < 144; i += 64)

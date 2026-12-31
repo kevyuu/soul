@@ -9,9 +9,9 @@
   void
   cs_main(ComputeSV sv)
 {
-  RWTexture2D<vec2f32> output = get_rw_texture_2d_vec2f32(push_constant.output_texture);
+  RWTexture2D<vec2f32> output = push_constant.output_texture.get();
 
-  vec2u32 coord = get_buffer<vec2u32>(push_constant.copy_coords_buffer, sv.group_id.x * sizeof(vec2u32)) + vec2u32(sv.local_id.xy);
+  vec2u32 coord = push_constant.copy_coords_buffer[sv.group_id.x] + vec2u32(sv.local_id.xy);
 
   output[coord] = vec2f32(0.0, 0.0);
 }

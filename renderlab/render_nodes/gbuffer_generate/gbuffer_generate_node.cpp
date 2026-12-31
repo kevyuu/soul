@@ -117,8 +117,7 @@ namespace renderlab
       [this, &scene, &render_target_desc](const auto& parameter, auto& registry, auto& command_list)
       {
         const GBufferGeneratePushConstant push_constant = {
-          .gpu_scene_id =
-            gpu_system_->get_ssbo_descriptor_id(registry.get_buffer(parameter.scene_buffer)),
+          .gpu_scene = registry.get_gpu_address(parameter.scene_buffer),
         };
         const auto viewport                    = scene.get_viewport();
         const RenderScene::RasterizeDesc raster_desc = {

@@ -7,8 +7,8 @@
 #define WORK_GROUP_SIZE_Y 8
 
 struct ToneMapPC {
-  soulsl::DescriptorID input_texture;
-  soulsl::DescriptorID output_texture;
+  soulsl::Texture2DHandle<vec4f32> input_texture;
+  soulsl::RWTexture2DHandle<vec4f32> output_texture;
 };
 
 #endif

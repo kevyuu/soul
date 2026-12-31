@@ -92,15 +92,14 @@ namespace renderlab
       const gpu::ComputePipelineStateDesc desc = {.program_id = ray_query_program_id_};
 
       RayQueryPC push_constant = {
-        .gpu_scene_id = registry.get_ssbo_descriptor_id(parameter.scene_buffer),
-        .normal_roughness_texture =
-          registry.get_srv_descriptor_id(parameter.normal_roughness_texture),
-        .depth_texture  = registry.get_srv_descriptor_id(parameter.depth_texture),
-        .output_texture = registry.get_uav_descriptor_id(parameter.output_texture),
+        .gpu_scene                = registry.get_gpu_address(parameter.scene_buffer),
+        .normal_roughness_texture = registry.get_srv_handle(parameter.normal_roughness_texture),
+        .depth_texture            = registry.get_srv_handle(parameter.depth_texture),
+        .output_texture           = registry.get_uav_handle(parameter.output_texture),
         .sobol_texture =
-          gpu_system_->get_srv_descriptor_id(constant.textures[RenderConstantName::SOBOL_TEXTURE]),
-        .scrambling_ranking_texture = gpu_system_->get_srv_descriptor_id(
-          constant.textures[RenderConstantName::SCRAMBLE_TEXTURE]),
+          gpu_system_->get_srv_handle(constant.textures[RenderConstantName::SOBOL_TEXTURE]),
+        .scrambling_ranking_texture =
+          gpu_system_->get_srv_handle(constant.textures[RenderConstantName::SCRAMBLE_TEXTURE]),
         .bias       = bias_,
         .ray_min    = ray_min_,
         .ray_max    = ray_max_,
@@ -144,8 +143,8 @@ namespace renderlab
     {
       const gpu::ComputePipelineStateDesc desc = {.program_id = init_dispatch_arg_program_id_};
       InitDispatchArgsPC push_constant         = {
-                .filter_dispatch_arg_buffer =
-          registry.get_ssbo_descriptor_id(parameter.filter_dispatch_arg_buffer),
+        .filter_dispatch_arg_buffer =
+          registry.get_gpu_address(parameter.filter_dispatch_arg_buffer),
       };
 
       const auto pipeline_state_id = registry.get_pipeline_state(desc);
@@ -249,36 +248,34 @@ namespace renderlab
       const gpu::ComputePipelineStateDesc desc = {.program_id = temporal_accumulation_program_id_};
 
       TemporalAccumulationPC push_constant = {
-        .gpu_scene_id = registry.get_ssbo_descriptor_id(parameter.scene_buffer),
+        .gpu_scene = registry.get_gpu_address(parameter.scene_buffer),
 
         .current_normal_roughness_gbuffer =
-          registry.get_srv_descriptor_id(parameter.current_normal_roughness_gbuffer),
+          registry.get_srv_handle(parameter.current_normal_roughness_gbuffer),
         .current_motion_curve_gbuffer =
-          registry.get_srv_descriptor_id(parameter.current_motion_curve_gbuffer),
-        .current_meshid_gbuffer = registry.get_srv_descriptor_id(parameter.current_meshid_gbuffer),
-        .current_depth_gbuffer  = registry.get_srv_descriptor_id(parameter.current_depth_gbuffer),
+          registry.get_srv_handle(parameter.current_motion_curve_gbuffer),
+        .current_meshid_gbuffer = registry.get_srv_handle(parameter.current_meshid_gbuffer),
+        .current_depth_gbuffer  = registry.get_srv_handle(parameter.current_depth_gbuffer),
 
         .prev_normal_roughness_gbuffer =
-          registry.get_srv_descriptor_id(parameter.prev_normal_roughness_gbuffer),
-        .prev_motion_curve_gbuffer =
-          registry.get_srv_descriptor_id(parameter.prev_motion_curve_gbuffer),
-        .prev_meshid_gbuffer = registry.get_srv_descriptor_id(parameter.prev_meshid_gbuffer),
-        .prev_depth_gbuffer  = registry.get_srv_descriptor_id(parameter.prev_depth_gbuffer),
+          registry.get_srv_handle(parameter.prev_normal_roughness_gbuffer),
+        .prev_motion_curve_gbuffer = registry.get_srv_handle(parameter.prev_motion_curve_gbuffer),
+        .prev_meshid_gbuffer       = registry.get_srv_handle(parameter.prev_meshid_gbuffer),
+        .prev_depth_gbuffer        = registry.get_srv_handle(parameter.prev_depth_gbuffer),
 
-        .ray_query_result_texture =
-          registry.get_srv_descriptor_id(parameter.ray_query_result_texture),
+        .ray_query_result_texture = registry.get_srv_handle(parameter.ray_query_result_texture),
 
-        .output_val_texture = registry.get_uav_descriptor_id(parameter.output_val_texture),
+        .output_val_texture = registry.get_uav_handle(parameter.output_val_texture),
         .output_history_length_texture =
-          registry.get_uav_descriptor_id(parameter.output_history_length_texture),
+          registry.get_uav_handle(parameter.output_history_length_texture),
 
-        .prev_val_texture = registry.get_srv_descriptor_id(parameter.prev_val_texture),
+        .prev_val_texture = registry.get_srv_handle(parameter.prev_val_texture),
         .prev_history_length_texture =
-          registry.get_srv_descriptor_id(parameter.prev_history_length_texture),
+          registry.get_srv_handle(parameter.prev_history_length_texture),
 
         .filter_dispatch_arg_buffer =
-          registry.get_ssbo_descriptor_id(parameter.filter_dispatch_arg_buffer),
-        .filter_coords_buffer = registry.get_ssbo_descriptor_id(parameter.filter_coords_buffer),
+          registry.get_gpu_address(parameter.filter_dispatch_arg_buffer),
+        .filter_coords_buffer = registry.get_gpu_address(parameter.filter_coords_buffer),
         .alpha                = alpha_,
       };
 
@@ -340,14 +337,13 @@ namespace renderlab
       [this](const BilateralBlurParameter& parameter, auto& registry, auto& command_list)
       {
         BilateralBlurPC blur_pc = {
-          .filter_coords_buffer = registry.get_ssbo_descriptor_id(parameter.filter_coords_buffer),
-          .gbuffer_normal_roughness =
-            registry.get_srv_descriptor_id(parameter.gbuffer_normal_roughness),
-          .gbuffer_depth    = registry.get_srv_descriptor_id(parameter.gbuffer_depth),
-          .ao_input_texture = registry.get_srv_descriptor_id(parameter.ao_input_texture),
-          .output_texture   = registry.get_uav_descriptor_id(parameter.output_texture),
-          .radius           = radius_,
-          .direction        = vec2i32(1, 0),
+          .filter_coords_buffer     = registry.get_gpu_address(parameter.filter_coords_buffer),
+          .gbuffer_normal_roughness = registry.get_srv_handle(parameter.gbuffer_normal_roughness),
+          .gbuffer_depth            = registry.get_srv_handle(parameter.gbuffer_depth),
+          .ao_input_texture         = registry.get_srv_handle(parameter.ao_input_texture),
+          .output_texture           = registry.get_uav_handle(parameter.output_texture),
+          .radius                   = radius_,
+          .direction                = vec2i32(1, 0),
         };
 
         using Command = gpu::RenderCommandDispatchIndirect;
@@ -377,14 +373,13 @@ namespace renderlab
       [this](const BilateralBlurParameter& parameter, auto& registry, auto& command_list)
       {
         BilateralBlurPC blur_pc = {
-          .filter_coords_buffer = registry.get_ssbo_descriptor_id(parameter.filter_coords_buffer),
-          .gbuffer_normal_roughness =
-            registry.get_srv_descriptor_id(parameter.gbuffer_normal_roughness),
-          .gbuffer_depth    = registry.get_srv_descriptor_id(parameter.gbuffer_depth),
-          .ao_input_texture = registry.get_srv_descriptor_id(parameter.ao_input_texture),
-          .output_texture   = registry.get_uav_descriptor_id(parameter.output_texture),
-          .radius           = radius_,
-          .direction        = vec2i32(0, 1),
+          .filter_coords_buffer     = registry.get_gpu_address(parameter.filter_coords_buffer),
+          .gbuffer_normal_roughness = registry.get_srv_handle(parameter.gbuffer_normal_roughness),
+          .gbuffer_depth            = registry.get_srv_handle(parameter.gbuffer_depth),
+          .ao_input_texture         = registry.get_srv_handle(parameter.ao_input_texture),
+          .output_texture           = registry.get_uav_handle(parameter.output_texture),
+          .radius                   = radius_,
+          .direction                = vec2i32(0, 1),
         };
 
         using Command = gpu::RenderCommandDispatchIndirect;

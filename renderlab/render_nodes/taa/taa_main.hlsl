@@ -51,7 +51,7 @@ vec3f32 resolve_color(vec3f32 ycocg)
 
 vec3f32 find_closest_fragment_3x3(vec2f32 uv, SamplerState sampler, vec2f32 texel_uv_size)
 {
-  Texture2D depth_texture = get_texture_2d(push_constant.depth_gbuffer);
+  Texture2D depth_texture = push_constant.depth_gbuffer.get();
 
   vec2f32 dd = abs(texel_uv_size);
   vec2f32 du = vec2f32(dd.x, 0.0);
@@ -85,8 +85,8 @@ vec3f32 find_closest_fragment_3x3(vec2f32 uv, SamplerState sampler, vec2f32 texe
 vec3f32 temporal_integrate(
   vec2f32 uv, vec2f32 jitter, vec2f32 motion, f32 depth, SamplerState sampler, vec2f32 texel_uv_size)
 {
-  Texture2D current_color_texture = get_texture_2d(push_constant.current_color_texture);
-  Texture2D history_color_texture = get_texture_2d(push_constant.history_color_texture);
+  Texture2D current_color_texture = push_constant.current_color_texture.get();
+  Texture2D history_color_texture = push_constant.history_color_texture.get();
 
   const vec2f32 current_uv = uv + jitter;
   const vec2f32 history_uv = uv + motion;
@@ -145,12 +145,12 @@ vec3f32 temporal_integrate(
   void
   cs_main(ComputeSV sv)
 {
-  const GPUScene scene = get_buffer<GPUScene>(push_constant.gpu_scene_buffer, 0);
+  const GPUScene scene = push_constant.gpu_scene[0];
 
-  Texture2D depth_texture        = get_texture_2d(push_constant.depth_gbuffer);
-  Texture2D motion_curve_gbuffer = get_texture_2d(push_constant.motion_curve_gbuffer);
+  Texture2D depth_texture        = push_constant.depth_gbuffer.get();
+  Texture2D motion_curve_gbuffer = push_constant.motion_curve_gbuffer.get();
 
-  RWTexture2D<vec4f32> output_texture = get_rw_texture_2d_vec4f32(push_constant.output_texture);
+  RWTexture2D<vec4f32> output_texture = push_constant.output_texture.get();
 
   const vec2i32 texel_id = sv.global_id.xy;
   const vec3i32 load_id  = vec3i32(texel_id, 0);

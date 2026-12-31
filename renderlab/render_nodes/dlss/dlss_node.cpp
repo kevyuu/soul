@@ -61,10 +61,10 @@ namespace renderlab
       [this, size](const Motion& p, auto& registry, auto& commands)
       {
         DlssPC pc = {
-          registry.get_srv_descriptor_id(p.packed),
-          registry.get_uav_descriptor_id(p.motion),
-          registry.get_srv_descriptor_id(p.depth),
-          registry.get_ssbo_descriptor_id(p.scene_buffer)};
+          registry.get_srv_handle(p.packed),
+          registry.get_uav_handle(p.motion),
+          registry.get_srv_handle(p.depth),
+          registry.get_gpu_address(p.scene_buffer)};
         const gpu::ComputePipelineStateDesc desc = {.program_id = motion_program_};
         commands.template push<gpu::RenderCommandDispatch>({
           .pipeline_state_id  = registry.get_pipeline_state(desc),
@@ -107,8 +107,7 @@ namespace renderlab
           return;
         }
 
-        DlssPC pc = {
-          registry.get_srv_descriptor_id(p.color), registry.get_uav_descriptor_id(p.output)};
+        DlssPC pc = {registry.get_srv_handle(p.color), registry.get_uav_handle(p.output)};
         const gpu::ComputePipelineStateDesc desc = {.program_id = fallback_program_};
         commands.template push<gpu::RenderCommandDispatch>({
           .pipeline_state_id  = registry.get_pipeline_state(desc),

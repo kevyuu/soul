@@ -20,8 +20,8 @@ vec2f32 texel_coord_to_uv(vec2u32 index, vec2u32 texture_size)
 
 vec2f32 next_sample(vec2i32 coord)
 {
-  Texture2D sobol_tex              = get_texture_2d(push_constant.sobol_texture);
-  Texture2D scrambling_ranking_tex = get_texture_2d(push_constant.scrambling_ranking_texture);
+  Texture2D sobol_tex              = push_constant.sobol_texture.get();
+  Texture2D scrambling_ranking_tex = push_constant.scrambling_ranking_texture.get();
 
   return vec2f32(
     sample_blue_noise(coord, i32(push_constant.num_frames), 0, sobol_tex, scrambling_ranking_tex),
@@ -40,10 +40,10 @@ vec2f32 next_sample(vec2i32 coord)
 
   AllMemoryBarrierWithGroupSync();
 
-  const GPUScene scene               = get_buffer<GPUScene>(push_constant.gpu_scene_id, 0);
+  const GPUScene scene               = push_constant.gpu_scene[0];
   const GPUCameraData camera_data    = scene.camera_data;
-  Texture2D depth_texture            = get_texture_2d(push_constant.depth_texture);
-  Texture2D normal_roughness_texture = get_texture_2d(push_constant.normal_roughness_texture);
+  Texture2D depth_texture            = push_constant.depth_texture.get();
+  Texture2D normal_roughness_texture = push_constant.normal_roughness_texture.get();
 
   const vec2i32 texel_coord = sv.global_id.xy;
   const vec2f32 uv          = texel_coord_to_uv(texel_coord, get_texture_dimension(depth_texture));
@@ -91,7 +91,7 @@ vec2f32 next_sample(vec2i32 coord)
 
   if (sv.local_index == 0)
   {
-    RWTexture2D<u32> out_texture = get_rw_texture_2d_u32(push_constant.output_texture);
+    RWTexture2D<u32> out_texture = push_constant.output_texture.get();
     out_texture[sv.group_id.xy]  = g_ao;
   }
 }

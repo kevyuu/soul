@@ -18,18 +18,18 @@ vec2f32 texel_coord_to_uv(vec2u32 index, vec2u32 texture_size)
   void
   cs_main(ComputeSV sv)
 {
-  const GPUScene scene            = get_buffer<GPUScene>(push_constant.gpu_scene_id, 0);
+  const GPUScene scene            = push_constant.gpu_scene[0];
   const GPUCameraData camera_data = scene.camera_data;
   const mat4f32 inv_proj_view_mat = camera_data.inv_proj_view_mat;
 
   SamplerState linear_clamp_sampler = scene.get_linear_clamp_sampler();
 
-  Texture2D depth_texture            = get_texture_2d(push_constant.depth_texture);
-  Texture2D normal_roughness_texture = get_texture_2d(push_constant.normal_roughness_texture);
-  Texture2D irradiance_probe_texture = get_texture_2d(push_constant.irradiance_probe_texture);
-  Texture2D depth_probe_texture      = get_texture_2d(push_constant.depth_probe_texture);
+  Texture2D depth_texture            = push_constant.depth_texture.get();
+  Texture2D normal_roughness_texture = push_constant.normal_roughness_texture.get();
+  Texture2D irradiance_probe_texture = push_constant.irradiance_probe_texture.get();
+  Texture2D depth_probe_texture      = push_constant.depth_probe_texture.get();
 
-  RWTexture2D<vec4f32> out_texture = get_rw_texture_2d_vec4f32(push_constant.output_texture);
+  RWTexture2D<vec4f32> out_texture = push_constant.output_texture.get();
 
   const vec2i32 texel_coord = sv.global_id.xy;
   const vec2f32 uv          = texel_coord_to_uv(texel_coord, get_texture_dimension(depth_texture));

@@ -15,7 +15,7 @@ groupshared u32 g_should_denoise;
 
 void populate_cache(ComputeSV sv)
 {
-  Texture2D<u32> ray_query_result = get_texture_2d_u32(push_constant.ray_query_result_texture);
+  Texture2D<u32> ray_query_result = push_constant.ray_query_result_texture.get();
   vec2u32 texture_size            = get_texture_dimension(ray_query_result);
 
   if (sv.local_id.x < 3 && sv.local_id.y < 6)
@@ -276,30 +276,28 @@ ReprojectResult reproject(
   void
   cs_main(ComputeSV sv)
 {
-  const GPUScene scene = get_buffer<GPUScene>(push_constant.gpu_scene_id, 0);
+  const GPUScene scene = push_constant.gpu_scene[0];
 
   TemporalGBuffers current_gbuffers;
   current_gbuffers.normal_roughness =
-    get_texture_2d(push_constant.current_normal_roughness_gbuffer);
-  current_gbuffers.motion_curve = get_texture_2d(push_constant.current_motion_curve_gbuffer);
-  current_gbuffers.meshid         = get_texture_2d_u32(push_constant.current_meshid_gbuffer);
-  current_gbuffers.depth          = get_texture_2d(push_constant.current_depth_gbuffer);
+    push_constant.current_normal_roughness_gbuffer.get();
+  current_gbuffers.motion_curve = push_constant.current_motion_curve_gbuffer.get();
+  current_gbuffers.meshid         = push_constant.current_meshid_gbuffer.get();
+  current_gbuffers.depth          = push_constant.current_depth_gbuffer.get();
 
   TemporalGBuffers prev_gbuffers;
-  prev_gbuffers.normal_roughness = get_texture_2d(push_constant.prev_normal_roughness_gbuffer);
-  prev_gbuffers.motion_curve   = get_texture_2d(push_constant.prev_motion_curve_gbuffer);
-  prev_gbuffers.meshid           = get_texture_2d_u32(push_constant.prev_meshid_gbuffer);
-  prev_gbuffers.depth            = get_texture_2d(push_constant.prev_depth_gbuffer);
+  prev_gbuffers.normal_roughness = push_constant.prev_normal_roughness_gbuffer.get();
+  prev_gbuffers.motion_curve   = push_constant.prev_motion_curve_gbuffer.get();
+  prev_gbuffers.meshid           = push_constant.prev_meshid_gbuffer.get();
+  prev_gbuffers.depth            = push_constant.prev_depth_gbuffer.get();
 
-  RWTexture2D<f32> output_val_texture = get_rw_texture_2d_f32(push_constant.output_val_texture);
+  RWTexture2D<f32> output_val_texture = push_constant.output_val_texture.get();
   RWTexture2D<f32> output_history_length_texture =
-    get_rw_texture_2d_f32(push_constant.output_history_length_texture);
+    push_constant.output_history_length_texture.get();
 
-  RWByteAddressBuffer filter_dispatch_arg = get_rw_buffer(push_constant.filter_dispatch_arg_buffer);
-  RWByteAddressBuffer filter_coords_buffer = get_rw_buffer(push_constant.filter_coords_buffer);
 
-  Texture2D prev_val_texture           = get_texture_2d(push_constant.prev_val_texture);
-  Texture2D prev_history_length_texture = get_texture_2d(push_constant.prev_history_length_texture);
+  Texture2D prev_val_texture           = push_constant.prev_val_texture.get();
+  Texture2D prev_history_length_texture = push_constant.prev_history_length_texture.get();
 
   vec2u32 texel_coord = sv.global_id.xy;
 
@@ -363,7 +361,7 @@ ReprojectResult reproject(
   if (sv.local_index == 0 && g_should_denoise == 1)
   {
     u32 original_index;
-    filter_dispatch_arg.InterlockedAdd(0, 1, original_index);
-    filter_coords_buffer.Store(original_index * sizeof(vec2u32), texel_coord);
+    InterlockedAdd(push_constant.filter_dispatch_arg_buffer[0].x, 1, original_index);
+    push_constant.filter_coords_buffer[original_index] = texel_coord;
   }
 }

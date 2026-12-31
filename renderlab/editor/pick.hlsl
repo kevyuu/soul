@@ -12,7 +12,7 @@ struct PickVertex
 
 PickVertex vs_main([[vk::location(0)]] float3 position : POSITION, uint instance_id : SV_InstanceID)
 {
-  GPUScene scene = get_buffer<GPUScene>(pc.scene, 0);
+  GPUScene scene = pc.scene[0];
   MeshInstance instance = scene.get_mesh_instance(instance_id);
   float4 world = mul(scene.get_world_matrix(instance.matrix_index), float4(position, 1));
   float4 clip = mul(scene.camera_data.proj_view_mat_no_jitter, world);

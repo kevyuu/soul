@@ -20,9 +20,9 @@ struct VsOutput
 
 [shader("vertex")] VsOutput vs_main(VsInput input)
 {
-  const GPUScene scene              = get_buffer<GPUScene>(push_constant.gpu_scene_id, 0);
-  Texture2D irradiance_texture      = get_texture_2d(push_constant.irradiance_texture);
-  Texture2D ray_dir_dist_texture = get_texture_2d(push_constant.ray_dir_dist_texture);
+  const GPUScene scene              = push_constant.gpu_scene[0];
+  Texture2D irradiance_texture      = push_constant.irradiance_texture.get();
+  Texture2D ray_dir_dist_texture = push_constant.ray_dir_dist_texture.get();
 
   const u32 probe_index        = push_constant.probe_index;
   const u32 ray_index          = input.instance_id;

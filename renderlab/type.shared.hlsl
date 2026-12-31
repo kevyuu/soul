@@ -3,6 +3,19 @@
 
 #include "soul.slangh"
 
+struct DispatchArg
+{
+  u32 x;
+  u32 y;
+  u32 z;
+};
+
+struct InitDispatchArgsPC
+{
+  soulsl::RWPtr<DispatchArg> filter_dispatch_arg_buffer;
+  soulsl::RWPtr<DispatchArg> copy_dispatch_arg_buffer;
+};
+
 enum class MeshInstanceFlag : u32
 {
   USE_16_BIT_INDICES,
@@ -50,10 +63,10 @@ struct MeshInstance
 
 struct Material
 {
-  soulsl::DescriptorID base_color_texture_id;
-  soulsl::DescriptorID metallic_roughness_texture_id;
-  soulsl::DescriptorID normal_texture_id;
-  soulsl::DescriptorID emissive_texture_id;
+  soulsl::Texture2DHandle<vec4f32> base_color_texture;
+  soulsl::Texture2DHandle<vec4f32> metallic_roughness_texture;
+  soulsl::Texture2DHandle<vec4f32> normal_texture;
+  soulsl::Texture2DHandle<vec4f32> emissive_texture;
 
   vec4f32 base_color_factor;
   f32 metallic_factor;
@@ -173,7 +186,7 @@ struct EnvMapSettingData {
 };
 
 struct EnvMapData {
-  soulsl::DescriptorID descriptor_id;
+  soulsl::Texture2DHandle<vec4f32> texture;
   EnvMapSettingData setting_data;
 };
 

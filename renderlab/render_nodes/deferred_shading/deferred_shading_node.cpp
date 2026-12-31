@@ -83,24 +83,19 @@ namespace renderlab
         const gpu::ComputePipelineStateDesc desc = {.program_id = program_id_};
 
         DeferredShadingPC push_constant = {
-          .gpu_scene_id = registry.get_ssbo_descriptor_id(parameter.scene_buffer),
-          .light_visibility_texture =
-            registry.get_srv_descriptor_id(parameter.light_visibility_texture),
-          .ao_texture = registry.get_srv_descriptor_id(parameter.ao_texture),
-          .albedo_metallic_texture =
-            registry.get_srv_descriptor_id(parameter.albedo_metallic_texture),
-          .motion_curve_texture = registry.get_srv_descriptor_id(parameter.motion_curve_texture),
-          .normal_roughness_texture =
-            registry.get_srv_descriptor_id(parameter.normal_roughness_texture),
-          .emissive_texture = registry.get_srv_descriptor_id(parameter.emissive_texture),
-          .depth_texture    = registry.get_srv_descriptor_id(parameter.depth_texture),
-          .indirect_diffuse_texture =
-            registry.get_srv_descriptor_id(parameter.indirect_diffuse_texture),
-          .indirect_specular_texture =
-            registry.get_srv_descriptor_id(parameter.indirect_specular_texture),
-          .brdf_lut_texture = gpu_system_->get_srv_descriptor_id(
-            constant.textures[RenderConstantName::BRDF_LUT_TEXTURE]),
-          .output_texture              = registry.get_uav_descriptor_id(parameter.output_texture),
+          .gpu_scene                 = registry.get_gpu_address(parameter.scene_buffer),
+          .light_visibility_texture  = registry.get_srv_handle(parameter.light_visibility_texture),
+          .ao_texture                = registry.get_srv_handle(parameter.ao_texture),
+          .albedo_metallic_texture   = registry.get_srv_handle(parameter.albedo_metallic_texture),
+          .motion_curve_texture      = registry.get_srv_handle(parameter.motion_curve_texture),
+          .normal_roughness_texture  = registry.get_srv_handle(parameter.normal_roughness_texture),
+          .emissive_texture          = registry.get_srv_handle(parameter.emissive_texture),
+          .depth_texture             = registry.get_srv_handle(parameter.depth_texture),
+          .indirect_diffuse_texture  = registry.get_srv_handle(parameter.indirect_diffuse_texture),
+          .indirect_specular_texture = registry.get_srv_handle(parameter.indirect_specular_texture),
+          .brdf_lut_texture =
+            gpu_system_->get_srv_handle(constant.textures[RenderConstantName::BRDF_LUT_TEXTURE]),
+          .output_texture              = registry.get_uav_handle(parameter.output_texture),
           .indirect_diffuse_intensity  = indirect_diffuse_intensity_,
           .indirect_specular_intensity = indirect_specular_intensity_,
         };

@@ -14,7 +14,7 @@
 vec3f32 compute_indirect_diffuse_lighting(
   vec3f32 wo, vec3i32 load_index, MaterialInstance material_instance)
 {
-  Texture2D indirect_diffuse_texture = get_texture_2d(push_constant.indirect_diffuse_texture);
+  Texture2D indirect_diffuse_texture = push_constant.indirect_diffuse_texture.get();
   const vec3f32 R                    = reflect(-wo, material_instance.normal);
   const vec3f32 fresnel_base =
     lerp(vec3f32(0.04f, 0.04f, 0.04f), material_instance.albedo, material_instance.metallic);
@@ -39,8 +39,8 @@ vec3f32 compute_indirect_diffuse_lighting(
 vec3f32 compute_indirect_specular_lighting(
   vec3f32 wo, vec3i32 load_index, MaterialInstance material_instance, GPUScene scene)
 {
-  Texture2D indirect_specular_texture = get_texture_2d(push_constant.indirect_specular_texture);
-  Texture2D brdf_lut_texture          = get_texture_2d(push_constant.brdf_lut_texture);
+  Texture2D indirect_specular_texture = push_constant.indirect_specular_texture.get();
+  Texture2D brdf_lut_texture          = push_constant.brdf_lut_texture.get();
   vec3f32 specular_radiance           = indirect_specular_texture.Load(load_index).rgb;
   SamplerState brdf_sampler           = scene.get_nearest_clamp_sampler();
 
@@ -61,23 +61,23 @@ vec3f32 compute_indirect_specular_lighting(
   void
   cs_main(ComputeSV sv)
 {
-  RWTexture2D<vec4f32> out_texture = get_rw_texture_2d_vec4f32(push_constant.output_texture);
+  RWTexture2D<vec4f32> out_texture = push_constant.output_texture.get();
 
   const vec2i32 texel_coord  = sv.global_id.xy;
   const vec2u32 dimension    = get_rw_texture_dimension(out_texture);
   const vec2f32 pixel_center = vec2f32(texel_coord) + vec2f32(0.5f, 0.5f);
   const vec2f32 uv_coord     = pixel_center / vec2f32(dimension);
 
-  const GPUScene scene = get_buffer<GPUScene>(push_constant.gpu_scene_id, 0);
+  const GPUScene scene = push_constant.gpu_scene[0];
 
   SamplerState nearest_clamp_sampler = scene.get_nearest_clamp_sampler();
-  Texture2D albedo_metallic_texture  = get_texture_2d(push_constant.albedo_metallic_texture);
-  Texture2D motion_curve_texture     = get_texture_2d(push_constant.motion_curve_texture);
-  Texture2D normal_roughness_texture = get_texture_2d(push_constant.normal_roughness_texture);
-  Texture2D emissive_texture         = get_texture_2d(push_constant.emissive_texture);
-  Texture2D depth_texture            = get_texture_2d(push_constant.depth_texture);
-  Texture2D light_visibility_texture = get_texture_2d(push_constant.light_visibility_texture);
-  Texture2D ao_texture               = get_texture_2d(push_constant.ao_texture);
+  Texture2D albedo_metallic_texture  = push_constant.albedo_metallic_texture.get();
+  Texture2D motion_curve_texture     = push_constant.motion_curve_texture.get();
+  Texture2D normal_roughness_texture = push_constant.normal_roughness_texture.get();
+  Texture2D emissive_texture         = push_constant.emissive_texture.get();
+  Texture2D depth_texture            = push_constant.depth_texture.get();
+  Texture2D light_visibility_texture = push_constant.light_visibility_texture.get();
+  Texture2D ao_texture               = push_constant.ao_texture.get();
 
   const vec2u32 visiblity_dimension = get_texture_dimension(light_visibility_texture);
   const vec3u32 visibility_coord    = vec3u32(vec2u32(uv_coord * visiblity_dimension), 0);

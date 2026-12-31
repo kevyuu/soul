@@ -2,7 +2,6 @@
 #include "editor/gui/inspect.shared.hlsl"
 
 [[vk::push_constant]] InspectPC pc;
-SOULSL_SRV_BINDING Texture2DArray<float4> inspect_arrays[];
 
 float4 sample_source(InspectSource src, float2 uv, out uint integer)
 {
@@ -11,13 +10,13 @@ float4 sample_source(InspectSource src, float2 uv, out uint integer)
   integer = 0;
   if ((src.flags & INSPECT_UINT) != 0)
   {
-    integer = get_texture_2d_u32(src.texture_id).Load(int3(pixel, src.mip));
+    integer = src.uint_texture.get().Load(int3(pixel, src.mip));
     uint hash = integer * 2654435761u;
     return float4(float3(hash & 255, (hash >> 8) & 255, (hash >> 16) & 255) / 255.0, 1);
   }
   if ((src.flags & INSPECT_ARRAY) != 0)
-    return inspect_arrays[src.texture_id.id].Load(int4(pixel, src.layer, src.mip));
-  return get_texture_2d(src.texture_id).Load(int3(pixel, src.mip));
+    return src.array_texture.get().Load(int4(pixel, src.layer, src.mip));
+  return src.texture.get().Load(int3(pixel, src.mip));
 }
 
 static const uint glyphs[] = {
@@ -82,7 +81,7 @@ void cs_main(uint3 id : SV_DispatchThreadID)
     float3 result;
     if (p.y < READOUT_HEIGHT) result = read_value(p, pc.a);
     else result = read_value(p - uint2(0, READOUT_HEIGHT), pc.b);
-    get_rw_texture_2d_vec4f32(pc.readout)[p] = float4(result,1);
+    pc.readout.get()[p] = float4(result,1);
   }
   if (p.x >= pc.width || p.y >= pc.height) return;
   float2 screen = (float2(p) + .5) / float2(pc.width,pc.height);
@@ -105,5 +104,5 @@ void cs_main(uint3 id : SV_DispatchThreadID)
   if (pc.channel != 0) rgb = raw[pc.channel - 1].xxx;
   if (any(!isfinite(rgb))) rgb = float3(1,0,1);
   else rgb = saturate(rgb * pc.gain);
-  get_rw_texture_2d_vec4f32(pc.preview)[p] = float4(rgb,1);
+  pc.preview.get()[p] = float4(rgb,1);
 }

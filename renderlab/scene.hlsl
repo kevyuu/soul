@@ -8,42 +8,42 @@
 
 struct AssetData
 {
-  soulsl::DescriptorID material_buffer;
-  soulsl::DescriptorID vertices;
-  soulsl::DescriptorID indexes;
+  soulsl::ReadPtr<Material> material_buffer;
+  soulsl::ReadPtr<StaticVertexData> vertices;
+  soulsl::ReadPtr<u32> indexes;
 };
 
 struct GPUScene
 {
 
   // Scene data
-  soulsl::DescriptorID world_matrixes_buffer;
-  soulsl::DescriptorID normal_matrixes_buffer;
-  soulsl::DescriptorID prev_world_matrixes_buffer;
-  soulsl::DescriptorID prev_normal_matrixes_buffer;
-  soulsl::DescriptorID mesh_instance_buffer;
+  soulsl::ReadPtr<mat4f32> world_matrixes_buffer;
+  soulsl::ReadPtr<mat4f32> normal_matrixes_buffer;
+  soulsl::ReadPtr<mat4f32> prev_world_matrixes_buffer;
+  soulsl::ReadPtr<mat4f32> prev_normal_matrixes_buffer;
+  soulsl::ReadPtr<MeshInstance> mesh_instance_buffer;
 
   // Mesh System
   // Asset Data
-  soulsl::DescriptorID vertices;
-  soulsl::DescriptorID indexes;
+  soulsl::ReadPtr<StaticVertexData> vertices;
+  soulsl::ReadPtr<u32> indexes;
 
   // Material System
   // Asset Data
-  soulsl::DescriptorID material_buffer;
+  soulsl::ReadPtr<Material> material_buffer;
 
   // Scene Data
   EnvMapData env_map_data;
-  soulsl::DescriptorID linear_repeat_sampler;
-  soulsl::DescriptorID linear_clamp_sampler;
-  soulsl::DescriptorID nearest_clamp_sampler;
+  soulsl::SamplerHandle linear_repeat_sampler;
+  soulsl::SamplerHandle linear_clamp_sampler;
+  soulsl::SamplerHandle nearest_clamp_sampler;
 
   // Scene Data
-  soulsl::DescriptorID tlas;
+  soulsl::TlasHandle tlas;
   GPUCameraData camera_data;
   GPUCameraData prev_camera_data;
   u64 light_count;
-  soulsl::DescriptorID light_instance_buffer;
+  soulsl::ReadPtr<GPULightInstance> light_instance_buffer;
   u32 history_valid;
 
 #ifndef SOULSL_HOST_CODE
@@ -64,7 +64,7 @@ struct GPUScene
 
   MeshInstance get_mesh_instance(u32 instance_index)
   {
-    return get_buffer_array<MeshInstance>(mesh_instance_buffer, instance_index);
+    return mesh_instance_buffer[instance_index];
   }
 
   MeshInstance get_mesh_instance(MeshGeometryID mesh_geometry_id)
@@ -74,27 +74,27 @@ struct GPUScene
 
   mat4f32 get_world_matrix(u32 matrix_index)
   {
-    return get_buffer_array<mat4f32>(world_matrixes_buffer, matrix_index);
+    return world_matrixes_buffer[matrix_index];
   }
 
   mat4f32 get_normal_matrix(u32 matrix_index)
   {
-    return get_buffer_array<mat4f32>(normal_matrixes_buffer, matrix_index);
+    return normal_matrixes_buffer[matrix_index];
   }
 
   mat4f32 get_prev_world_matrix(u32 matrix_index)
   {
-    return get_buffer_array<mat4f32>(prev_world_matrixes_buffer, matrix_index);
+    return prev_world_matrixes_buffer[matrix_index];
   }
 
   mat4f32 get_prev_normal_matrix(u32 matrix_index)
   {
-    return get_buffer_array<mat4f32>(prev_normal_matrixes_buffer, matrix_index);
+    return prev_normal_matrixes_buffer[matrix_index];
   }
 
   Material get_material(u32 material_index)
   {
-    return get_buffer_array<Material>(material_buffer, material_index);
+    return material_buffer[material_index];
   }
 
   MaterialInstance get_material_instance(u32 material_index, vec2f32 tex_coord, mat3f32 tbn_matrix)
@@ -102,18 +102,18 @@ struct GPUScene
     Material material = get_material(material_index);
 
     vec4f32 base_color = material.base_color_factor;
-    if (material.base_color_texture_id.is_valid())
+    if (material.base_color_texture.is_valid())
     {
-      Texture2D base_color_texture    = get_texture_2d(material.base_color_texture_id);
+      Texture2D base_color_texture    = material.base_color_texture.get();
       SamplerState base_color_sampler = get_linear_repeat_sampler();
       base_color =
         base_color * base_color_texture.SampleLevel(base_color_sampler, tex_coord, 0).xyzw;
     }
 
     vec2f32 metallic_roughness = vec2f32(material.metallic_factor, material.roughness_factor);
-    if (material.metallic_roughness_texture_id.is_valid())
+    if (material.metallic_roughness_texture.is_valid())
     {
-      Texture2D metallic_roughness_texture = get_texture_2d(material.metallic_roughness_texture_id);
+      Texture2D metallic_roughness_texture = material.metallic_roughness_texture.get();
       SamplerState metallic_roughness_sampler = get_linear_repeat_sampler();
       metallic_roughness =
         metallic_roughness *
@@ -121,9 +121,9 @@ struct GPUScene
     }
 
     vec3f32 normal = normalize(tbn_matrix._m02_m12_m22);
-    if (material.normal_texture_id.is_valid())
+    if (material.normal_texture.is_valid())
     {
-      Texture2D normal_texture    = get_texture_2d(material.normal_texture_id);
+      Texture2D normal_texture    = material.normal_texture.get();
       SamplerState normal_sampler = get_linear_repeat_sampler();
       normal                      = normal_texture.SampleLevel(normal_sampler, tex_coord, 0).xyz;
       normal                      = normal * 2.0 - 1.0;
@@ -131,9 +131,9 @@ struct GPUScene
     }
 
     vec3f32 emissive = material.emissive_factor;
-    if (material.emissive_texture_id.is_valid())
+    if (material.emissive_texture.is_valid())
     {
-      Texture2D emissive_texture    = get_texture_2d(material.emissive_texture_id);
+      Texture2D emissive_texture    = material.emissive_texture.get();
       SamplerState emissive_sampler = get_linear_repeat_sampler();
       emissive = emissive * emissive_texture.SampleLevel(emissive_sampler, tex_coord, 0).xyz;
     }
@@ -154,17 +154,17 @@ struct GPUScene
     Material material = get_material(material_index);
 
     vec4f32 base_color = material.base_color_factor;
-    if (material.base_color_texture_id.is_valid())
+    if (material.base_color_texture.is_valid())
     {
-      Texture2D base_color_texture    = get_texture_2d(material.base_color_texture_id);
+      Texture2D base_color_texture    = material.base_color_texture.get();
       SamplerState base_color_sampler = get_linear_repeat_sampler();
       base_color = base_color * base_color_texture.Sample(base_color_sampler, tex_coord).xyzw;
     }
 
     vec2f32 metallic_roughness = vec2f32(material.metallic_factor, material.roughness_factor);
-    if (material.metallic_roughness_texture_id.is_valid())
+    if (material.metallic_roughness_texture.is_valid())
     {
-      Texture2D metallic_roughness_texture = get_texture_2d(material.metallic_roughness_texture_id);
+      Texture2D metallic_roughness_texture = material.metallic_roughness_texture.get();
       SamplerState metallic_roughness_sampler = get_linear_repeat_sampler();
       metallic_roughness =
         metallic_roughness *
@@ -172,9 +172,9 @@ struct GPUScene
     }
 
     vec3f32 normal = tbn_matrix._m02_m12_m22;
-    if (material.normal_texture_id.is_valid())
+    if (material.normal_texture.is_valid())
     {
-      Texture2D normal_texture    = get_texture_2d(material.normal_texture_id);
+      Texture2D normal_texture    = material.normal_texture.get();
       SamplerState normal_sampler = get_linear_repeat_sampler();
       normal                      = normal_texture.Sample(normal_sampler, tex_coord).xyz;
       normal                      = normal * 2.0 - 1.0;
@@ -182,9 +182,9 @@ struct GPUScene
     }
 
     vec3f32 emissive = material.emissive_factor;
-    if (material.emissive_texture_id.is_valid())
+    if (material.emissive_texture.is_valid())
     {
-      Texture2D emissive_texture    = get_texture_2d(material.emissive_texture_id);
+      Texture2D emissive_texture    = material.emissive_texture.get();
       SamplerState emissive_sampler = get_linear_repeat_sampler();
       emissive = emissive * emissive_texture.Sample(emissive_sampler, tex_coord).xyz;
     }
@@ -201,58 +201,45 @@ struct GPUScene
 
   SamplerState get_linear_clamp_sampler()
   {
-    return get_sampler(linear_clamp_sampler);
+    return linear_clamp_sampler.get();
   }
 
   SamplerState get_linear_repeat_sampler()
   {
-    return get_sampler(linear_repeat_sampler);
+    return linear_repeat_sampler.get();
   }
 
   SamplerState get_nearest_clamp_sampler()
   {
-    return get_sampler(nearest_clamp_sampler);
+    return nearest_clamp_sampler.get();
   }
 
   GPULightInstance get_light_instance(u32 instance_index)
   {
-    return get_buffer_array<GPULightInstance>(light_instance_buffer, instance_index);
+    return light_instance_buffer[instance_index];
   }
 
   StaticVertexData get_static_vertex_data(u32 index)
   {
-    return get_buffer_array<StaticVertexData>(vertices, index);
+    return vertices[index];
   }
 
   vec3u32 get_local_indices(u32 ib_offset, u32 triangle_index, b8 use_16_bit)
   {
-    u32 base_index = ib_offset * 4;
-    vec3u32 vtx_indices;
+    u32 base_index = ib_offset;
     if (use_16_bit)
     {
-      base_index += triangle_index * 6;
-      if (base_index % 4 == 0)
+      base_index += (triangle_index * 3) / 2;
+      u32 lo = indexes[base_index];
+      u32 hi = indexes[base_index + 1];
+      if ((triangle_index & 1) == 0)
       {
-        u32 load1     = get_buffer<u32>(indexes, base_index);
-        // RenderScene pads 16-bit indices to whole words, including the final triangle.
-        u32 load2     = get_buffer<u32>(indexes, base_index + 4);
-        vtx_indices.x = load1 & 0xFFFF;
-        vtx_indices.y = load1 >> 16;
-        vtx_indices.z = load2 & 0xFFFF;
-      } else
-      {
-        u32 load1     = get_buffer<u32>(indexes, base_index - 2);
-        u32 load2     = get_buffer<u32>(indexes, base_index + 2);
-        vtx_indices.x = load1 >> 16;
-        vtx_indices.y = load2 & 0xFFFF;
-        vtx_indices.z = load2 >> 16;
+        return vec3u32(lo & 0xffff, lo >> 16, hi & 0xffff);
       }
-    } else
-    {
-      base_index += triangle_index * 12;
-      vtx_indices = get_buffer<vec3u32>(indexes, base_index);
+      return vec3u32(lo >> 16, hi & 0xffff, hi >> 16);
     }
-    return vtx_indices;
+    base_index += triangle_index * 3;
+    return vec3u32(indexes[base_index], indexes[base_index + 1], indexes[base_index + 2]);
   }
 
   vec3u32 get_indices(MeshGeometryID mesh_geometry_id, u32 triangle_index)
@@ -309,7 +296,7 @@ struct GPUScene
 
   RaytracingAccelerationStructure get_tlas()
   {
-    return get_as(tlas);
+    return tlas.get();
   }
 
   EnvMap get_env_map()

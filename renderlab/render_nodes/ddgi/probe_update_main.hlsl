@@ -13,8 +13,8 @@ groupshared vec3f32 g_radiance[CACHE_SIZE];
 
 void populate_cache(i32 probe_index, u32 ray_offset, u32 num_rays, ComputeSV sv)
 {
-  Texture2D ray_dir_dist_texture = get_texture_2d(push_constant.ray_dir_dist_texture);
-  Texture2D ray_radiance_texture = get_texture_2d(push_constant.ray_radiance_texture);
+  Texture2D ray_dir_dist_texture = push_constant.ray_dir_dist_texture.get();
+  Texture2D ray_radiance_texture = push_constant.ray_radiance_texture.get();
   if (sv.local_index < num_rays)
   {
     vec2i32 trace_map_texel_id = vec2i32(ray_offset + u32(sv.local_index), probe_index);
@@ -140,8 +140,8 @@ vec3f32 mix_irradiance(vec3f32 current_irradiance, vec3f32 history_irradiance)
   }
 
   Texture2D history_irradiance_probe_texture =
-    get_texture_2d(push_constant.history_irradiance_probe_texture);
-  Texture2D history_depth_probe_texture = get_texture_2d(push_constant.history_depth_probe_texture);
+    push_constant.history_irradiance_probe_texture.get();
+  Texture2D history_depth_probe_texture = push_constant.history_depth_probe_texture.get();
 
   const vec3f32 history_irradiance =
     history_irradiance_probe_texture.Load(probe_map_load_id).xyz;
@@ -154,9 +154,9 @@ vec3f32 mix_irradiance(vec3f32 current_irradiance, vec3f32 history_irradiance)
   }
 
   RWTexture2D<vec4f32> irradiance_probe_texture =
-    get_rw_texture_2d_vec4f32(push_constant.irradiance_probe_texture);
+    push_constant.irradiance_probe_texture.get();
   RWTexture2D<vec2f32> depth_probe_texture =
-    get_rw_texture_2d_vec2f32(push_constant.depth_probe_texture);
+    push_constant.depth_probe_texture.get();
 
   irradiance_probe_texture[probe_map_texel_id] = vec4f32(irradiance_result, 0.0f);
   depth_probe_texture[probe_map_texel_id]      = depth_moment_result;

@@ -1180,34 +1180,31 @@ namespace renderlab
             gpu::TextureFilter::NEAREST, gpu::TextureWrap::CLAMP_TO_EDGE));
 
         const auto gpu_scene = GPUScene{
-          .world_matrixes_buffer =
-            gpu_system_->get_ssbo_descriptor_id(render_data_.world_matrixes_buffer),
+          .world_matrixes_buffer = gpu_system_->get_gpu_address(render_data_.world_matrixes_buffer),
           .normal_matrixes_buffer =
-            gpu_system_->get_ssbo_descriptor_id(render_data_.normal_matrixes_buffer),
+            gpu_system_->get_gpu_address(render_data_.normal_matrixes_buffer),
           .prev_world_matrixes_buffer =
-            gpu_system_->get_ssbo_descriptor_id(render_data_.prev_world_matrixes_buffer),
+            gpu_system_->get_gpu_address(render_data_.prev_world_matrixes_buffer),
           .prev_normal_matrixes_buffer =
-            gpu_system_->get_ssbo_descriptor_id(render_data_.prev_normal_matrixes_buffer),
-          .mesh_instance_buffer =
-            gpu_system_->get_ssbo_descriptor_id(render_data_.mesh_instances_buffer),
-          .vertices        = gpu_system_->get_ssbo_descriptor_id(render_data_.static_vertex_buffer),
-          .indexes         = gpu_system_->get_ssbo_descriptor_id(render_data_.index_buffer),
-          .material_buffer = gpu_system_->get_ssbo_descriptor_id(render_data_.material_buffer),
+            gpu_system_->get_gpu_address(render_data_.prev_normal_matrixes_buffer),
+          .mesh_instance_buffer = gpu_system_->get_gpu_address(render_data_.mesh_instances_buffer),
+          .vertices             = gpu_system_->get_gpu_address(render_data_.static_vertex_buffer),
+          .indexes              = gpu_system_->get_gpu_address(render_data_.index_buffer),
+          .material_buffer      = gpu_system_->get_gpu_address(render_data_.material_buffer),
           .env_map_data =
             {
-              .descriptor_id = gpu_system_->get_srv_descriptor_id(env_map_.texture_id),
-              .setting_data  = env_map_.setting_data,
+              .texture      = gpu_system_->get_srv_handle(env_map_.texture_id),
+              .setting_data = env_map_.setting_data,
             },
-          .linear_repeat_sampler = gpu_system_->get_sampler_descriptor_id(linear_repeat_sampler_id),
-          .linear_clamp_sampler  = gpu_system_->get_sampler_descriptor_id(linear_clamp_sampler_id),
-          .nearest_clamp_sampler = gpu_system_->get_sampler_descriptor_id(nearest_clamp_sampler_id),
-          .tlas                  = gpu_system_->get_as_descriptor_id(render_data_.tlas_id),
+          .linear_repeat_sampler = gpu_system_->get_sampler_handle(linear_repeat_sampler_id),
+          .linear_clamp_sampler  = gpu_system_->get_sampler_handle(linear_clamp_sampler_id),
+          .nearest_clamp_sampler = gpu_system_->get_sampler_handle(nearest_clamp_sampler_id),
+          .tlas                  = gpu_system_->get_tlas_handle(render_data_.tlas_id),
           .camera_data           = render_data_.current_camera_data,
           .prev_camera_data      = render_data_.prev_camera_data,
           .light_count           = render_data_.light_instances.size(),
-          .light_instance_buffer =
-            gpu_system_->get_ssbo_descriptor_id(render_data_.light_instance_buffer),
-          .history_valid = history_valid_,
+          .light_instance_buffer = gpu_system_->get_gpu_address(render_data_.light_instance_buffer),
+          .history_valid         = history_valid_,
         };
 
         const auto region_copy = gpu::BufferRegionCopy{

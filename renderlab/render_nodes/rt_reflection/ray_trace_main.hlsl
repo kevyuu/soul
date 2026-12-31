@@ -20,7 +20,7 @@ struct Payload
 
 GPUScene get_scene()
 {
-  return get_buffer<GPUScene>(push_constant.gpu_scene_id, 0);
+  return push_constant.gpu_scene[0];
 }
 
 vec2u32 generate_rng_val(vec2u32 id, u32 frame_idx)
@@ -32,8 +32,8 @@ vec2u32 generate_rng_val(vec2u32 id, u32 frame_idx)
 
 vec2f32 next_sample(vec2i32 coord)
 {
-  Texture2D sobol_tex              = get_texture_2d(push_constant.sobol_texture);
-  Texture2D scrambling_ranking_tex = get_texture_2d(push_constant.scrambling_ranking_texture);
+  Texture2D sobol_tex              = push_constant.sobol_texture.get();
+  Texture2D scrambling_ranking_tex = push_constant.scrambling_ranking_texture.get();
 
   return vec2f32(
     sample_blue_noise(coord, i32(push_constant.num_frames), 0, sobol_tex, scrambling_ranking_tex),
@@ -49,9 +49,9 @@ vec2f32 next_sample(vec2i32 coord)
   const vec2f32 pixel_center  = vec2f32(current_coord) + vec2f32(0.5, 0.5f);
   const vec2f32 current_uv    = pixel_center / launch_size.xy;
 
-  RWTexture2D<vec4f32> output_texture = get_rw_texture_2d_vec4f32(push_constant.output_texture);
-  Texture2D normal_roughness_texture  = get_texture_2d(push_constant.normal_roughness_gbuffer);
-  Texture2D depth_texture             = get_texture_2d(push_constant.depth_gbuffer);
+  RWTexture2D<vec4f32> output_texture = push_constant.output_texture.get();
+  Texture2D normal_roughness_texture  = push_constant.normal_roughness_gbuffer.get();
+  Texture2D depth_texture             = push_constant.depth_gbuffer.get();
 
   GPUScene scene = get_scene();
 
@@ -127,7 +127,7 @@ vec3f32 evaluate_punctual_light(
 [shader("closesthit")] void rchit_main(inout Payload payload, in BuiltInTriangleIntersectionAttributes attribs)
 {
   const vec3f32 barycentrics = vec3f32(1.0f - attribs.barycentrics.x - attribs.barycentrics.y, attribs.barycentrics.x, attribs.barycentrics.y);
-  GPUScene scene             = get_buffer<GPUScene>(push_constant.gpu_scene_id, 0);
+  GPUScene scene             = push_constant.gpu_scene[0];
 
   const MeshGeometryID mesh_geometry_id = MeshGeometryID::New(InstanceID(), GeometryIndex());
 

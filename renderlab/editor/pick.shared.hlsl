@@ -1,8 +1,8 @@
-#include "soul.slangh"
+#include "scene.hlsl"
 
 struct PickPC
 {
-  soulsl::DescriptorID scene;
+  soulsl::ReadPtr<GPUScene> scene;
   f32 width;
   f32 height;
   f32 offset_x;

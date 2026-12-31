@@ -1,7 +1,7 @@
 #ifndef RENDERLAB_DDGI_SHARED_HLSL
 #define RENDERLAB_DDGI_SHARED_HLSL
 
-#include "soul.slangh"
+#include "scene.hlsl"
 
 #ifndef SOULSL_HOST_CODE
 #  include "utils/math.hlsl"
@@ -281,11 +281,11 @@ struct RayTracingPC
   DdgiVolume ddgi_volume;
   u32 frame_idx;
 
-  soulsl::DescriptorID gpu_scene_id;
-  soulsl::DescriptorID irradiance_output_texture;
-  soulsl::DescriptorID direction_depth_output_texture;
-  soulsl::DescriptorID history_irradiance_probe_texture;
-  soulsl::DescriptorID history_depth_probe_texture;
+  soulsl::ReadPtr<GPUScene> gpu_scene;
+  soulsl::RWTexture2DHandle<vec4f32> irradiance_output_texture;
+  soulsl::RWTexture2DHandle<vec4f32> direction_depth_output_texture;
+  soulsl::Texture2DHandle<vec4f32> history_irradiance_probe_texture;
+  soulsl::Texture2DHandle<vec4f32> history_depth_probe_texture;
 };
 
 #define PROBE_UPDATE_WORK_GROUP_SIZE_X PROBE_OCT_SIZE
@@ -295,14 +295,14 @@ struct ProbeUpdatePC
 {
   DdgiVolume ddgi_volume;
   u32 frame_counter;
-  soulsl::DescriptorID ray_radiance_texture;
-  soulsl::DescriptorID ray_dir_dist_texture;
-  soulsl::DescriptorID history_irradiance_probe_texture;
-  soulsl::DescriptorID history_depth_probe_texture;
+  soulsl::Texture2DHandle<vec4f32> ray_radiance_texture;
+  soulsl::Texture2DHandle<vec4f32> ray_dir_dist_texture;
+  soulsl::Texture2DHandle<vec4f32> history_irradiance_probe_texture;
+  soulsl::Texture2DHandle<vec4f32> history_depth_probe_texture;
 
   // output texture
-  soulsl::DescriptorID irradiance_probe_texture;
-  soulsl::DescriptorID depth_probe_texture;
+  soulsl::RWTexture2DHandle<vec4f32> irradiance_probe_texture;
+  soulsl::RWTexture2DHandle<vec2f32> depth_probe_texture;
 };
 
 #define PROBE_BORDER_UPDATE_WORK_GROUP_SIZE_X 8
@@ -311,8 +311,8 @@ struct ProbeUpdatePC
 
 struct ProbeBorderUpdatePC
 {
-  soulsl::DescriptorID irradiance_probe_texture;
-  soulsl::DescriptorID depth_probe_texture;
+  soulsl::RWTexture2DHandle<vec4f32> irradiance_probe_texture;
+  soulsl::RWTexture2DHandle<vec2f32> depth_probe_texture;
 };
 
 #define SAMPLE_IRRADIANCE_WORK_GROUP_SIZE_X 8
@@ -321,12 +321,12 @@ struct ProbeBorderUpdatePC
 struct SampleIrradiancePC
 {
   DdgiVolume ddgi_volume;
-  soulsl::DescriptorID gpu_scene_id;
-  soulsl::DescriptorID depth_texture;
-  soulsl::DescriptorID normal_roughness_texture;
-  soulsl::DescriptorID irradiance_probe_texture;
-  soulsl::DescriptorID depth_probe_texture;
-  soulsl::DescriptorID output_texture;
+  soulsl::ReadPtr<GPUScene> gpu_scene;
+  soulsl::Texture2DHandle<vec4f32> depth_texture;
+  soulsl::Texture2DHandle<vec4f32> normal_roughness_texture;
+  soulsl::Texture2DHandle<vec4f32> irradiance_probe_texture;
+  soulsl::Texture2DHandle<vec4f32> depth_probe_texture;
+  soulsl::RWTexture2DHandle<vec4f32> output_texture;
 };
 
 struct ProbeOverlayPC
@@ -334,9 +334,9 @@ struct ProbeOverlayPC
   DdgiVolume ddgi_volume;
   f32 probe_radius;
 
-  soulsl::DescriptorID gpu_scene_id;
-  soulsl::DescriptorID irradiance_probe_texture;
-  soulsl::DescriptorID depth_probe_texture;
+  soulsl::ReadPtr<GPUScene> gpu_scene;
+  soulsl::Texture2DHandle<vec4f32> irradiance_probe_texture;
+  soulsl::Texture2DHandle<vec4f32> depth_probe_texture;
 };
 
 struct RayOverlayPC
@@ -344,9 +344,9 @@ struct RayOverlayPC
   DdgiVolume ddgi_volume;
   u32 probe_index;
 
-  soulsl::DescriptorID gpu_scene_id;
-  soulsl::DescriptorID irradiance_texture;
-  soulsl::DescriptorID ray_dir_dist_texture;
+  soulsl::ReadPtr<GPUScene> gpu_scene;
+  soulsl::Texture2DHandle<vec4f32> irradiance_texture;
+  soulsl::Texture2DHandle<vec4f32> ray_dir_dist_texture;
 };
 
 #endif // RENDERLAB_DDGI_SHARED_HLSL

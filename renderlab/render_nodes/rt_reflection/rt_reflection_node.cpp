@@ -111,21 +111,17 @@ namespace renderlab
                                         const auto& parameter, auto& registry, auto& command_list)
     {
       RayTracePC push_constant = {
-        .gpu_scene_id =
-          gpu_system_->get_ssbo_descriptor_id(registry.get_buffer(parameter.scene_buffer)),
+        .gpu_scene = registry.get_gpu_address(parameter.scene_buffer),
         .sobol_texture =
-          gpu_system_->get_srv_descriptor_id(constant.textures[RenderConstantName::SOBOL_TEXTURE]),
-        .scrambling_ranking_texture = gpu_system_->get_srv_descriptor_id(
-          constant.textures[RenderConstantName::SCRAMBLE_TEXTURE]),
-        .depth_gbuffer =
-          gpu_system_->get_srv_descriptor_id(registry.get_texture(parameter.depth_texture)),
-        .normal_roughness_gbuffer = gpu_system_->get_srv_descriptor_id(
-          registry.get_texture(parameter.normal_roughness_texture)),
-        .output_texture =
-          gpu_system_->get_uav_descriptor_id(registry.get_texture(parameter.output_texture)),
-        .num_frames        = u32(frame_id),
-        .trace_normal_bias = trace_normal_bias,
-        .lobe_trim         = lobe_trim,
+          gpu_system_->get_srv_handle(constant.textures[RenderConstantName::SOBOL_TEXTURE]),
+        .scrambling_ranking_texture =
+          gpu_system_->get_srv_handle(constant.textures[RenderConstantName::SCRAMBLE_TEXTURE]),
+        .depth_gbuffer            = registry.get_srv_handle(parameter.depth_texture),
+        .normal_roughness_gbuffer = registry.get_srv_handle(parameter.normal_roughness_texture),
+        .output_texture           = registry.get_uav_handle(parameter.output_texture),
+        .num_frames               = u32(frame_id),
+        .trace_normal_bias        = trace_normal_bias,
+        .lobe_trim                = lobe_trim,
       };
 
       using Command = gpu::RenderCommandRayTrace;
@@ -176,10 +172,9 @@ namespace renderlab
       };
 
       InitDispatchArgsPC push_constant = {
-        .filter_dispatch_arg_buffer = gpu_system_->get_ssbo_descriptor_id(
-          registry.get_buffer(parameter.filter_dispatch_arg_buffer)),
-        .copy_dispatch_arg_buffer = gpu_system_->get_ssbo_descriptor_id(
-          registry.get_buffer(parameter.copy_dispatch_arg_buffer)),
+        .filter_dispatch_arg_buffer =
+          registry.get_gpu_address(parameter.filter_dispatch_arg_buffer),
+        .copy_dispatch_arg_buffer = registry.get_gpu_address(parameter.copy_dispatch_arg_buffer),
       };
 
       const auto pipeline_state_id = registry.get_pipeline_state(desc);
@@ -291,42 +286,36 @@ namespace renderlab
       const gpu::ComputePipelineStateDesc desc = {.program_id = temporal_accumulation_program_id_};
 
       TemporalAccumulationPC push_constant = {
-        .gpu_scene_id =
-          gpu_system_->get_ssbo_descriptor_id(registry.get_buffer(parameter.scene_buffer)),
+        .gpu_scene = registry.get_gpu_address(parameter.scene_buffer),
 
         .current_normal_roughness_gbuffer =
-          registry.get_srv_descriptor_id(parameter.current_normal_roughness_gbuffer),
+          registry.get_srv_handle(parameter.current_normal_roughness_gbuffer),
         .current_motion_curve_gbuffer =
-          registry.get_srv_descriptor_id(parameter.current_motion_curve_gbuffer),
-        .current_meshid_gbuffer = registry.get_srv_descriptor_id(parameter.current_meshid_gbuffer),
-        .current_depth_gbuffer  = registry.get_srv_descriptor_id(parameter.current_depth_gbuffer),
+          registry.get_srv_handle(parameter.current_motion_curve_gbuffer),
+        .current_meshid_gbuffer = registry.get_srv_handle(parameter.current_meshid_gbuffer),
+        .current_depth_gbuffer  = registry.get_srv_handle(parameter.current_depth_gbuffer),
 
         .prev_normal_roughness_gbuffer =
-          registry.get_srv_descriptor_id(parameter.prev_normal_roughness_gbuffer),
-        .prev_motion_curve_gbuffer =
-          registry.get_srv_descriptor_id(parameter.prev_motion_curve_gbuffer),
-        .prev_meshid_gbuffer = registry.get_srv_descriptor_id(parameter.prev_meshid_gbuffer),
-        .prev_depth_gbuffer  = registry.get_srv_descriptor_id(parameter.prev_depth_gbuffer),
+          registry.get_srv_handle(parameter.prev_normal_roughness_gbuffer),
+        .prev_motion_curve_gbuffer = registry.get_srv_handle(parameter.prev_motion_curve_gbuffer),
+        .prev_meshid_gbuffer       = registry.get_srv_handle(parameter.prev_meshid_gbuffer),
+        .prev_depth_gbuffer        = registry.get_srv_handle(parameter.prev_depth_gbuffer),
 
-        .ray_trace_result_texture =
-          registry.get_srv_descriptor_id(parameter.ray_trace_result_texture),
+        .ray_trace_result_texture = registry.get_srv_handle(parameter.ray_trace_result_texture),
 
         .output_color_variance_texture =
-          registry.get_uav_descriptor_id(parameter.output_color_variance_texture),
-        .output_moments_texture =
-          registry.get_uav_descriptor_id(parameter.output_moment_length_texture),
+          registry.get_uav_handle(parameter.output_color_variance_texture),
+        .output_moments_texture = registry.get_uav_handle(parameter.output_moment_length_texture),
 
         .prev_color_variance_texture =
-          registry.get_srv_descriptor_id(parameter.prev_color_variance_texture),
-        .prev_moments_texture =
-          registry.get_srv_descriptor_id(parameter.prev_moment_length_texture),
+          registry.get_srv_handle(parameter.prev_color_variance_texture),
+        .prev_moments_texture = registry.get_srv_handle(parameter.prev_moment_length_texture),
 
         .filter_dispatch_arg_buffer =
-          registry.get_ssbo_descriptor_id(parameter.filter_dispatch_arg_buffer),
-        .copy_dispatch_arg_buffer =
-          registry.get_ssbo_descriptor_id(parameter.copy_dispatch_arg_buffer),
-        .filter_coords_buffer = registry.get_ssbo_descriptor_id(parameter.filter_coords_buffer),
-        .copy_coords_buffer   = registry.get_ssbo_descriptor_id(parameter.copy_coords_buffer),
+          registry.get_gpu_address(parameter.filter_dispatch_arg_buffer),
+        .copy_dispatch_arg_buffer = registry.get_gpu_address(parameter.copy_dispatch_arg_buffer),
+        .filter_coords_buffer     = registry.get_gpu_address(parameter.filter_coords_buffer),
+        .copy_coords_buffer       = registry.get_gpu_address(parameter.copy_coords_buffer),
 
         .alpha         = alpha,
         .moments_alpha = moments_alpha,
@@ -408,9 +397,9 @@ namespace renderlab
         [this, filter_i](const FilterParameter& parameter, auto& registry, auto& command_list)
       {
         CopyTilePC copy_tile_pc = {
-          .input_texture      = registry.get_srv_descriptor_id(parameter.input_texture),
-          .output_texture     = registry.get_uav_descriptor_id(parameter.output_texture),
-          .copy_coords_buffer = registry.get_ssbo_descriptor_id(parameter.copy_coords_buffer),
+          .input_texture      = registry.get_srv_handle(parameter.input_texture),
+          .output_texture     = registry.get_uav_handle(parameter.output_texture),
+          .copy_coords_buffer = registry.get_gpu_address(parameter.copy_coords_buffer),
         };
 
         using Command = gpu::RenderCommandDispatchIndirect;
@@ -422,17 +411,16 @@ namespace renderlab
         });
 
         FilterTilePC filter_tile_pc = {
-          .output_texture       = registry.get_uav_descriptor_id(parameter.output_texture),
-          .filter_coords_buffer = registry.get_ssbo_descriptor_id(parameter.filter_coords_buffer),
-          .color_texture        = registry.get_srv_descriptor_id(parameter.input_texture),
-          .gbuffer_normal_roughness =
-            registry.get_srv_descriptor_id(parameter.gbuffer_normal_roughness),
-          .gbuffer_depth = registry.get_srv_descriptor_id(parameter.gbuffer_depth),
-          .radius        = radius,
-          .step_size     = (1 << filter_i),
-          .phi_color     = phi_color,
-          .phi_normal    = phi_normal,
-          .sigma_depth   = sigma_depth,
+          .output_texture           = registry.get_uav_handle(parameter.output_texture),
+          .filter_coords_buffer     = registry.get_gpu_address(parameter.filter_coords_buffer),
+          .color_texture            = registry.get_srv_handle(parameter.input_texture),
+          .gbuffer_normal_roughness = registry.get_srv_handle(parameter.gbuffer_normal_roughness),
+          .gbuffer_depth            = registry.get_srv_handle(parameter.gbuffer_depth),
+          .radius                   = radius,
+          .step_size                = (1 << filter_i),
+          .phi_color                = phi_color,
+          .phi_normal               = phi_normal,
+          .sigma_depth              = sigma_depth,
         };
 
         command_list.template push<Command>({

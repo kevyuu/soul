@@ -24,9 +24,9 @@ enum class ValueOption : u32 {
 #define WORK_GROUP_SIZE_Y 8
 
 struct RenderPipelinePC {
-  soulsl::DescriptorID input_texture;
-  soulsl::DescriptorID overlay_texture;
-  soulsl::DescriptorID output_texture;
+  soulsl::Texture2DHandle<vec4f32> input_texture;
+  soulsl::Texture2DHandle<vec4f32> overlay_texture;
+  soulsl::RWTexture2DHandle<vec4f32> output_texture;
   PostProcessOption postprocess_option;
   ValueOption value_options[4];
 };

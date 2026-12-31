@@ -17,14 +17,14 @@ struct BlueNoiseSampleGenerator : SampleGenerator
   i32 frame_index;
 
   static BlueNoiseSampleGenerator New(
-    soulsl::DescriptorID sobol_descriptor_id,
-    soulsl::DescriptorID scrambling_ranking_descriptor_id,
+    soulsl::Texture2DHandle<vec4f32> sobol_handle,
+    soulsl::Texture2DHandle<vec4f32> scrambling_ranking_handle,
     vec2i32 texel_id,
     i32 frame_index)
   {
     BlueNoiseSampleGenerator result;
-    result.sobol_texture              = get_texture_2d(sobol_descriptor_id);
-    result.scrambling_ranking_texture = get_texture_2d(scrambling_ranking_descriptor_id);
+    result.sobol_texture              = sobol_handle.get();
+    result.scrambling_ranking_texture = scrambling_ranking_handle.get();
     result.texel_id                   = texel_id % 128;
     result.frame_index                = frame_index % 256;
     return result;

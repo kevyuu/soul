@@ -153,12 +153,21 @@ namespace renderlab::gui
         flags |= INSPECT_MONO;
       }
       return {
-        {},
-        std::max(1u, d.extent.x >> mip),
-        std::max(1u, d.extent.y >> mip),
-        u32(mip),
-        u32(layer),
-        flags};
+        .width  = std::max(1u, d.extent.x >> mip),
+        .height = std::max(1u, d.extent.y >> mip),
+        .mip    = u32(mip),
+        .layer  = u32(layer),
+        .flags  = flags};
+    }
+
+    void bind_source(InspectSource& src, gpu::SampledImageHandle handle)
+    {
+      switch (src.flags & (INSPECT_UINT | INSPECT_ARRAY))
+      {
+      case INSPECT_UINT: src.uint_texture = handle; break;
+      case INSPECT_ARRAY: src.array_texture = handle; break;
+      default: src.texture = handle; break;
+      }
     }
 
     struct Views
@@ -187,11 +196,11 @@ namespace renderlab::gui
         },
         [pc, program, rows](const auto& p, auto& registry, auto& commands)
         {
-          auto push                                = pc;
-          push.a.texture_id                        = registry.get_srv_descriptor_id(p.a);
-          push.b.texture_id                        = registry.get_srv_descriptor_id(p.b);
-          push.preview                             = registry.get_uav_descriptor_id(p.preview);
-          push.readout                             = registry.get_uav_descriptor_id(p.readout);
+          auto push = pc;
+          bind_source(push.a, registry.get_srv_handle(p.a));
+          bind_source(push.b, registry.get_srv_handle(p.b));
+          push.preview                             = registry.get_uav_handle(p.preview);
+          push.readout                             = registry.get_uav_handle(p.readout);
           const gpu::ComputePipelineStateDesc desc = {.program_id = program};
           commands.template push<gpu::RenderCommandDispatch>(
             {.pipeline_state_id  = registry.get_pipeline_state(desc),

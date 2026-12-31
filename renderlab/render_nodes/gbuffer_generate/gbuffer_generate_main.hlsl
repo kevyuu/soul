@@ -27,7 +27,7 @@ VSOutput vs_main(VSInput input)
 {
   VSOutput output;
 
-  GPUScene scene = get_buffer<GPUScene>(push_constant.gpu_scene_id, 0);
+  GPUScene scene = push_constant.gpu_scene[0];
 
   MeshInstance instance = scene.get_mesh_instance(input.instance_id);
 
@@ -91,7 +91,7 @@ f32 compute_curvature(vec3f32 normal)
 [shader("pixel")] PSOutput ps_main(VSOutput input, uint primitive_id
                                    : SV_PrimitiveId)
 {
-  GPUScene scene = get_buffer<GPUScene>(push_constant.gpu_scene_id, 0);
+  GPUScene scene = push_constant.gpu_scene[0];
 
   MeshInstance instance = scene.get_mesh_instance(input.instance_id);
   MaterialInstance material_instance =

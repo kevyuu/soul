@@ -21,7 +21,7 @@ struct Payload
 
 GPUScene get_scene()
 {
-  return get_buffer<GPUScene>(push_constant.gpu_scene_id, 0);
+  return push_constant.gpu_scene[0];
 }
 
 vec2u32 generate_rng_val(vec2u32 id, u32 frame_idx);
@@ -35,9 +35,9 @@ vec2u32 generate_rng_val(vec2u32 id, u32 frame_idx);
   DdgiVolume ddgi_volume = push_constant.ddgi_volume;
 
   RWTexture2D<vec4f32> irradiance_output_texture =
-    get_rw_texture_2d_vec4f32(push_constant.irradiance_output_texture);
+    push_constant.irradiance_output_texture.get();
   RWTexture2D<vec4f32> direction_depth_output_texture =
-    get_rw_texture_2d_vec4f32(push_constant.direction_depth_output_texture);
+    push_constant.direction_depth_output_texture.get();
 
   const u32 probe_index  = launch_id.y;
   const u32 ray_id       = launch_id.x;
@@ -109,9 +109,9 @@ vec3f32 evaluate_env_map(
 vec3f32 evaluate_gi(
   vec3f32 wo, vec3f32 surface_position, MaterialInstance material_instance, SamplerState sampler)
 {
-  Texture2D depth_probe_texture = get_texture_2d(push_constant.history_depth_probe_texture);
+  Texture2D depth_probe_texture = push_constant.history_depth_probe_texture.get();
   Texture2D irradiance_probe_texture =
-    get_texture_2d(push_constant.history_irradiance_probe_texture);
+    push_constant.history_irradiance_probe_texture.get();
 
   const vec3f32 fresnel_base =
     lerp(vec3f32(0.04f, 0.04f, 0.04f), material_instance.albedo, material_instance.metallic);
@@ -141,7 +141,7 @@ vec3f32 evaluate_gi(
 [shader("closesthit")] void rchit_main(inout Payload payload, in BuiltInTriangleIntersectionAttributes attribs)
 {
   const vec3f32 barycentrics = vec3f32(1.0f - attribs.barycentrics.x - attribs.barycentrics.y, attribs.barycentrics.x, attribs.barycentrics.y);
-  GPUScene scene             = get_buffer<GPUScene>(push_constant.gpu_scene_id, 0);
+  GPUScene scene             = push_constant.gpu_scene[0];
   const DdgiVolume ddgi      = push_constant.ddgi_volume;
 
   const MeshGeometryID mesh_geometry_id = MeshGeometryID::New(InstanceID(), GeometryIndex());
