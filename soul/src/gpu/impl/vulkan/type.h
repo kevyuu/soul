@@ -324,7 +324,6 @@ namespace soul::gpu::impl
     TlasDesc desc;
     VkAccelerationStructureKHR vk_handle = VK_NULL_HANDLE;
     BufferID buffer;
-    AccelerationStructureSlot descriptor_slot;
     ResourceCacheState cache_state;
   };
 
@@ -706,7 +705,6 @@ namespace soul::gpu::impl
       Vector<TextureID> textures;
       Vector<BufferID> buffers;
       Vector<VkAccelerationStructureKHR> as_vk_handles;
-      Vector<AccelerationStructureSlot> as_descriptors;
       Vector<VkRenderPass> render_passes;
       Vector<VkFramebuffer> frame_buffers;
       Vector<VkPipeline> pipelines;

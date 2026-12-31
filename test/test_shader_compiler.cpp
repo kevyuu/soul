@@ -4,6 +4,7 @@
 
 #include "core/array.h"
 #include "core/vector.h"
+#include "gpu/constant.h"
 #include "gpu/impl/vulkan/shader_compiler.h"
 #include "gpu/sl_type.h"
 #include "handle_types.shared.hlsl"
@@ -26,7 +27,7 @@ namespace soul::gpu
     static_assert(shared_layout_v<soulsl::TlasHandle, 8, 8>);
     static_assert(shared_layout_v<soulsl::ReadPtr<FilterParams>, 8, 8>);
     static_assert(shared_layout_v<soulsl::RWPtr<f32>, 8, 8>);
-    static_assert(!std::is_constructible_v<soulsl::TlasHandle, AccelerationStructureSlot>);
+    static_assert(!std::is_constructible_v<soulsl::TlasHandle, SampledImageHandle>);
     static_assert(!std::is_constructible_v<soulsl::TlasHandle, GPUAddress>);
     static_assert(!std::is_assignable_v<soulsl::ReadPtr<u32>&, u32*>);
     static_assert(!std::is_assignable_v<soulsl::RWPtr<f32>&, soulsl::ReadPtr<f32>>);
@@ -402,7 +403,7 @@ namespace soul::gpu
         uses_address |= op == OP_CONVERT_U_TO_ACCELERATION_STRUCTURE;
         if (op == OP_DECORATE && words.size() == 4 && words[2] == DESCRIPTOR_SET)
         {
-          EXPECT_NE(words[3], 4u);
+          EXPECT_LT(words[3], BINDLESS_SET_COUNT);
         }
       });
     EXPECT_TRUE(uses_address);

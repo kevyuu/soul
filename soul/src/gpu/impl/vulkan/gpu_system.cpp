@@ -704,8 +704,7 @@ namespace soul::gpu
       VkPhysicalDeviceAccelerationStructureFeaturesKHR as_features = {
         .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_ACCELERATION_STRUCTURE_FEATURES_KHR,
         .pNext = &rt_pipeline_features,
-        .accelerationStructure                                 = VK_TRUE,
-        .descriptorBindingAccelerationStructureUpdateAfterBind = VK_TRUE,
+        .accelerationStructure = VK_TRUE,
       };
 
       VkPhysicalDeviceVulkan13Features device_1_3_features = {
@@ -1489,16 +1488,13 @@ namespace soul::gpu
     VkAccelerationStructureKHR vk_handle;
     vkCreateAccelerationStructureKHR(_db.device, &create_info, nullptr, &vk_handle);
 
-    const auto descriptor_slot = _db.descriptor_allocator.create_as_descriptor(vk_handle);
-
     const auto tlas_id = TlasID(_db.tlas_pool.create(
       Tlas{
-        .name            = std::move(name),
-        .desc            = desc,
-        .vk_handle       = vk_handle,
-        .buffer          = as_storage_buffer_id,
-        .descriptor_slot = descriptor_slot,
-        .cache_state     = ResourceCacheState(),
+        .name        = std::move(name),
+        .desc        = desc,
+        .vk_handle   = vk_handle,
+        .buffer      = as_storage_buffer_id,
+        .cache_state = ResourceCacheState(),
       }));
     return tlas_id;
   }
@@ -1508,7 +1504,6 @@ namespace soul::gpu
     auto& tlas          = tlas_ref(tlas_id);
     auto& frame_context = get_frame_context();
     frame_context.garbages.as_vk_handles.push_back(tlas.vk_handle);
-    frame_context.garbages.as_descriptors.push_back(tlas.descriptor_slot);
     destroy_buffer(tlas.buffer);
     _db.tlas_pool.destroy(tlas_id);
   }
@@ -3037,15 +3032,6 @@ namespace soul::gpu
         _db.buffer_pool.destroy(buffer_id);
       }
       garbages.buffers.clear();
-    }
-
-    {
-      SOUL_PROFILE_ZONE_WITH_NAME("Destroy as descriptors");
-      for (const auto as_descriptor_slot : garbages.as_descriptors)
-      {
-        _db.descriptor_allocator.destroy_as_descriptor(as_descriptor_slot);
-      }
-      garbages.as_descriptors.clear();
     }
 
     {
