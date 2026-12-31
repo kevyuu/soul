@@ -118,6 +118,13 @@ namespace soul::gpu
     auto get_sampler_descriptor_id(SamplerID sampler_id) const -> DescriptorID;
     auto get_as_descriptor_id(TlasID tlas_id) const -> DescriptorID;
 
+    auto get_srv_handle(TextureID texture_id, Option<SubresourceIndex> subresource_index = nilopt)
+      -> SampledImageHandle;
+    auto get_uav_handle(TextureID texture_id, Option<SubresourceIndex> subresource_index = nilopt)
+      -> StorageImageHandle;
+    auto get_sampler_handle(SamplerID sampler_id) const -> SamplerHandle;
+    auto get_tlas_handle(TlasID tlas_id) const -> TlasHandle;
+
     auto create_binary_semaphore() -> impl::BinarySemaphore;
     void destroy_binary_semaphore(impl::BinarySemaphore semaphore);
 

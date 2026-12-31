@@ -124,74 +124,74 @@ namespace soul::gpu::impl
   }
 
   auto BindlessDescriptorAllocator::create_storage_buffer_descriptor(VkBuffer buffer)
-    -> DescriptorID
+    -> StorageBufferSlot
   {
     const VkDescriptorBufferInfo buffer_info = {
       .buffer = buffer,
       .offset = 0,
       .range  = VK_WHOLE_SIZE,
     };
-    return storage_buffer_descriptor_set_.create_descriptor(device_, buffer_info);
+    return StorageBufferSlot(
+      storage_buffer_descriptor_set_.create_descriptor(device_, buffer_info));
   }
 
-  void BindlessDescriptorAllocator::destroy_storage_buffer_descriptor(DescriptorID id)
+  void BindlessDescriptorAllocator::destroy_storage_buffer_descriptor(StorageBufferSlot id)
   {
-    storage_buffer_descriptor_set_.destroy_descriptor(device_, id);
+    storage_buffer_descriptor_set_.destroy_descriptor(device_, id.id);
   }
 
   auto BindlessDescriptorAllocator::create_sampled_image_descriptor(VkImageView image_view)
-    -> DescriptorID
+    -> SampledImageHandle
   {
     const VkDescriptorImageInfo image_info = {
       .sampler     = VK_NULL_HANDLE,
       .imageView   = image_view,
       .imageLayout = VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL,
     };
-    return sampled_image_descriptor_set_.create_descriptor(device_, image_info);
+    return SampledImageHandle(sampled_image_descriptor_set_.create_descriptor(device_, image_info));
   }
 
-  void BindlessDescriptorAllocator::destroy_sampled_image_descriptor(DescriptorID id)
+  void BindlessDescriptorAllocator::destroy_sampled_image_descriptor(SampledImageHandle id)
   {
-    sampled_image_descriptor_set_.destroy_descriptor(device_, id);
+    sampled_image_descriptor_set_.destroy_descriptor(device_, id.id);
   }
 
   auto BindlessDescriptorAllocator::create_storage_image_descriptor(VkImageView image_view)
-    -> DescriptorID
+    -> StorageImageHandle
   {
     const VkDescriptorImageInfo image_info = {
       .sampler     = VK_NULL_HANDLE,
       .imageView   = image_view,
       .imageLayout = VK_IMAGE_LAYOUT_GENERAL,
     };
-    const auto descriptor_id = storage_image_descriptor_set_.create_descriptor(device_, image_info);
-    return descriptor_id;
+    return StorageImageHandle(storage_image_descriptor_set_.create_descriptor(device_, image_info));
   }
 
-  void BindlessDescriptorAllocator::destroy_storage_image_descriptor(DescriptorID id)
+  void BindlessDescriptorAllocator::destroy_storage_image_descriptor(StorageImageHandle id)
   {
-    storage_image_descriptor_set_.destroy_descriptor(device_, id);
+    storage_image_descriptor_set_.destroy_descriptor(device_, id.id);
   }
 
-  auto BindlessDescriptorAllocator::create_sampler_descriptor(VkSampler sampler) -> DescriptorID
+  auto BindlessDescriptorAllocator::create_sampler_descriptor(VkSampler sampler) -> SamplerHandle
   {
     const VkDescriptorImageInfo image_info = {.sampler = sampler};
-    return sampler_descriptor_set_.create_descriptor(device_, image_info);
+    return SamplerHandle(sampler_descriptor_set_.create_descriptor(device_, image_info));
   }
 
-  void BindlessDescriptorAllocator::destroy_sampler_descriptor(DescriptorID id)
+  void BindlessDescriptorAllocator::destroy_sampler_descriptor(SamplerHandle id)
   {
-    sampler_descriptor_set_.destroy_descriptor(device_, id);
+    sampler_descriptor_set_.destroy_descriptor(device_, id.id);
   }
 
   auto BindlessDescriptorAllocator::create_as_descriptor(VkAccelerationStructureKHR as)
-    -> DescriptorID
+    -> AccelerationStructureSlot
   {
-    return as_descriptor_set_.create_descriptor(device_, as);
+    return AccelerationStructureSlot(as_descriptor_set_.create_descriptor(device_, as));
   }
 
-  void BindlessDescriptorAllocator::destroy_as_descriptor(DescriptorID id)
+  void BindlessDescriptorAllocator::destroy_as_descriptor(AccelerationStructureSlot id)
   {
-    as_descriptor_set_.destroy_descriptor(device_, id);
+    as_descriptor_set_.destroy_descriptor(device_, id.id);
   }
 
   BindlessDescriptorSet::BindlessDescriptorSet(
@@ -250,7 +250,7 @@ namespace soul::gpu::impl
   }
 
   auto BindlessDescriptorSet::create_descriptor(
-    VkDevice device, const VkDescriptorBufferInfo& buffer_info) -> DescriptorID
+    VkDevice device, const VkDescriptorBufferInfo& buffer_info) -> u32
   {
     std::unique_lock lock(mutex_);
     auto index                                  = free_head_;
@@ -265,11 +265,11 @@ namespace soul::gpu::impl
       .pBufferInfo     = &buffer_info,
     };
     vkUpdateDescriptorSets(device, 1, &descriptor_write, 0, nullptr);
-    return DescriptorID(index);
+    return index;
   }
 
   auto BindlessDescriptorSet::create_descriptor(
-    VkDevice device, const VkDescriptorImageInfo& image_info) -> DescriptorID
+    VkDevice device, const VkDescriptorImageInfo& image_info) -> u32
   {
     std::unique_lock lock(mutex_);
     auto index                                  = free_head_;
@@ -284,11 +284,11 @@ namespace soul::gpu::impl
       .pImageInfo      = &image_info,
     };
     vkUpdateDescriptorSets(device, 1, &descriptor_write, 0, nullptr);
-    return DescriptorID(index);
+    return index;
   }
 
   auto BindlessDescriptorSet::create_descriptor(VkDevice device, VkAccelerationStructureKHR as)
-    -> DescriptorID
+    -> u32
   {
     std::unique_lock lock(mutex_);
     auto index                                                             = free_head_;
@@ -309,17 +309,17 @@ namespace soul::gpu::impl
     };
 
     vkUpdateDescriptorSets(device, 1, &descriptor_write, 0, nullptr);
-    return DescriptorID(index);
+    return index;
   }
 
-  void BindlessDescriptorSet::destroy_descriptor(VkDevice device, DescriptorID id)
+  void BindlessDescriptorSet::destroy_descriptor(VkDevice device, u32 id)
   {
-    if (id.is_null())
+    if (id == std::numeric_limits<u32>::max())
     {
       return;
     }
-    list_[id.id] = free_head_;
-    free_head_   = id.id;
+    list_[id]  = free_head_;
+    free_head_ = id;
   }
 
   BindlessDescriptorSet::~BindlessDescriptorSet()

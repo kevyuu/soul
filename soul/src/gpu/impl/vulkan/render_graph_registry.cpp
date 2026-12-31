@@ -1,6 +1,5 @@
 #include "gpu/render_graph_registry.h"
 #include "gpu/render_graph.h"
-#include "gpu/sl_type.h"
 #include "gpu/system.h"
 
 #include "gpu/impl/vulkan/render_graph_execution.h"
@@ -58,5 +57,25 @@ namespace soul::gpu
   auto RenderGraphRegistry::get_tlas_descriptor_id(gpu::TlasNodeID node_id) -> soulsl::DescriptorID
   {
     return system_->get_as_descriptor_id(get_tlas(node_id));
+  }
+
+  auto RenderGraphRegistry::get_srv_handle(gpu::TextureNodeID node_id) -> SampledImageHandle
+  {
+    return system_->get_srv_handle(get_texture(node_id));
+  }
+
+  auto RenderGraphRegistry::get_uav_handle(gpu::TextureNodeID node_id) -> StorageImageHandle
+  {
+    return system_->get_uav_handle(get_texture(node_id));
+  }
+
+  auto RenderGraphRegistry::get_gpu_address(gpu::BufferNodeID node_id) -> GPUAddress
+  {
+    return system_->get_gpu_address(get_buffer(node_id));
+  }
+
+  auto RenderGraphRegistry::get_tlas_handle(gpu::TlasNodeID node_id) -> TlasHandle
+  {
+    return system_->get_tlas_handle(get_tlas(node_id));
   }
 } // namespace soul::gpu

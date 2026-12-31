@@ -263,7 +263,7 @@ namespace soul::gpu::impl
     VkBuffer vk_handle = VK_NULL_HANDLE;
     VmaAllocation allocation{};
     ResourceCacheState cache_state;
-    DescriptorID storage_buffer_gpu_handle      = DescriptorID::null();
+    StorageBufferSlot storage_buffer_gpu_handle;
     VkMemoryPropertyFlags memory_property_flags = 0;
   };
 
@@ -272,8 +272,8 @@ namespace soul::gpu::impl
   struct TextureView
   {
     VkImageView vk_handle                 = VK_NULL_HANDLE;
-    DescriptorID storage_image_gpu_handle = DescriptorID::null();
-    DescriptorID sampled_image_gpu_handle = DescriptorID::null();
+    StorageImageHandle storage_image_gpu_handle;
+    SampledImageHandle sampled_image_gpu_handle;
   };
 
   struct Texture
@@ -324,7 +324,7 @@ namespace soul::gpu::impl
     TlasDesc desc;
     VkAccelerationStructureKHR vk_handle = VK_NULL_HANDLE;
     BufferID buffer;
-    DescriptorID descriptor_id;
+    AccelerationStructureSlot descriptor_slot;
     ResourceCacheState cache_state;
   };
 
@@ -706,7 +706,7 @@ namespace soul::gpu::impl
       Vector<TextureID> textures;
       Vector<BufferID> buffers;
       Vector<VkAccelerationStructureKHR> as_vk_handles;
-      Vector<DescriptorID> as_descriptors;
+      Vector<AccelerationStructureSlot> as_descriptors;
       Vector<VkRenderPass> render_passes;
       Vector<VkFramebuffer> frame_buffers;
       Vector<VkPipeline> pipelines;

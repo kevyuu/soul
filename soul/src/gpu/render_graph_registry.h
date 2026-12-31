@@ -50,6 +50,11 @@ namespace soul::gpu
     auto get_ssbo_descriptor_id(gpu::BufferNodeID node_id) -> soulsl::DescriptorID;
     auto get_tlas_descriptor_id(gpu::TlasNodeID node_id) -> soulsl::DescriptorID;
 
+    auto get_srv_handle(gpu::TextureNodeID node_id) -> SampledImageHandle;
+    auto get_uav_handle(gpu::TextureNodeID node_id) -> StorageImageHandle;
+    auto get_gpu_address(gpu::BufferNodeID node_id) -> GPUAddress;
+    auto get_tlas_handle(gpu::TlasNodeID node_id) -> TlasHandle;
+
   private:
     NotNull<System*> system_;
     NotNull<const impl::RenderGraphExecution*> execution_;
