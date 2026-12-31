@@ -1,5 +1,4 @@
 #include "soul.slangh"
-#include "rt_type.hlsl"
 #include "rt_basic_type.hlsl"
 
 [[vk::push_constant]]
@@ -20,7 +19,7 @@ void rgen_main()
 {
 	uint3 LaunchID = DispatchRaysIndex();
 	uint3 LaunchSize = DispatchRaysDimensions();
-	RTObjScene scene = get_buffer<RTObjScene>(push_constant.scene_descriptor_id, 0);
+	RTObjScene scene = push_constant.gpu_scene[0];
 
 	const float2 pixel_center = float2(LaunchID.xy) + float2(0.5, 0.5);
 	const float2 in_uv = pixel_center / float2(LaunchSize.xy);
@@ -37,10 +36,10 @@ void rgen_main()
 	rayDesc.TMax = 10000.0;
 
 	ColorPayload payload;
-	RaytracingAccelerationStructure rs = get_as(push_constant.as_descriptor_id);
+	RaytracingAccelerationStructure rs = push_constant.tlas.get();
 	TraceRay(rs, RAY_FLAG_FORCE_OPAQUE, 0xff, 0, 0, 0, rayDesc, payload);
 
-	RWTexture2D<vec4f32> image = get_rw_texture_2d_vec4f32(push_constant.image_descriptor_id);\
+	RWTexture2D<vec4f32> image = push_constant.output_image.get();
 	f32 gamma = 1. / 2.2;
 	float4 color = pow(float4(payload.hit_value, 0.0), float4(gamma, gamma, gamma, gamma));
 	image[int2(LaunchID.xy)] = float4(color);
@@ -49,7 +48,7 @@ void rgen_main()
 [shader("miss")]
 void rmiss_main(inout ColorPayload p)
 {
-	RTObjScene scene = get_buffer<RTObjScene>(push_constant.scene_descriptor_id, 0);
+	RTObjScene scene = push_constant.gpu_scene[0];
 	p.hit_value = scene.clear_color.xyz;
 }
 
@@ -69,22 +68,22 @@ void rchit_main(inout ColorPayload p, in BuiltInTriangleIntersectionAttributes a
 {
 	const float3 barycentrics = float3(1.0f - attribs.barycentrics.x - attribs.barycentrics.y, attribs.barycentrics.x, attribs.barycentrics.y);
 
-  RTObjScene scene = get_buffer<RTObjScene>(push_constant.scene_descriptor_id, 0);
-  RTObjDesc gpu_obj_desc = get_buffer_array<RTObjDesc>(scene.gpu_obj_buffer_descriptor_id, InstanceID());
+  RTObjScene scene = push_constant.gpu_scene[0];
+  RTObjDesc gpu_obj_desc = scene.objects[InstanceID()];
 
-  const uint3 triangle_indices = get_buffer_array<uint3>(gpu_obj_desc.index_descriptor_id, PrimitiveIndex());
+  const uint3 triangle_indices = gpu_obj_desc.triangles[PrimitiveIndex()];
 
-  const RTObjVertex v0 = get_buffer_array<RTObjVertex>(gpu_obj_desc.vertex_descriptor_id, triangle_indices.x);
-	const RTObjVertex v1 = get_buffer_array<RTObjVertex>(gpu_obj_desc.vertex_descriptor_id, triangle_indices.y);
-	const RTObjVertex v2 = get_buffer_array<RTObjVertex>(gpu_obj_desc.vertex_descriptor_id, triangle_indices.z);
+  const VertexObj v0 = gpu_obj_desc.vertices[triangle_indices.x];
+  const VertexObj v1 = gpu_obj_desc.vertices[triangle_indices.y];
+  const VertexObj v2 = gpu_obj_desc.vertices[triangle_indices.z];
 
   const float3 object_pos = v0.position * barycentrics.x + v1.position * barycentrics.y + v2.position * barycentrics.z;
 	const float3 world_pos = mul(ObjectToWorld3x4(), float4(object_pos, 1));
 	const float3 object_normal = v0.normal * barycentrics.x + v1.normal * barycentrics.y + v2.normal * barycentrics.z;
 	const float3 world_normal = mul(ObjectToWorld3x4(), float4(object_normal, 1));
 
-	int mat_index = get_buffer_array<int>(gpu_obj_desc.material_indices_descriptor_id, PrimitiveIndex());
-	WavefrontMaterial material = get_buffer_array<WavefrontMaterial>(gpu_obj_desc.material_descriptor_id, mat_index);
+	int mat_index = gpu_obj_desc.material_indices[PrimitiveIndex()];
+	WavefrontMaterial material = gpu_obj_desc.materials[mat_index];
 
 	float3 L;
 	f32 light_intensity = scene.light_intensity;
@@ -102,11 +101,11 @@ void rchit_main(inout ColorPayload p, in BuiltInTriangleIntersectionAttributes a
 		L = normalize(scene.light_position);
 	}
 	float3 diffuse = compute_diffuse(material, L, world_normal);
-	if (material.diffuse_texture_id.is_valid())
+	if (material.diffuse_texture.is_valid())
 	{
 		float2 tex_coord = v0.tex_coord * barycentrics.x + v1.tex_coord * barycentrics.y + v2.tex_coord * barycentrics.z;
-		Texture2D diffuse_texture = get_texture_2d(material.diffuse_texture_id);
-		SamplerState diffuse_sampler = get_sampler(push_constant.sampler_descriptor_id);
+		Texture2D diffuse_texture = material.diffuse_texture.get();
+		SamplerState diffuse_sampler = push_constant.sampler_handle.get();
 		diffuse = diffuse_texture.SampleLevel(diffuse_sampler, tex_coord, 0).xyz;
 	}
 
@@ -124,7 +123,7 @@ void rchit_main(inout ColorPayload p, in BuiltInTriangleIntersectionAttributes a
 		uint flags = RAY_FLAG_ACCEPT_FIRST_HIT_AND_END_SEARCH | RAY_FLAG_FORCE_OPAQUE | RAY_FLAG_SKIP_CLOSEST_HIT_SHADER;
 		ShadowPayload payload;
 		payload.is_shadowed = true;
-		RaytracingAccelerationStructure rs = get_as(push_constant.as_descriptor_id);
+		RaytracingAccelerationStructure rs = push_constant.tlas.get();
 		TraceRay(rs, flags, 0xFF, 0, 0, 1, ray_desc, payload);
 
 		if (payload.is_shadowed)

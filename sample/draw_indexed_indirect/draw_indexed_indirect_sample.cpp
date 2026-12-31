@@ -17,7 +17,6 @@
 #include "runtime/scope_allocator.h"
 
 #include "shaders/draw_indexed_indirect_type.hlsl"
-#include "shaders/raster_type.hlsl"
 #include "stb_image.h"
 
 using namespace soul;
@@ -104,13 +103,13 @@ class DrawIndexedIndirectSampleApp final : public App
     //
     // RasterSceneUploadPass
     gpu_scene_ = {
-      .instance_buffer_descriptor_id = gpu_system_->get_ssbo_descriptor_id(instance_buffer_),
-      .view                          = camera_man_.get_view_matrix(),
-      .projection                    = projection,
-      .camera_position               = camera_man_.get_position(),
-      .light_position                = light_.position,
-      .light_intensity               = light_.intensity,
-      .light_type                    = light_.type,
+      .instances       = gpu_system_->get_gpu_address(instance_buffer_),
+      .view            = camera_man_.get_view_matrix(),
+      .projection      = projection,
+      .camera_position = camera_man_.get_position(),
+      .light_position  = light_.position,
+      .light_intensity = light_.intensity,
+      .light_type      = light_.type,
     };
 
     struct RasterSceneUploadPassParameter
@@ -233,8 +232,9 @@ class DrawIndexedIndirectSampleApp final : public App
         const auto pipeline_state_id = registry.get_pipeline_state(pipeline_desc);
 
         const RasterPushConstant push_constant = {
-          .gpu_scene_id =
-            gpu_system_->get_ssbo_descriptor_id(registry.get_buffer(parameter.scene_buffer))};
+          .gpu_scene      = registry.get_gpu_address(parameter.scene_buffer),
+          .sampler_handle = gpu_system_->get_sampler_handle(sampler_id_),
+        };
 
         static constexpr gpu::IndexType INDEX_TYPE =
           sizeof(IndexObj) == 2 ? gpu::IndexType::UINT16 : gpu::IndexType::UINT32;
@@ -319,10 +319,10 @@ class DrawIndexedIndirectSampleApp final : public App
           .ior           = material.ior,
           .dissolve      = material.dissolve,
           .illum         = material.illum,
-          .diffuse_texture_id =
+          .diffuse_texture =
             material.texture_id == -1
-              ? gpu::DescriptorID::null()
-              : gpu_system_->get_srv_descriptor_id(textures_[material.texture_id].texture_id),
+              ? gpu::SampledImageHandle::null()
+              : gpu_system_->get_srv_handle(textures_[material.texture_id].texture_id),
         };
       });
 
@@ -344,14 +344,14 @@ class DrawIndexedIndirectSampleApp final : public App
       "Material Indices Buffer"_str, material_indices_buffer_desc, obj_loader.mat_indexes.data());
     gpu_system_->flush_buffer(material_indices_buffer);
 
-    instances_.push_back(RasterObjInstanceData{
-      .transform                     = transform,
-      .normal_matrix                 = math::transpose(math::inverse(transform)),
-      .material_buffer_descriptor_id = gpu_system_->get_ssbo_descriptor_id(material_buffer),
-      .material_indices_descriptor_id =
-        gpu_system_->get_ssbo_descriptor_id(material_indices_buffer),
-      .debug_color = debug_color,
-    });
+    instances_.push_back(
+      RasterObjInstanceData{
+        .transform        = transform,
+        .normal_matrix    = math::transpose(math::inverse(transform)),
+        .materials        = gpu_system_->get_gpu_address(material_buffer),
+        .material_indices = gpu_system_->get_gpu_address(material_indices_buffer),
+        .debug_color      = debug_color,
+      });
 
     u32 instance_idx = indirect_commands_.size();
     indirect_commands_.push_back(gpu::DrawIndexedIndirectCommand{

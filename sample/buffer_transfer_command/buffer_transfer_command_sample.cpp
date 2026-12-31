@@ -1,3 +1,4 @@
+#include "gpu/sl_type.h"
 #include "core/log.h"
 #include "core/type.h"
 #include "gpu/gpu.h"
@@ -287,27 +288,19 @@ class BufferTransferCommandSample final : public App
           .color_attachment_count = 1,
         };
 
-        struct PushConstant
-        {
-          gpu::DescriptorID transform_descriptor_id = gpu::DescriptorID::null();
-          u32 offset                                = 0;
-        };
-
         auto pipeline_state_id      = registry.get_pipeline_state(pipeline_desc);
-        const auto transform_buffer = registry.get_buffer(parameter.transform_buffer);
-        const auto transform_buffer_descriptor_id =
-          gpu_system_->get_ssbo_descriptor_id(transform_buffer);
+        const auto transform_address = registry.get_gpu_address(parameter.transform_buffer);
 
         const auto push_constants_count =
           transforms_q1_.size() + transforms_q2_.size() + transient_transforms_.size();
         const auto push_constant_indexes = std::views::iota(usize(0), push_constants_count);
-        auto push_constants              = Vector<PushConstant>::Transform(
+        auto push_constants              = Vector<TransformPC>::Transform(
           push_constant_indexes,
-          [=](usize push_constant_idx) -> PushConstant
+          [=](usize push_constant_idx) -> TransformPC
           {
             return {
-                           .transform_descriptor_id = transform_buffer_descriptor_id,
-                           .offset                  = soul::cast<u32>(push_constant_idx * sizeof(Transform)),
+              .transforms = transform_address,
+              .index      = soul::cast<u32>(push_constant_idx),
             };
           });
 
@@ -319,7 +312,7 @@ class BufferTransferCommandSample final : public App
             return {
               .pipeline_state_id  = pipeline_state_id,
               .push_constant_data = &push_constants[index],
-              .push_constant_size = sizeof(PushConstant),
+              .push_constant_size = sizeof(TransformPC),
               .vertex_buffer_ids  = {vertex_buffer_id_},
               .index_buffer_id    = index_buffer_id_,
               .first_index        = 0,

@@ -14,7 +14,6 @@
 #include "camera_manipulator.h"
 #include "runtime/scope_allocator.h"
 #include "shaders/rt_basic_type.hlsl"
-#include "shaders/rt_type.hlsl"
 #include "stb_image.h"
 
 using namespace soul;
@@ -259,14 +258,14 @@ class RTBasicSampleApp final : public App
     const auto view_inverse       = math::inverse(camera_man_.get_view_matrix());
 
     gpu_scene_ = {
-      .gpu_obj_buffer_descriptor_id = gpu_system_->get_ssbo_descriptor_id(gpu_obj_buffer_),
-      .camera_position              = camera_man_.get_position(),
-      .view_inverse                 = view_inverse,
-      .projection_inverse           = projection_inverse,
-      .clear_color                  = clear_color_,
-      .light_position               = light_.position,
-      .light_intensity              = light_.intensity,
-      .light_type                   = light_.type,
+      .objects            = gpu_system_->get_gpu_address(gpu_obj_buffer_),
+      .camera_position    = camera_man_.get_position(),
+      .view_inverse       = view_inverse,
+      .projection_inverse = projection_inverse,
+      .clear_color        = clear_color_,
+      .light_position     = light_.position,
+      .light_intensity    = light_.intensity,
+      .light_type         = light_.type,
     };
 
     const auto scene_upload_parameter =
@@ -328,13 +327,10 @@ class RTBasicSampleApp final : public App
           [this, viewport](const auto& parameter, auto& registry, auto& command_list)
           {
             RayTracingPushConstant push_constant = {
-              .scene_descriptor_id =
-                gpu_system_->get_ssbo_descriptor_id(registry.get_buffer(parameter.scene_buffer)),
-              .as_descriptor_id =
-                gpu_system_->get_as_descriptor_id(registry.get_tlas(parameter.tlas)),
-              .image_descriptor_id =
-                gpu_system_->get_uav_descriptor_id(registry.get_texture(parameter.target_texture)),
-              .sampler_descriptor_id = gpu_system_->get_sampler_descriptor_id(sampler_id_),
+              .gpu_scene      = registry.get_gpu_address(parameter.scene_buffer),
+              .tlas           = registry.get_tlas_handle(parameter.tlas),
+              .output_image   = registry.get_uav_handle(parameter.target_texture),
+              .sampler_handle = gpu_system_->get_sampler_handle(sampler_id_),
             };
             using Command = gpu::RenderCommandRayTrace;
             command_list.template push<Command>({
@@ -421,21 +417,22 @@ class RTBasicSampleApp final : public App
     SBOVector<WavefrontMaterial> gpu_materials;
     for (const auto& material : obj_loader.materials)
     {
-      gpu_materials.push_back(WavefrontMaterial{
-        .ambient       = material.ambient,
-        .diffuse       = material.diffuse,
-        .specular      = material.specular,
-        .transmittance = material.transmittance,
-        .emission      = material.emission,
-        .shininess     = material.shininess,
-        .ior           = material.ior,
-        .dissolve      = material.dissolve,
-        .illum         = material.illum,
-        .diffuse_texture_id =
-          material.texture_id == -1
-            ? gpu::DescriptorID()
-            : gpu_system_->get_srv_descriptor_id(textures_[material.texture_id].texture_id),
-      });
+      gpu_materials.push_back(
+        WavefrontMaterial{
+          .ambient       = material.ambient,
+          .diffuse       = material.diffuse,
+          .specular      = material.specular,
+          .transmittance = material.transmittance,
+          .emission      = material.emission,
+          .shininess     = material.shininess,
+          .ior           = material.ior,
+          .dissolve      = material.dissolve,
+          .illum         = material.illum,
+          .diffuse_texture =
+            material.texture_id == -1
+              ? gpu::SampledImageHandle()
+              : gpu_system_->get_srv_handle(textures_[material.texture_id].texture_id),
+        });
     }
 
     const gpu::BufferDesc material_buffer_desc = {
@@ -455,11 +452,10 @@ class RTBasicSampleApp final : public App
       "Material Indices Buffer"_str, material_indices_buffer_desc, obj_loader.mat_indexes.data());
 
     const RTObjDesc gpu_obj_desc = {
-      .vertex_descriptor_id   = gpu_system_->get_ssbo_descriptor_id(vertex_buffer),
-      .index_descriptor_id    = gpu_system_->get_ssbo_descriptor_id(index_buffer),
-      .material_descriptor_id = gpu_system_->get_ssbo_descriptor_id(material_buffer),
-      .material_indices_descriptor_id =
-        gpu_system_->get_ssbo_descriptor_id(material_indices_buffer),
+      .vertices         = gpu_system_->get_gpu_address(vertex_buffer),
+      .triangles        = gpu_system_->get_gpu_address(index_buffer),
+      .materials        = gpu_system_->get_gpu_address(material_buffer),
+      .material_indices = gpu_system_->get_gpu_address(material_indices_buffer),
     };
     gpu_obj_descs_.push_back(gpu_obj_desc);
 

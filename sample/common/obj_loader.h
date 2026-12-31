@@ -25,6 +25,7 @@
 #include "tiny_obj_loader.h"
 
 #include "builtins.h"
+#include "shaders/obj_vertex.shared.hlsl"
 
 // Structure holding the material
 struct MaterialObj
@@ -42,15 +43,7 @@ struct MaterialObj
   int texture_id              = -1;
 };
 
-// OBJ representation of a vertex
-// NOTE: BLAS builder depends on pos being the first member
-struct VertexObj
-{
-  soul::vec3f32 position;
-  soul::vec3f32 normal;
-  soul::vec3f32 color;
-  soul::vec2f32 tex_coord;
-};
+static_assert(offsetof(VertexObj, position) == 0);
 
 struct ShapeObj
 {

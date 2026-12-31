@@ -6,3 +6,9 @@ struct Transform {
 	mat4f32 translation;
 	mat4f32 rotation;
 };
+
+struct TransformPC
+{
+  soulsl::ReadPtr<Transform> transforms;
+  u32 index;
+};

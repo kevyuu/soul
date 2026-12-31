@@ -1,6 +1,5 @@
 #include "soul.slangh"
 #include "draw_indexed_indirect_type.hlsl"
-#include "raster_type.hlsl"
 
 [[vk::push_constant]] RasterPushConstant push_constant;
 
@@ -25,7 +24,7 @@ struct VSOutput {
 
   VSOutput output;
 
-  RasterObjScene scene = get_buffer<RasterObjScene>(push_constant.gpu_scene_id, 0);
+  RasterObjScene scene = push_constant.gpu_scene[0];
 
   RasterObjInstanceData instance_data = scene.get_instance_data(input.instance_id);
 
@@ -51,7 +50,7 @@ struct PSOutput {
 };
 
 [shader("pixel")] PSOutput ps_main(VSOutput input, uint primitive_id : SV_PrimitiveId) {
-  RasterObjScene scene = get_buffer<RasterObjScene>(push_constant.gpu_scene_id, 0);
+  RasterObjScene scene = push_constant.gpu_scene[0];
 
   RasterObjInstanceData instance_data = scene.get_instance_data(input.instance_id);
 
@@ -76,9 +75,9 @@ struct PSOutput {
   }
 
   float3 diffuse = compute_diffuse(material, L, input.world_normal);
-  if (material.diffuse_texture_id.is_valid()) {
-    Texture2D diffuse_texture = get_texture_2d(material.diffuse_texture_id);
-    SamplerState diffuse_sampler = get_sampler(push_constant.sampler_id);
+  if (material.diffuse_texture.is_valid()) {
+    Texture2D diffuse_texture = material.diffuse_texture.get();
+    SamplerState diffuse_sampler = push_constant.sampler_handle.get();
     diffuse = diffuse_texture.SampleLevel(diffuse_sampler, input.tex_coord, 0).xyz;
   }
 

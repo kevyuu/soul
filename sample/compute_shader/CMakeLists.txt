@@ -1,4 +1,5 @@
 set(SHADER_SOURCES shaders/compute_type.hlsl shaders/compute_shader_sample.hlsl)
+list(APPEND SHADER_SOURCES ../common/shaders/texture.shared.hlsl)
 
 create_shaders_target(compute_shader_sample_shaders "${SHADER_SOURCES}")
 

@@ -1,3 +1,4 @@
+#include "gpu/sl_type.h"
 #include "core/type.h"
 #include "gpu/gpu.h"
 #include "gpu/type.h"
@@ -16,6 +17,8 @@
 
 #include "camera_manipulator.h"
 #include "ktx_bundle.h"
+
+#include "shaders/texture.shared.hlsl"
 
 using namespace soul;
 
@@ -135,26 +138,18 @@ class TextureCubeSampleApp final : public App
 
         using Command = gpu::RenderCommandDrawIndex;
 
-        const struct PushConstant
-        {
-          mat4f32 projection = mat4f32();
-          mat4f32 view       = mat4f32();
-          soulsl::DescriptorID texture_descriptor_id;
-          soulsl::DescriptorID sampler_descriptor_id;
-          float align1 = 0.0f;
-          float align2 = 0.0f;
-        } push_constant = {
+        const TextureCubePC push_constant = {
           .projection = math::perspective(
             math::radians(60.0f), math::fdiv(viewport.x, viewport.y), 0.1f, 512.0f),
-          .view                  = camera_man_.get_view_matrix(),
-          .texture_descriptor_id = gpu_system_->get_srv_descriptor_id(skybox_texture_),
-          .sampler_descriptor_id = gpu_system_->get_sampler_descriptor_id(skybox_sampler_),
+          .view           = camera_man_.get_view_matrix(),
+          .texture_handle = gpu_system_->get_srv_handle(skybox_texture_),
+          .sampler_handle = gpu_system_->get_sampler_handle(skybox_sampler_),
         };
 
         command_list.template push<Command>({
           .pipeline_state_id  = pipeline_state_id,
           .push_constant_data = soul::cast<void*>(&push_constant),
-          .push_constant_size = sizeof(PushConstant),
+          .push_constant_size = sizeof(TextureCubePC),
           .vertex_buffer_ids  = {skybox_vertex_buffer_id_},
           .index_buffer_id    = skybox_index_buffer_id_,
           .first_index        = 0,

@@ -1,3 +1,4 @@
+#include "gpu/sl_type.h"
 #include "gpu/gpu.h"
 
 #include "gpu/type.h"
@@ -7,15 +8,12 @@
 #include "imgui_impl_glfw.h"
 #include "runtime/scope_allocator.h"
 
+#include "gui.shared.hlsl"
+
 using namespace soul;
 
 static constexpr auto IMGUI_SLANG = R"SLANG(
-#include "soul.slangh"
-
-struct Transform {
-    float2 scale;
-    float2 translate;
-};
+#include "gui.shared.hlsl"
 
 struct VSInput {
 	[[vk::location(0)]] float2 position: POSITION;
@@ -23,12 +21,7 @@ struct VSInput {
 	[[vk::location(2)]] uint color: COLOR;
 };
 
-struct PushConstant {
-    soulsl::DescriptorID transform_descriptor_id;
-	soulsl::DescriptorID texture_descriptor_id;
-	soulsl::DescriptorID sampler_descriptor_id;
-};
-[[vk::push_constant]] PushConstant push_constant;
+[[vk::push_constant]] GuiPC push_constant;
 
 struct VSOutput
 {
@@ -40,7 +33,7 @@ struct VSOutput
 [shader("vertex")]
 VSOutput vs_main(VSInput input)
 {
-    Transform transform = get_buffer<Transform>(push_constant.transform_descriptor_id, 0);
+    GuiTransform transform = push_constant.transforms[0];
 	VSOutput output;
 	output.position = float4((input.position * transform.scale) + transform.translate, 0.0, 1.0);
 	output.color = float4((input.color & 0xFF) / 255.0f, ((input.color >> 8) & 0xFF) / 255.0f, ((input.color >> 16) & 0xFF) / 255.0f, ((input.color >> 24) & 0xFF) / 255.0f);
@@ -57,8 +50,8 @@ struct PSOutput
 PSOutput ps_main(VSOutput input)
 {
 	PSOutput output;
-	Texture2D render_texture = get_texture_2d(push_constant.texture_descriptor_id);
-	SamplerState render_sampler = get_sampler(push_constant.sampler_descriptor_id);
+	Texture2D render_texture = push_constant.texture_handle.get();
+	SamplerState render_sampler = push_constant.sampler_handle.get();
 	output.color = render_texture.Sample(render_sampler, input.tex_coord) * input.color;
 	return output;
 }
@@ -146,14 +139,8 @@ void ImGuiRenderGraphPass::add_pass(
   const gpu::BufferNodeID index_buffer_node_id = render_graph.create_buffer(
     "ImGui Index"_str, {.size = sizeof(ImDrawIdx) * draw_data.TotalIdxCount});
 
-  struct Transform
-  {
-    float scale[2];
-    float translate[2];
-  };
-
   const gpu::BufferNodeID transform_buffer_node_id =
-    render_graph.create_buffer("ImGui Transform Buffer"_str, {.size = sizeof(Transform)});
+    render_graph.create_buffer("ImGui Transform Buffer"_str, {.size = sizeof(GuiTransform)});
 
   struct UpdatePassParameter
   {
@@ -219,7 +206,7 @@ void ImGuiRenderGraphPass::add_pass(
 
           {
             // update transform buffer
-            Transform transform = {
+            GuiTransform transform = {
               .scale = {2.0f / draw_data.DisplaySize.x, 2.0f / draw_data.DisplaySize.y},
               .translate =
                 {
@@ -227,7 +214,7 @@ void ImGuiRenderGraphPass::add_pass(
                   -1.0f - draw_data.DisplayPos.y * (2.0f / draw_data.DisplaySize.y),
                 },
             };
-            const gpu::BufferRegionCopy region = {.size = sizeof(Transform)};
+            const gpu::BufferRegionCopy region = {.size = sizeof(GuiTransform)};
             command_list.template push<Command>({
               .dst_buffer = registry.get_buffer(parameter.transform_buffer),
               .data       = &transform,
@@ -308,14 +295,7 @@ void ImGuiRenderGraphPass::add_pass(
       auto global_vtx_offset = 0;
       auto global_idx_offset = 0;
 
-      struct PushConstant
-      {
-        gpu::DescriptorID transform_descriptor_id;
-        gpu::DescriptorID texture_descriptor_id;
-        gpu::DescriptorID sampler_descriptor_id;
-      };
-
-      Vector<PushConstant> push_constants;
+      Vector<GuiPC> push_constants;
       using Command = gpu::RenderCommandDrawIndex;
       Vector<Command> commands;
 
@@ -358,11 +338,10 @@ void ImGuiRenderGraphPass::add_pass(
                   static_cast<uint32_t>(clip_rect.w - clip_rect.y)}};
 
               gpu::TextureID texture_id        = *static_cast<gpu::TextureID*>(cmd.TextureId);
-              const PushConstant push_constant = {
-                .transform_descriptor_id = gpu_system_->get_ssbo_descriptor_id(
-                  registry.get_buffer(parameter.transform_buffer)),
-                .texture_descriptor_id = gpu_system_->get_srv_descriptor_id(texture_id),
-                .sampler_descriptor_id = gpu_system_->get_sampler_descriptor_id(font_sampler_id_),
+              const GuiPC push_constant = {
+                .transforms     = registry.get_gpu_address(parameter.transform_buffer),
+                .texture_handle = gpu_system_->get_srv_handle(texture_id),
+                .sampler_handle = gpu_system_->get_sampler_handle(font_sampler_id_),
               };
               push_constants.push_back(push_constant);
 
@@ -375,7 +354,7 @@ void ImGuiRenderGraphPass::add_pass(
               const Command command = {
                 .pipeline_state_id  = registry.get_pipeline_state(pipeline_desc),
                 .push_constant_data = &push_constants.back(),
-                .push_constant_size = sizeof(PushConstant),
+                .push_constant_size = sizeof(GuiPC),
                 .vertex_buffer_ids  = {registry.get_buffer(parameter.vertex_buffer)},
                 .vertex_offsets     = {soul::cast<u16>(cmd.VtxOffset + global_vtx_offset)},
                 .index_buffer_id    = registry.get_buffer(parameter.index_buffer),

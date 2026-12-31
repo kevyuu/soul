@@ -1,23 +1,22 @@
+#include "gpu/sl_type.h"
 #include "texture_2d_pass.h"
 
 #include "gpu/gpu.h"
 #include "gpu/type.h"
 
+#include "shaders/texture.shared.hlsl"
+
 using namespace soul;
 
 static constexpr auto TEXTURE_2D_SLANG = R"SLANG(
-#include "soul.slangh"
+#include "texture.shared.hlsl"
 
 struct VSInput {
 	[[vk::location(0)]] float2 position: POSITION;
 	[[vk::location(1)]] float2 tex_coord: TEXCOORD;
 };
 
-struct PushConstant {
-	soulsl::DescriptorID texture_descriptor_id;
-	soulsl::DescriptorID sampler_descriptor_id;
-};
-[[vk::push_constant]] PushConstant push_constant;
+[[vk::push_constant]] Texture2DPC push_constant;
 
 struct VSOutput
 {
@@ -43,8 +42,8 @@ struct PSOutput
 PSOutput ps_main(VSOutput input)
 {
 	PSOutput output;
-	Texture2D test_texture = get_texture_2d(push_constant.texture_descriptor_id);
-	SamplerState test_sampler = get_sampler(push_constant.sampler_descriptor_id);
+	Texture2D test_texture = push_constant.texture_handle.get();
+	SamplerState test_sampler = push_constant.sampler_handle.get();
 	output.color = test_texture.Sample(test_sampler, input.tex_coord);
 	return output;
 }
@@ -165,22 +164,15 @@ auto Texture2DRGPass::add_pass(const Parameter& parameter, gpu::RenderGraph& ren
       };
       const auto pipeline_state_id = registry.get_pipeline_state(pipeline_desc);
 
-      struct PushConstant
-      {
-        gpu::DescriptorID texture_descriptor_id;
-        gpu::DescriptorID sampler_descriptor_id;
-      };
-
-      const PushConstant push_constant = {
-        .texture_descriptor_id =
-          gpu_system_->get_srv_descriptor_id(registry.get_texture(parameter.sampled_texture)),
-        .sampler_descriptor_id = gpu_system_->get_sampler_descriptor_id(sampler_id_),
+      const Texture2DPC push_constant = {
+        .texture_handle = registry.get_srv_handle(parameter.sampled_texture),
+        .sampler_handle = gpu_system_->get_sampler_handle(sampler_id_),
       };
 
       command_list.push(gpu::RenderCommandDrawIndex{
         .pipeline_state_id  = pipeline_state_id,
         .push_constant_data = soul::cast<void*>(&push_constant),
-        .push_constant_size = sizeof(PushConstant),
+        .push_constant_size = sizeof(Texture2DPC),
         .vertex_buffer_ids  = {vertex_buffer_id_},
         .index_buffer_id    = index_buffer_id_,
         .first_index        = 0,

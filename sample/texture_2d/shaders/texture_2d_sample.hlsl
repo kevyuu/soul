@@ -1,4 +1,4 @@
-#include "soul.slangh"
+#include "texture.shared.hlsl"
 
 struct VSInput {
 	[[vk::location(0)]] float2 position: POSITION;
@@ -6,11 +6,7 @@ struct VSInput {
 	[[vk::location(2)]] float2 tex_coord: TEXCOORD;
 };
 
-struct PushConstant {
-	soulsl::DescriptorID texture_descriptor_id;
-	soulsl::DescriptorID sampler_descriptor_id;
-};
-[[vk::push_constant]] PushConstant push_constant;
+[[vk::push_constant]] Texture2DPC push_constant;
 
 struct VSOutput
 {
@@ -38,8 +34,8 @@ struct PSOutput
 PSOutput ps_main(VSOutput input)
 {
 	PSOutput output;
-	Texture2D test_texture = get_texture_2d(push_constant.texture_descriptor_id);
-	SamplerState test_sampler = get_sampler(push_constant.sampler_descriptor_id);
+	Texture2D test_texture = push_constant.texture_handle.get();
+	SamplerState test_sampler = push_constant.sampler_handle.get();
 	output.color = test_texture.Sample(test_sampler, input.tex_coord) * float4(input.color, 1.0);
 	return output;
 }

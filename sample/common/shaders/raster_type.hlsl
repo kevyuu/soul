@@ -7,21 +7,21 @@
 struct RasterObjInstanceData {
   mat4f32 transform; // Matrix of the instance
   mat4f32 normal_matrix; // Matrix of normal orientation
-  soulsl::DescriptorID material_buffer_descriptor_id;
-  soulsl::DescriptorID material_indices_descriptor_id;
+  soulsl::ReadPtr<WavefrontMaterial> materials;
+  soulsl::ReadPtr<i32> material_indices;
   vec3f32 debug_color;
 
 #ifndef SOULSL_HOST_CODE
   WavefrontMaterial get_material_by_primitive_id(u32 primitive_id) {
-    u32 mat_id = get_buffer_array<u32>(material_indices_descriptor_id, primitive_id);
-    return get_buffer_array<WavefrontMaterial>(material_buffer_descriptor_id, mat_id);
+    i32 mat_id = material_indices[primitive_id];
+    return materials[mat_id];
   } 
 #endif // not SOUL_HOST_CODE
 };
 
 struct RasterObjScene
 {
-  soulsl::DescriptorID instance_buffer_descriptor_id;
+  soulsl::ReadPtr<RasterObjInstanceData> instances;
   mat4f32 view;
   mat4f32 projection;
   vec3f32 camera_position;
@@ -31,7 +31,7 @@ struct RasterObjScene
 
 #ifndef SOULSL_HOST_CODE
   RasterObjInstanceData get_instance_data(u32 id) {
-    return get_buffer_array<RasterObjInstanceData>(instance_buffer_descriptor_id, id);
+    return instances[id];
   }
 #endif // not SOUL_HOST_CODE
 };

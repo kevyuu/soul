@@ -1,3 +1,4 @@
+#include "gpu/sl_type.h"
 #include "core/type.h"
 #include "gpu/gpu.h"
 #include "math/math.h"
@@ -13,6 +14,8 @@
 #include <functional>
 #include <numeric>
 #include <random>
+
+#include "shaders/texture.shared.hlsl"
 
 using namespace soul;
 
@@ -360,26 +363,18 @@ class Texture3DSampleApp final : public App
         };
         const auto pipeline_state_id = registry.get_pipeline_state(pipeline_desc);
 
-        struct PushConstant
-        {
-          gpu::DescriptorID texture_descriptor_id;
-          gpu::DescriptorID sampler_descriptor_id;
-          float depth = 0.0f;
-        };
-
         depth_ = (fmod(get_elapsed_seconds(), CYCLE_DURATION) / static_cast<float>(DIMENSION.z));
 
-        const PushConstant push_constant = {
-          .texture_descriptor_id =
-            gpu_system_->get_srv_descriptor_id(registry.get_texture(parameter.noise_texture)),
-          .sampler_descriptor_id = gpu_system_->get_sampler_descriptor_id(test_sampler_id_),
-          .depth                 = depth_,
+        const Texture3DPC push_constant = {
+          .texture_handle = registry.get_srv_handle(parameter.noise_texture),
+          .sampler_handle = gpu_system_->get_sampler_handle(test_sampler_id_),
+          .depth          = depth_,
         };
 
         command_list.push(gpu::RenderCommandDrawIndex{
           .pipeline_state_id  = pipeline_state_id,
           .push_constant_data = soul::cast<void*>(&push_constant),
-          .push_constant_size = sizeof(PushConstant),
+          .push_constant_size = sizeof(Texture3DPC),
           .vertex_buffer_ids  = {vertex_buffer_id_},
           .index_buffer_id    = index_buffer_id_,
           .first_index        = 0,

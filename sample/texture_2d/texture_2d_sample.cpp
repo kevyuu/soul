@@ -1,3 +1,4 @@
+#include "gpu/sl_type.h"
 #include "core/type.h"
 #include "gpu/gpu.h"
 #include "gpu/type.h"
@@ -7,6 +8,8 @@
 #include "stb_image.h"
 
 #include <app.h>
+
+#include "shaders/texture.shared.hlsl"
 
 using namespace soul;
 
@@ -99,23 +102,17 @@ class Texture2DSampleApp final : public App
         };
         const auto pipeline_state_id = registry.get_pipeline_state(pipeline_desc);
 
-        struct PushConstant
-        {
-          gpu::DescriptorID texture_descriptor_id;
-          gpu::DescriptorID sampler_descriptor_id;
-        };
-
         using Command = gpu::RenderCommandDrawIndex;
 
-        const PushConstant push_constant = {
-          .texture_descriptor_id = gpu_system_->get_srv_descriptor_id(test_texture_id_),
-          .sampler_descriptor_id = gpu_system_->get_sampler_descriptor_id(test_sampler_id_),
+        const Texture2DPC push_constant = {
+          .texture_handle = gpu_system_->get_srv_handle(test_texture_id_),
+          .sampler_handle = gpu_system_->get_sampler_handle(test_sampler_id_),
         };
 
         command_list.template push<Command>({
           .pipeline_state_id  = pipeline_state_id,
           .push_constant_data = soul::cast<void*>(&push_constant),
-          .push_constant_size = sizeof(PushConstant),
+          .push_constant_size = sizeof(Texture2DPC),
           .vertex_buffer_ids  = {vertex_buffer_id_},
           .index_buffer_id    = index_buffer_id_,
           .first_index        = 0,
