@@ -148,6 +148,143 @@ RWTexture2D<u32> get_rw_texture_2d_u32(soulsl::DescriptorID descriptor_id) {
   return global_rw_texture_2d_u32_arr[descriptor_id.id];
 }
 
+[[vk::binding(0, 2)]] __DynamicResource<__DynamicResourceKind.General> sampled_images[];
+[[vk::binding(0, 3)]] __DynamicResource<__DynamicResourceKind.General> storage_images[];
+
+export T getDescriptorFromHandle<T : IOpaqueDescriptor>(DescriptorHandle<T> handle)
+{
+  if (T.kind != DescriptorKind.Texture)
+  {
+    return defaultGetDescriptorFromHandle(handle);
+  }
+
+  let index = ((uint2)handle).x;
+  if (T.descriptorAccess == DescriptorAccess.Read)
+  {
+    return sampled_images[NonUniformResourceIndex(index)].asOpaqueDescriptor<T>();
+  }
+  return storage_images[NonUniformResourceIndex(index)].asOpaqueDescriptor<T>();
+}
+
+namespace soulsl
+{
+  typealias ReadPtr<T> = Ptr<T, Access.Read>;
+  typealias RWPtr<T> = Ptr<T, Access.ReadWrite>;
+
+  struct TlasHandle
+  {
+    u64 address;
+
+    b8 is_null() { return address == 0; }
+    b8 is_valid() { return !is_null(); }
+
+    DescriptorHandle<RaytracingAccelerationStructure> get()
+    {
+      return DescriptorHandle<RaytracingAccelerationStructure>(uint2(u32(address), u32(address >> 32)));
+    }
+  };
+
+  struct SamplerHandle
+  {
+    u32 index;
+
+    b8 is_null() { return index == UINT_MAX; }
+    b8 is_valid() { return !is_null(); }
+    SamplerState get() { return global_sampler_arr[NonUniformResourceIndex(index)]; }
+  }
+
+  struct TextureHandle<T : IOpaqueDescriptor, let resolvable : bool = true>
+  {
+    u32 index;
+
+    b8 is_null() { return index == UINT_MAX; }
+    b8 is_valid() { return !is_null(); }
+  }
+
+  extension<T : IOpaqueDescriptor> TextureHandle<T, true>
+  {
+    DescriptorHandle<T> get()
+    {
+      return DescriptorHandle<T>(uint2(index, 0));
+    }
+  }
+
+  typealias Texture1DHandle<T : ITexelElement, let samples : int = 0, let format : int = 0> =
+    TextureHandle<Texture1D<T, samples, format>>;
+  typealias Texture1DArrayHandle<T : ITexelElement, let samples : int = 0, let format : int = 0> =
+    TextureHandle<Texture1DArray<T, samples, format>>;
+  typealias Texture2DHandle<T : ITexelElement, let samples : int = 0, let format : int = 0> =
+    TextureHandle<Texture2D<T, samples, format>>;
+  typealias Texture2DArrayHandle<T : ITexelElement, let samples : int = 0, let format : int = 0> =
+    TextureHandle<Texture2DArray<T, samples, format>>;
+  typealias Texture2DMSHandle<T : ITexelElement, let samples : int = 0, let format : int = 0> =
+    TextureHandle<Texture2DMS<T, samples, format>>;
+  typealias Texture2DMSArrayHandle<T : ITexelElement, let samples : int = 0, let format : int = 0> =
+    TextureHandle<Texture2DMSArray<T, samples, format>>;
+  typealias Texture3DHandle<T : ITexelElement, let samples : int = 0, let format : int = 0> =
+    TextureHandle<Texture3D<T, samples, format>>;
+  typealias TextureCubeHandle<T : ITexelElement, let samples : int = 0, let format : int = 0> =
+    TextureHandle<TextureCube<T, samples, format>>;
+  typealias TextureCubeArrayHandle<T : ITexelElement, let samples : int = 0, let format : int = 0> =
+    TextureHandle<TextureCubeArray<T, samples, format>>;
+  typealias DepthTexture1DHandle<let format : int = 0> =
+    TextureHandle<DepthTexture1D<format>>;
+  typealias DepthTexture1DArrayHandle<let format : int = 0> =
+    TextureHandle<DepthTexture1DArray<format>>;
+  typealias DepthTexture2DHandle<let format : int = 0> =
+    TextureHandle<DepthTexture2D<format>>;
+  typealias DepthTexture2DArrayHandle<let format : int = 0> =
+    TextureHandle<DepthTexture2DArray<format>>;
+  typealias DepthTexture2DMSHandle<let format : int = 0> =
+    TextureHandle<DepthTexture2DMS<format>>;
+  typealias DepthTexture2DMSArrayHandle<let format : int = 0> =
+    TextureHandle<DepthTexture2DMSArray<format>>;
+  typealias DepthTexture3DHandle<let format : int = 0> =
+    TextureHandle<DepthTexture3D<format>>;
+  typealias DepthTextureCubeHandle<let format : int = 0> =
+    TextureHandle<DepthTextureCube<format>>;
+  typealias DepthTextureCubeArrayHandle<let format : int = 0> =
+    TextureHandle<DepthTextureCubeArray<format>>;
+  typealias RWTexture1DHandle<T : ITexelElement, let samples : int = 0, let format : int = 0> =
+    TextureHandle<RWTexture1D<T, samples, format>>;
+  typealias RWTexture1DArrayHandle<T : ITexelElement, let samples : int = 0, let format : int = 0> =
+    TextureHandle<RWTexture1DArray<T, samples, format>>;
+  typealias RWTexture2DHandle<T : ITexelElement, let samples : int = 0, let format : int = 0> =
+    TextureHandle<RWTexture2D<T, samples, format>>;
+  typealias RWTexture2DArrayHandle<T : ITexelElement, let samples : int = 0, let format : int = 0> =
+    TextureHandle<RWTexture2DArray<T, samples, format>>;
+  typealias RWTexture2DMSHandle<T : ITexelElement, let samples : int = 0, let format : int = 0> =
+    TextureHandle<RWTexture2DMS<T, samples, format>>;
+  typealias RWTexture2DMSArrayHandle<T : ITexelElement, let samples : int = 0, let format : int = 0> =
+    TextureHandle<RWTexture2DMSArray<T, samples, format>>;
+  typealias RWTexture3DHandle<T : ITexelElement, let samples : int = 0, let format : int = 0> =
+    TextureHandle<RWTexture3D<T, samples, format>>;
+  typealias WTexture1DHandle<T : ITexelElement, let samples : int = 0, let format : int = 0> =
+    TextureHandle<WTexture1D<T, samples, format>>;
+  typealias WTexture1DArrayHandle<T : ITexelElement, let samples : int = 0, let format : int = 0> =
+    TextureHandle<WTexture1DArray<T, samples, format>>;
+  typealias WTexture2DHandle<T : ITexelElement, let samples : int = 0, let format : int = 0> =
+    TextureHandle<WTexture2D<T, samples, format>>;
+  typealias WTexture2DArrayHandle<T : ITexelElement, let samples : int = 0, let format : int = 0> =
+    TextureHandle<WTexture2DArray<T, samples, format>>;
+  typealias WTexture3DHandle<T : ITexelElement, let samples : int = 0, let format : int = 0> =
+    TextureHandle<WTexture3D<T, samples, format>>;
+  typealias RasterizerOrderedTexture1DHandle<T : ITexelElement, let samples : int = 0, let format : int = 0> =
+    TextureHandle<RasterizerOrderedTexture1D<T, samples, format>, false>;
+  typealias RasterizerOrderedTexture1DArrayHandle<T : ITexelElement, let samples : int = 0, let format : int = 0> =
+    TextureHandle<RasterizerOrderedTexture1DArray<T, samples, format>, false>;
+  typealias RasterizerOrderedTexture2DHandle<T : ITexelElement, let samples : int = 0, let format : int = 0> =
+    TextureHandle<RasterizerOrderedTexture2D<T, samples, format>, false>;
+  typealias RasterizerOrderedTexture2DArrayHandle<T : ITexelElement, let samples : int = 0, let format : int = 0> =
+    TextureHandle<RasterizerOrderedTexture2DArray<T, samples, format>, false>;
+  typealias RasterizerOrderedTexture3DHandle<T : ITexelElement, let samples : int = 0, let format : int = 0> =
+    TextureHandle<RasterizerOrderedTexture3D<T, samples, format>, false>;
+  typealias FeedbackTexture2DHandle<T : ITexelElement, let samples : int = 0, let format : int = 0> =
+    TextureHandle<FeedbackTexture2D<T, samples, format>, false>;
+  typealias FeedbackTexture2DArrayHandle<T : ITexelElement, let samples : int = 0, let format : int = 0> =
+    TextureHandle<FeedbackTexture2DArray<T, samples, format>, false>;
+}
+
 vec2u32 get_texture_dimension<T : ITexelElement>(Texture2D<T> texture) {
   u32 width;
   u32 height;
