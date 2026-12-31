@@ -36,29 +36,6 @@ namespace soul::gpu
     return system_->request_pipeline_state(desc);
   }
 
-  auto RenderGraphRegistry::get_srv_descriptor_id(gpu::TextureNodeID node_id)
-    -> soulsl::DescriptorID
-  {
-    return system_->get_srv_descriptor_id(get_texture(node_id));
-  }
-
-  auto RenderGraphRegistry::get_uav_descriptor_id(gpu::TextureNodeID node_id)
-    -> soulsl::DescriptorID
-  {
-    return system_->get_uav_descriptor_id(get_texture(node_id));
-  }
-
-  auto RenderGraphRegistry::get_ssbo_descriptor_id(gpu::BufferNodeID node_id)
-    -> soulsl::DescriptorID
-  {
-    return system_->get_ssbo_descriptor_id(get_buffer(node_id));
-  }
-
-  auto RenderGraphRegistry::get_tlas_descriptor_id(gpu::TlasNodeID node_id) -> soulsl::DescriptorID
-  {
-    return system_->get_as_descriptor_id(get_tlas(node_id));
-  }
-
   auto RenderGraphRegistry::get_srv_handle(gpu::TextureNodeID node_id) -> SampledImageHandle
   {
     return system_->get_srv_handle(get_texture(node_id));

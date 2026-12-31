@@ -9,7 +9,6 @@
 
 namespace soulsl
 {
-  using DescriptorID  = soul::gpu::DescriptorID;
   using SamplerHandle = soul::gpu::SamplerHandle;
   using TlasHandle    = soul::gpu::TlasHandle;
 

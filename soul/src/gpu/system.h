@@ -110,14 +110,6 @@ namespace soul::gpu
 
     auto request_sampler(const SamplerDesc& desc) -> SamplerID;
 
-    auto get_ssbo_descriptor_id(BufferID buffer_id) const -> DescriptorID;
-    auto get_srv_descriptor_id(
-      TextureID texture_id, Option<SubresourceIndex> subresource_index = nilopt) -> DescriptorID;
-    auto get_uav_descriptor_id(
-      TextureID texture_id, Option<SubresourceIndex> subresource_index = nilopt) -> DescriptorID;
-    auto get_sampler_descriptor_id(SamplerID sampler_id) const -> DescriptorID;
-    auto get_as_descriptor_id(TlasID tlas_id) const -> DescriptorID;
-
     auto get_srv_handle(TextureID texture_id, Option<SubresourceIndex> subresource_index = nilopt)
       -> SampledImageHandle;
     auto get_uav_handle(TextureID texture_id, Option<SubresourceIndex> subresource_index = nilopt)

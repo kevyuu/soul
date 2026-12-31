@@ -12,7 +12,6 @@
 namespace soul::gpu
 {
   using GPUAddress                = ID<struct gpu_address_tag, u64, 0>;
-  using DescriptorID              = ID<struct descriptor_id_tag, u32>;
   using StorageBufferSlot         = ID<struct storage_buffer_tag, u32>;
   using SampledImageHandle        = ID<struct sampled_image_tag, u32>;
   using StorageImageHandle        = ID<struct storage_image_tag, u32>;

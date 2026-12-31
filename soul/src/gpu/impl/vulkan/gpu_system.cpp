@@ -3295,53 +3295,6 @@ namespace soul::gpu
     return _db.swapchain.textures[get_frame_context().swapchain_index];
   }
 
-  auto System::get_ssbo_descriptor_id(BufferID buffer_id) const -> DescriptorID
-  {
-    if (buffer_id.is_null())
-    {
-      return DescriptorID::null();
-    }
-    return DescriptorID(buffer_cref(buffer_id).storage_buffer_gpu_handle.id);
-  }
-
-  auto System::get_srv_descriptor_id(
-    TextureID texture_id, Option<SubresourceIndex> subresource_index) -> DescriptorID
-  {
-    if (texture_id.is_null())
-    {
-      return DescriptorID::null();
-    }
-    return DescriptorID(get_texture_view(texture_id, subresource_index).sampled_image_gpu_handle.id);
-  }
-
-  auto System::get_uav_descriptor_id(
-    TextureID texture_id, Option<SubresourceIndex> subresource_index) -> DescriptorID
-  {
-    if (texture_id.is_null())
-    {
-      return DescriptorID::null();
-    }
-    return DescriptorID(get_texture_view(texture_id, subresource_index).storage_image_gpu_handle.id);
-  }
-
-  auto System::get_sampler_descriptor_id(SamplerID sampler_id) const -> DescriptorID
-  {
-    if (sampler_id.is_null())
-    {
-      return DescriptorID::null();
-    }
-    return DescriptorID(sampler_id.handle.id);
-  }
-
-  auto System::get_as_descriptor_id(TlasID tlas_id) const -> DescriptorID
-  {
-    if (tlas_id.is_null())
-    {
-      return DescriptorID::null();
-    }
-    return DescriptorID(tlas_cref(tlas_id).descriptor_slot.id);
-  }
-
   auto System::get_srv_handle(TextureID texture_id, Option<SubresourceIndex> subresource_index)
     -> SampledImageHandle
   {
