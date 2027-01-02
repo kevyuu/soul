@@ -31,9 +31,6 @@ namespace soul::gpu::impl
       {Option::VulkanUseEntryPointName, {.intValue0 = 1}},
       {Option::Optimization, {.intValue0 = SLANG_OPTIMIZATION_LEVEL_MAXIMAL}},
       {Option::EmitSpirvMethod, {.intValue0 = SLANG_EMIT_SPIRV_DIRECTLY}},
-      // Bindless arrays intentionally alias a binding for different resource types.
-      {Option::DisableWarning,
-       {.kind = slang::CompilerOptionValueKind::String, .stringValue0 = "39001"}},
     };
 
     auto check_slang(SlangResult result, const ComPtr<slang::IBlob>& diagnostics) -> bool
