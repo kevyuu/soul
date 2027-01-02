@@ -167,9 +167,12 @@ namespace soul::gpu
 
     constexpr u32 OP_CAPABILITY                          = 17;
     constexpr u32 OP_TYPE_IMAGE                          = 25;
+    constexpr u32 OP_TYPE_SAMPLER                        = 26;
     constexpr u32 OP_TYPE_ARRAY                          = 28;
+    constexpr u32 OP_TYPE_RUNTIME_ARRAY                  = 29;
     constexpr u32 OP_TYPE_STRUCT                         = 30;
     constexpr u32 OP_TYPE_POINTER                        = 32;
+    constexpr u32 OP_VARIABLE                            = 59;
     constexpr u32 OP_STORE                               = 62;
     constexpr u32 OP_PTR_ACCESS_CHAIN                    = 67;
     constexpr u32 OP_DECORATE                            = 71;
@@ -201,6 +204,7 @@ namespace soul::gpu
     void check_spirv_layout(const Vector<u32>& code, const Array<usize, N>& offsets)
     {
       ASSERT_GT(code.size(), 5u);
+      static_assert(N < 64);
       auto matches = Vector<u64>::WithSize(code[3]);
       bool found   = false;
       visit_spirv(
@@ -225,6 +229,68 @@ namespace soul::gpu
       EXPECT_TRUE(found) << "No matching SPIR-V layout for " << N << " members";
     }
 
+    void check_descriptor_sets(const Vector<u32>& code)
+    {
+      ASSERT_GT(code.size(), 5u);
+      const auto id_bound = code[3];
+      auto expected_sets  = Vector<u32>::FillN(id_bound, BINDLESS_SET_COUNT);
+      auto actual_sets    = Vector<u32>::FillN(id_bound, BINDLESS_SET_COUNT);
+      u32 sets            = 0;
+      u32 bindings        = 0;
+      visit_spirv(
+        code,
+        [&](u32 op, auto words)
+        {
+          if (op == OP_DECORATE && words.size() == 4)
+          {
+            if (words[2] == DESCRIPTOR_SET)
+            {
+              ASSERT_LT(words[1], id_bound);
+              ASSERT_LT(words[3], BINDLESS_SET_COUNT);
+              actual_sets[words[1]] = words[3];
+            }
+            if (words[2] == BINDING)
+            {
+              EXPECT_EQ(words[3], 0u);
+              ++bindings;
+            }
+          }
+          if (op == OP_TYPE_SAMPLER && words.size() == 2)
+          {
+            ASSERT_LT(words[1], id_bound);
+            expected_sets[words[1]] = SAMPLER_DESCRIPTOR_SET_INDEX;
+          }
+          if (op == OP_TYPE_IMAGE && words.size() >= 9)
+          {
+            ASSERT_LT(words[1], id_bound);
+            ASSERT_TRUE(words[7] == 1 || words[7] == 2);
+            expected_sets[words[1]] = words[7] == 1 ? SAMPLED_IMAGE_DESCRIPTOR_SET_INDEX
+                                                    : STORAGE_IMAGE_DESCRIPTOR_SET_INDEX;
+          }
+          if (op == OP_TYPE_RUNTIME_ARRAY || op == OP_TYPE_ARRAY || op == OP_TYPE_POINTER)
+          {
+            const auto element = op == OP_TYPE_POINTER ? 3u : 2u;
+            ASSERT_GT(words.size(), element);
+            ASSERT_LT(words[1], id_bound);
+            ASSERT_LT(words[element], id_bound);
+            expected_sets[words[1]] = expected_sets[words[element]];
+          }
+          if (op == OP_VARIABLE && words.size() >= 4)
+          {
+            ASSERT_LT(words[1], id_bound);
+            ASSERT_LT(words[2], id_bound);
+            const auto set = actual_sets[words[2]];
+            if (set != BINDLESS_SET_COUNT)
+            {
+              EXPECT_EQ(set, expected_sets[words[1]]);
+              sets |= 1u << set;
+            }
+          }
+        });
+      EXPECT_EQ(sets, 0b111u);
+      EXPECT_EQ(bindings, 3u);
+    }
+
     void check_stride(const Vector<u32>& code, u32 type, usize expected)
     {
       ASSERT_GT(code.size(), 5u);
@@ -247,7 +313,7 @@ namespace soul::gpu
         });
       EXPECT_TRUE(found) << "Missing SPIR-V stride " << expected;
     }
-  }
+  } // namespace
 
   TEST(ShaderCompiler, SharedHandlePayloads)
   {
@@ -313,8 +379,7 @@ namespace soul::gpu
     check_spirv_layout(code, PARAM_OFFSETS);
     check_stride(code, OP_TYPE_POINTER, sizeof(FilterParams));
     check_stride(code, OP_TYPE_POINTER, sizeof(f32));
-    u32 sets                = 0;
-    u32 bindings            = 0;
+    check_descriptor_sets(code);
     u32 accesses            = 0;
     bool cube               = false;
     bool sampler            = false;
@@ -327,19 +392,6 @@ namespace soul::gpu
       code,
       [&](u32 op, auto words)
       {
-        if (op == OP_DECORATE && words.size() == 4)
-        {
-          if (words[2] == DESCRIPTOR_SET)
-          {
-            ASSERT_LT(words[3], BINDLESS_SET_COUNT);
-            sets |= 1u << words[3];
-          }
-          if (words[2] == BINDING)
-          {
-            EXPECT_EQ(words[3], 0u);
-            ++bindings;
-          }
-        }
         if (op == OP_CAPABILITY && words.size() == 2)
         {
           sampled_nonuniform |= words[1] == 5307;
@@ -352,8 +404,6 @@ namespace soul::gpu
         image_write |= op == OP_IMAGE_WRITE;
         accesses += op == OP_PTR_ACCESS_CHAIN;
       });
-    EXPECT_EQ(sets, 0b111u);
-    EXPECT_EQ(bindings, 3u);
     EXPECT_EQ(accesses, 2u);
     EXPECT_TRUE(cube && sampler && sample);
     EXPECT_TRUE(store && image_write);
@@ -445,19 +495,24 @@ namespace soul::gpu
 
   TEST(ShaderCompiler, InMemorySourceIncludesResourcesExplicitly)
   {
-    const auto root   = Path::From("."_str);
+    const auto roots =
+      Array{Path::From("."_str), Path::From(SOUL_PROJECT_SOURCE_DIR "sample/common/shaders"_str)};
     const auto source = ShaderSource::From(ShaderString{String::From(R"SLANG(
 #ifdef SOULSL_INLINE
 #error Unexpected implicit resource definitions
 #endif
 #include "soul.slangh"
 #include "soul.slangh"
+#include "gui.shared.hlsl"
+#include "gui.shared.hlsl"
+#include "texture.shared.hlsl"
+#include "texture.shared.hlsl"
 [numthreads(1, 1, 1)]
 void cs_main() { let tex : soulsl::Texture2DHandle<vec4f32> = { soulsl::UINT_MAX }; }
 )SLANG"_str)});
     const ShaderEntryPoint entry{ShaderStage::COMPUTE, "cs_main"_str};
     const auto result = impl::compile_program({
-      .search_paths = u32cspan(&root, 1),
+      .search_paths = roots.cspan<u32>(),
       .sources      = u32cspan(&source, 1),
       .entry_points = u32cspan(&entry, 1),
     });
@@ -468,6 +523,9 @@ void cs_main() { let tex : soulsl::Texture2DHandle<vec4f32> = { soulsl::UINT_MAX
   TEST(ShaderCompiler, InvalidHandleConversions)
   {
     constexpr auto statements = Array{
+      "soulsl::SamplerHandle a; soulsl::TlasHandle b = a;"_str,
+      "soulsl::TlasHandle a; soulsl::SamplerHandle b = a;"_str,
+      "soulsl::ReadPtr<u32> a; soulsl::RWPtr<u32> b = a;"_str,
       "soulsl::TextureCubeHandle<f32> a; soulsl::Texture2DHandle<f32> b = a;"_str,
       "soulsl::RWTexture2DHandle<f32> a; soulsl::Texture2DHandle<f32> b = a;"_str,
       "soulsl::Texture2DHandle<u32> a; soulsl::Texture2DHandle<f32> b = a;"_str,
@@ -496,8 +554,12 @@ void cs_main() { let tex : soulsl::Texture2DHandle<vec4f32> = { soulsl::UINT_MAX
 
   TEST(ShaderCompiler, ReadPtrRejectsWrites)
   {
-    constexpr auto writes = Array{"*pc.value = 1;"_str, "pc.values[pc.index] = 1;"_str};
-    const auto root       = Path::From("."_str);
+    constexpr auto writes = Array{
+      "*pc.value = 1;"_str,
+      "pc.values[pc.index] = 1;"_str,
+      "InterlockedAdd(pc.values[pc.index], 1u);"_str,
+    };
+    const auto root = Path::From("."_str);
     const ShaderEntryPoint entry{ShaderStage::COMPUTE, "cs_main"_str};
     for (const auto write : writes)
     {

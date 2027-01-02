@@ -1,3 +1,5 @@
+#pragma once
+
 #include "soul.slangh"
 
 struct GuiTransform

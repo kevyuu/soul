@@ -8,7 +8,7 @@ namespace slang
   struct IGlobalSession;
   struct ISession;
   struct SessionDesc;
-}
+} // namespace slang
 
 namespace soul::gpu::impl
 {
