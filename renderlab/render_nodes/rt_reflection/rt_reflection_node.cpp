@@ -359,6 +359,7 @@ namespace renderlab
     {
       gpu::TextureNodeID output_texture;
       gpu::TextureNodeID input_texture;
+      gpu::TextureNodeID moments_texture;
 
       gpu::TextureNodeID gbuffer_normal_roughness;
       gpu::TextureNodeID gbuffer_linear_z;
@@ -371,6 +372,7 @@ namespace renderlab
 
     gpu::TextureNodeID atrous_input  = temporal_accumulation_output_texture_node;
     gpu::TextureNodeID atrous_output = atrous_ping_pong_texture_nodes[0];
+    gpu::TextureNodeID moments_texture = temporal_accumulation_pass.get_parameter().output_moment_length_texture;
     for (u32 filter_i = 0; filter_i < filter_iterations; filter_i++)
     {
       atrous_output = filter_i == feedback_iteration ? atrous_feedback_texture_node
@@ -380,6 +382,7 @@ namespace renderlab
       {
         parameter.input_texture  = builder.add_srv(atrous_input);
         parameter.output_texture = builder.add_uav(atrous_output);
+        parameter.moments_texture = builder.add_srv(moments_texture);
 
         parameter.gbuffer_normal_roughness =
           builder.add_srv(inputs.textures[GBUFFER_NORMAL_ROUGHNESS_INPUT]);
@@ -416,6 +419,7 @@ namespace renderlab
           .color_texture            = registry.get_srv_handle(parameter.input_texture),
           .gbuffer_normal_roughness = registry.get_srv_handle(parameter.gbuffer_normal_roughness),
           .gbuffer_linear_z         = registry.get_srv_handle(parameter.gbuffer_linear_z),
+          .moments_texture          = registry.get_srv_handle(parameter.moments_texture),
           .radius                   = radius,
           .step_size                = (1 << filter_i),
           .phi_color                = phi_color,

@@ -121,6 +121,7 @@ struct ReprojectResult
 ReprojectResult reproject(
   vec2i32 texel_coord,
   f32 depth,
+  vec3f32 camera_pos,
   mat4f32 inv_proj_view_mat,
   mat4f32 prev_inv_proj_view_mat,
   TemporalGBuffers current_gbuffers,
@@ -140,6 +141,7 @@ ReprojectResult reproject(
   let current_normal = center_normal_roughness.xyz * 2.0 - 1.0;
 
   let current_pos = world_position_from_depth(uv, depth, inv_proj_view_mat);
+  let linear_z = length(current_pos - camera_pos);
 
   // +0.5 to account for texel center offset
   let history_coord =
@@ -169,13 +171,14 @@ ReprojectResult reproject(
       world_position_from_depth(history_uv, prev_depth, prev_inv_proj_view_mat);
 
     v[sample_idx] = is_reprojection_valid(
-      history_coord,
+      loc,
       current_pos,
       history_pos,
       current_normal,
       history_normal,
       current_mesh_id,
       history_mesh_id,
+      linear_z,
       vec2i32(image_dim));
 
     valid = valid || v[sample_idx];
@@ -229,13 +232,14 @@ ReprojectResult reproject(
           world_position_from_depth(history_uv, sample_depth, prev_inv_proj_view_mat);
 
         if (is_reprojection_valid(
-              history_coord,
+              p,
               current_pos,
               history_pos,
               current_normal,
               history_normal,
               current_mesh_id,
               history_mesh_id,
+              linear_z,
               vec2i32(image_dim)))
         {
           history_output += history_output_texture.Load(vec3i32(p, 0)).r;
@@ -312,6 +316,7 @@ ReprojectResult reproject(
       let result = reproject(
         texel_coord,
         depth,
+        scene.camera_data.position,
         scene.camera_data.inv_proj_view_mat,
         scene.prev_camera_data.inv_proj_view_mat,
         current_gbuffers,

@@ -92,6 +92,7 @@ ReprojectResult reproject(
   let current_normal = center_normal_roughness.xyz * 2.0 - 1.0;
 
   let current_pos = world_position_from_depth(uv, depth, inv_proj_view_mat);
+  let linear_z = length(current_pos - camera_pos);
 
   let curvature = center_motion_curve.z;
   let history_uv = uv + current_motion;
@@ -136,6 +137,7 @@ ReprojectResult reproject(
       history_normal,
       current_mesh_id,
       history_mesh_id,
+      linear_z,
       vec2i32(image_dim));
 
     valid = valid || v[sample_idx];
@@ -199,6 +201,7 @@ ReprojectResult reproject(
               history_normal,
               current_mesh_id,
               history_mesh_id,
+              linear_z,
               vec2i32(image_dim)))
         {
           history_output += history_color_variance_texture.Load(vec3i32(p, 0)).xyz;

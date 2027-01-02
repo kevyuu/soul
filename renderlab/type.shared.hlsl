@@ -166,7 +166,7 @@ struct GPULightInstance
 struct MeshGeometryID
 {
   u32 mesh_instance_id;
-  u32 geometry_index; 
+  u32 geometry_index;
 
   static MeshGeometryID
   New(u32 mesh_instance_id, u32 geometry_index)
@@ -179,7 +179,7 @@ struct MeshGeometryID
 };
 
 struct EnvMapSettingData {
-  mat4f32 transform; 
+  mat4f32 transform;
   mat4f32 inv_transform;
   vec3f32 tint;
   f32 intensity;

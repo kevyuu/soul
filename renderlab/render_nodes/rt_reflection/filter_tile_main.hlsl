@@ -38,6 +38,7 @@ f32 compute_variance_center(vec2i32 texel_coord, Texture2D color_texture)
   let color_texture = *push_constant.color_texture.get();
   let gbuffer_normal_roughness = *push_constant.gbuffer_normal_roughness.get();
   let gbuffer_linear_z = *push_constant.gbuffer_linear_z.get();
+  let moments_texture = *push_constant.moments_texture.get();
 
   let size = vec2i32(get_texture_dimension(gbuffer_linear_z));
   let texel_coord =
@@ -59,14 +60,31 @@ f32 compute_variance_center(vec2i32 texel_coord, Texture2D color_texture)
     return;
   }
 
-  let eps_variance = 1e-10;
-  let kernel_weights : f32[3] = {1.0, 2.0 / 3.0, 1.0 / 6.0};
+  let center_moments_length = moments_texture.Load(load_coord).xyz;
+  var variance = 0.0f;
+  if (center_moments_length.z < 4)
+  {
+    variance = compute_fallback_variance(
+      texel_coord,
+      moments_texture,
+      color_texture,
+      gbuffer_normal_roughness,
+      gbuffer_linear_z,
+      center_moments_length,
+      center_color_luma,
+      center_normal,
+      center_linear_z);
+  } else
+  {
+    variance = compute_variance_center(texel_coord, color_texture);
+  }
 
-  // variance for direct and indirect, filtered using 3x3 gaussin blur
-  let variance = compute_variance_center(texel_coord, color_texture);
-  let phi_color = push_constant.phi_color * sqrt(max(0.0, eps_variance + variance));
+  let eps_variance = 1e-10;
   let phi_depth =
     push_constant.sigma_depth * max(center_linear_z.y, 1e-8f) * f32(push_constant.step_size);
+  // variance for direct and indirect, filtered using 3x3 gaussin blur
+  let phi_color = push_constant.phi_color * sqrt(max(0.0, eps_variance + variance));
+  let kernel_weights : f32[3] = {1.0, 2.0 / 3.0, 1.0 / 6.0};
 
   // explicitly store/accumulate center pixel with weight 1 to prevent issues
   // with the edge-stopping functions

@@ -78,6 +78,7 @@ struct FilterTilePC
   soulsl::Texture2DHandle<vec4f32> color_texture;
   soulsl::Texture2DHandle<vec4f32> gbuffer_normal_roughness;
   soulsl::Texture2DHandle<vec4f32> gbuffer_linear_z;
+  soulsl::Texture2DHandle<vec4f32> moments_texture;
 
   i32 radius;
   i32 step_size;

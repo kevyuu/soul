@@ -37,4 +37,5 @@ f32 compute_edge_stopping_weight(
   return exp(0.0 - max(wL, 0.0) - max(wZ, 0.0)) * wNormal;
 }
 
+
 #endif // SOULSL_EDGE_STOPPING_HLSL

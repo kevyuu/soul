@@ -4,17 +4,17 @@
 #include "soul.slangh"
 
 #define NORMAL_DISTANCE 0.1f
-#define PLANE_DISTANCE  5.0f
+#define PLANE_DISTANCE  0.01f
 
 #include "utils/math.hlsl"
 
 b8 plane_distance_disocclusion_check(
-  vec3f32 current_pos, vec3f32 history_pos, vec3f32 current_normal)
+  vec3f32 current_pos, vec3f32 history_pos, vec3f32 current_normal, f32 linear_z)
 {
   let to_current = current_pos - history_pos;
   let dist_to_plane = abs(dot(to_current, current_normal));
 
-  return dist_to_plane > PLANE_DISTANCE;
+  return dist_to_plane > PLANE_DISTANCE * max(linear_z, 1e-4f);
 }
 
 b8 out_of_frame_disocclusion_check(vec2i32 coord, vec2i32 image_dim)
@@ -53,6 +53,7 @@ b8 is_reprojection_valid(
   vec3f32 history_normal,
   f32 current_mesh_id,
   f32 history_mesh_id,
+  f32 linear_z,
   vec2i32 image_dim)
 {
   if (out_of_frame_disocclusion_check(coord, image_dim))
@@ -65,7 +66,7 @@ b8 is_reprojection_valid(
     return false;
   }
 
-  if (plane_distance_disocclusion_check(current_pos, history_pos, current_normal))
+  if (plane_distance_disocclusion_check(current_pos, history_pos, current_normal, linear_z))
   {
     return false;
   }
