@@ -11,9 +11,7 @@ namespace soul::gpu::impl
 {
 
   BindlessDescriptorAllocator::BindlessDescriptorAllocator(memory::Allocator* allocator)
-      : storage_buffer_descriptor_set_(
-          STORAGE_BUFFER_DESCRIPTOR_COUNT, VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, allocator),
-        sampler_descriptor_set_(SAMPLER_DESCRIPTOR_COUNT, VK_DESCRIPTOR_TYPE_SAMPLER, allocator),
+      : sampler_descriptor_set_(SAMPLER_DESCRIPTOR_COUNT, VK_DESCRIPTOR_TYPE_SAMPLER, allocator),
         sampled_image_descriptor_set_(
           SAMPLED_IMAGE_DESCRIPTOR_COUNT, VK_DESCRIPTOR_TYPE_SAMPLED_IMAGE, allocator),
         storage_image_descriptor_set_(
@@ -35,10 +33,7 @@ namespace soul::gpu::impl
     vkDestroyPipelineLayout(device_, pipeline_layout_, nullptr);
     vkDestroyDescriptorPool(device_, descriptor_pool_, nullptr);
     for (auto* set :
-         {&storage_buffer_descriptor_set_,
-          &sampler_descriptor_set_,
-          &sampled_image_descriptor_set_,
-          &storage_image_descriptor_set_})
+         {&sampler_descriptor_set_, &sampled_image_descriptor_set_, &storage_image_descriptor_set_})
     {
       vkDestroyDescriptorSetLayout(device_, set->get_descriptor_set_layout(), nullptr);
     }
@@ -50,10 +45,6 @@ namespace soul::gpu::impl
     device_ = device;
 
     const VkDescriptorPoolSize pool_sizes[] = {
-      {
-        .type            = VK_DESCRIPTOR_TYPE_STORAGE_BUFFER,
-        .descriptorCount = STORAGE_BUFFER_DESCRIPTOR_COUNT,
-      },
       {
         .type            = VK_DESCRIPTOR_TYPE_SAMPLER,
         .descriptorCount = SAMPLER_DESCRIPTOR_COUNT,
@@ -80,14 +71,11 @@ namespace soul::gpu::impl
       vkCreateDescriptorPool(device, &pool_info, nullptr, &descriptor_pool_),
       "Fail to create descriptor pool");
 
-    storage_buffer_descriptor_set_.init(device, descriptor_pool_);
     sampler_descriptor_set_.init(device, descriptor_pool_);
     sampled_image_descriptor_set_.init(device, descriptor_pool_);
     storage_image_descriptor_set_.init(device, descriptor_pool_);
 
     VkDescriptorSetLayout descriptor_set_layouts[BINDLESS_SET_COUNT] = {};
-    descriptor_set_layouts[STORAGE_BUFFER_DESCRIPTOR_SET_INDEX] =
-      storage_buffer_descriptor_set_.get_descriptor_set_layout();
     descriptor_set_layouts[SAMPLER_DESCRIPTOR_SET_INDEX] =
       sampler_descriptor_set_.get_descriptor_set_layout();
     descriptor_set_layouts[SAMPLED_IMAGE_DESCRIPTOR_SET_INDEX] =
@@ -112,23 +100,6 @@ namespace soul::gpu::impl
     SOUL_VK_CHECK(
       vkCreatePipelineLayout(device, &pipeline_layout_info, nullptr, &pipeline_layout_),
       "Fail to create pipeline layout");
-  }
-
-  auto BindlessDescriptorAllocator::create_storage_buffer_descriptor(VkBuffer buffer)
-    -> StorageBufferSlot
-  {
-    const VkDescriptorBufferInfo buffer_info = {
-      .buffer = buffer,
-      .offset = 0,
-      .range  = VK_WHOLE_SIZE,
-    };
-    return StorageBufferSlot(
-      storage_buffer_descriptor_set_.create_descriptor(device_, buffer_info));
-  }
-
-  void BindlessDescriptorAllocator::destroy_storage_buffer_descriptor(StorageBufferSlot id)
-  {
-    storage_buffer_descriptor_set_.destroy_descriptor(device_, id.id);
   }
 
   auto BindlessDescriptorAllocator::create_sampled_image_descriptor(VkImageView image_view)
@@ -227,25 +198,6 @@ namespace soul::gpu::impl
     SOUL_VK_CHECK(
       vkAllocateDescriptorSets(device, &allocate_info, &descriptor_set_),
       "Fail to allocate descriptor sets");
-  }
-
-  auto BindlessDescriptorSet::create_descriptor(
-    VkDevice device, const VkDescriptorBufferInfo& buffer_info) -> u32
-  {
-    std::unique_lock lock(mutex_);
-    auto index                                  = free_head_;
-    free_head_                                  = list_[free_head_];
-    const VkWriteDescriptorSet descriptor_write = {
-      .sType           = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET,
-      .dstSet          = descriptor_set_,
-      .dstBinding      = 0,
-      .dstArrayElement = index,
-      .descriptorCount = 1,
-      .descriptorType  = descriptor_type_,
-      .pBufferInfo     = &buffer_info,
-    };
-    vkUpdateDescriptorSets(device, 1, &descriptor_write, 0, nullptr);
-    return index;
   }
 
   auto BindlessDescriptorSet::create_descriptor(

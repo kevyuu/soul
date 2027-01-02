@@ -49,9 +49,9 @@ typedef matrix <float, 2, 2> mat2f32;
 typedef matrix <float, 3, 3> mat3f32;
 typedef matrix <float, 4, 4> mat4f32;
 
-[[vk::binding(0, 1)]] SamplerState global_sampler_arr[];
-[[vk::binding(0, 2)]] __DynamicResource<__DynamicResourceKind.General> sampled_images[];
-[[vk::binding(0, 3)]] __DynamicResource<__DynamicResourceKind.General> storage_images[];
+[[vk::binding(0, 0)]] SamplerState global_sampler_arr[];
+[[vk::binding(0, 1)]] __DynamicResource<__DynamicResourceKind.General> sampled_images[];
+[[vk::binding(0, 2)]] __DynamicResource<__DynamicResourceKind.General> storage_images[];
 
 export T getDescriptorFromHandle<T : IOpaqueDescriptor>(DescriptorHandle<T> handle)
 {

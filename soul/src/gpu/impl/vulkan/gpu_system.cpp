@@ -722,7 +722,6 @@ namespace soul::gpu
         .shaderStorageImageArrayNonUniformIndexing     = VK_TRUE,
         .descriptorBindingSampledImageUpdateAfterBind  = VK_TRUE,
         .descriptorBindingStorageImageUpdateAfterBind  = VK_TRUE,
-        .descriptorBindingStorageBufferUpdateAfterBind = VK_TRUE,
         .descriptorBindingUpdateUnusedWhilePending     = VK_TRUE,
         .descriptorBindingPartiallyBound               = VK_TRUE,
         .descriptorBindingVariableDescriptorCount      = VK_TRUE,
@@ -1638,11 +1637,6 @@ namespace soul::gpu
     }));
     Buffer& buffer       = buffer_ref(buffer_id);
 
-    if (buffer.desc.usage_flags.test(BufferUsage::STORAGE))
-    {
-      buffer.storage_buffer_gpu_handle =
-        _db.descriptor_allocator.create_storage_buffer_descriptor(buffer.vk_handle);
-    }
     vmaGetAllocationMemoryProperties(
       _db.gpu_allocator, buffer.allocation, &buffer.memory_property_flags);
 
@@ -1737,12 +1731,6 @@ namespace soul::gpu
       vmaInvalidateAllocation(_db.gpu_allocator, buffer.allocation, 0, size), "Invalidate readback");
     std::memcpy(dst, mapped, size);
     vmaUnmapMemory(_db.gpu_allocator, buffer.allocation);
-  }
-
-  auto System::destroy_buffer_descriptor(BufferID buffer_id) -> void
-  {
-    _db.descriptor_allocator.destroy_storage_buffer_descriptor(
-      buffer_ref(buffer_id).storage_buffer_gpu_handle);
   }
 
   auto System::destroy_buffer(BufferID id) -> void
@@ -3026,7 +3014,6 @@ namespace soul::gpu
       SOUL_PROFILE_ZONE_WITH_NAME("Destroy buffers");
       for (const BufferID buffer_id : garbages.buffers)
       {
-        destroy_buffer_descriptor(buffer_id);
         const auto& buffer = buffer_ref(buffer_id);
         vmaDestroyBuffer(_db.gpu_allocator, buffer.vk_handle, buffer.allocation);
         _db.buffer_pool.destroy(buffer_id);

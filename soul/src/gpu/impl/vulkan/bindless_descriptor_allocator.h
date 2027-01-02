@@ -35,7 +35,6 @@ namespace soul::gpu::impl
     auto operator=(const BindlessDescriptorSet&) -> BindlessDescriptorSet& = delete;
     auto operator=(BindlessDescriptorSet&&) -> BindlessDescriptorSet&      = delete;
     auto init(VkDevice device, VkDescriptorPool descriptor_pool) -> void;
-    auto create_descriptor(VkDevice device, const VkDescriptorBufferInfo& buffer_info) -> u32;
     auto create_descriptor(VkDevice device, const VkDescriptorImageInfo& image_info) -> u32;
     auto destroy_descriptor(VkDevice device, u32 id) -> void;
 
@@ -83,10 +82,6 @@ namespace soul::gpu::impl
 
     auto init(VkDevice device) -> void;
 
-    auto create_storage_buffer_descriptor(VkBuffer buffer) -> StorageBufferSlot;
-
-    auto destroy_storage_buffer_descriptor(StorageBufferSlot id) -> void;
-
     auto create_sampled_image_descriptor(VkImageView image_view) -> SampledImageHandle;
 
     auto destroy_sampled_image_descriptor(SampledImageHandle id) -> void;
@@ -107,7 +102,6 @@ namespace soul::gpu::impl
     auto get_bindless_descriptor_sets() const -> BindlessDescriptorSets
     {
       return {{
-        storage_buffer_descriptor_set_.get_descriptor_set(),
         sampler_descriptor_set_.get_descriptor_set(),
         sampled_image_descriptor_set_.get_descriptor_set(),
         storage_image_descriptor_set_.get_descriptor_set(),
@@ -115,13 +109,11 @@ namespace soul::gpu::impl
     }
 
   private:
-    static constexpr u32 STORAGE_BUFFER_DESCRIPTOR_COUNT = 512u * 1024;
-    static constexpr u32 SAMPLER_DESCRIPTOR_COUNT        = 4u * 1024;
-    static constexpr u32 SAMPLED_IMAGE_DESCRIPTOR_COUNT  = 512u * 1024;
-    static constexpr u32 STORAGE_IMAGE_DESCRIPTOR_COUNT  = 512u * 1024;
+    static constexpr u32 SAMPLER_DESCRIPTOR_COUNT       = 4u * 1024;
+    static constexpr u32 SAMPLED_IMAGE_DESCRIPTOR_COUNT = 512u * 1024;
+    static constexpr u32 STORAGE_IMAGE_DESCRIPTOR_COUNT = 512u * 1024;
 
     VkDescriptorPool descriptor_pool_ = VK_NULL_HANDLE;
-    BindlessDescriptorSet storage_buffer_descriptor_set_;
     BindlessDescriptorSet sampler_descriptor_set_;
     BindlessDescriptorSet sampled_image_descriptor_set_;
     BindlessDescriptorSet storage_image_descriptor_set_;

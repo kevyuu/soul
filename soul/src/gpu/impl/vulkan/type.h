@@ -263,7 +263,6 @@ namespace soul::gpu::impl
     VkBuffer vk_handle = VK_NULL_HANDLE;
     VmaAllocation allocation{};
     ResourceCacheState cache_state;
-    StorageBufferSlot storage_buffer_gpu_handle;
     VkMemoryPropertyFlags memory_property_flags = 0;
   };
 

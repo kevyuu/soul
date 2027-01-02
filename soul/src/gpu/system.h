@@ -44,7 +44,6 @@ namespace soul::gpu
     auto create_transient_buffer(String&& name, const BufferDesc& desc) -> BufferID;
     void flush_buffer(BufferID buffer_id);
     void read_buffer(BufferID buffer_id, void* dst, usize size) const;
-    void destroy_buffer_descriptor(BufferID buffer_id);
     void destroy_buffer(BufferID buffer_id);
     auto buffer_ref(BufferID buffer_id) -> impl::Buffer&;
     auto buffer_cref(BufferID buffer_id) const -> const impl::Buffer&;

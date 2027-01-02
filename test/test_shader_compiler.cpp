@@ -331,7 +331,7 @@ namespace soul::gpu
         {
           if (words[2] == DESCRIPTOR_SET)
           {
-            ASSERT_LE(words[3], 3u);
+            ASSERT_LT(words[3], BINDLESS_SET_COUNT);
             sets |= 1u << words[3];
           }
           if (words[2] == BINDING)
@@ -352,7 +352,7 @@ namespace soul::gpu
         image_write |= op == OP_IMAGE_WRITE;
         accesses += op == OP_PTR_ACCESS_CHAIN;
       });
-    EXPECT_EQ(sets, 0b1110u);
+    EXPECT_EQ(sets, 0b111u);
     EXPECT_EQ(bindings, 3u);
     EXPECT_EQ(accesses, 2u);
     EXPECT_TRUE(cube && sampler && sample);
