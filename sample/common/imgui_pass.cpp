@@ -1,10 +1,10 @@
-#include "gpu/sl_type.h"
 #include "gpu/gpu.h"
 
 #include "gpu/type.h"
 #include "imgui_pass.h"
 
 #include "gpu/render_graph.h"
+#include "gpu/sl_type.h"
 #include "imgui_impl_glfw.h"
 #include "runtime/scope_allocator.h"
 

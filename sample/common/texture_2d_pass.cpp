@@ -1,7 +1,7 @@
-#include "gpu/sl_type.h"
 #include "texture_2d_pass.h"
 
 #include "gpu/gpu.h"
+#include "gpu/sl_type.h"
 #include "gpu/type.h"
 
 #include "shaders/texture.shared.hlsl"

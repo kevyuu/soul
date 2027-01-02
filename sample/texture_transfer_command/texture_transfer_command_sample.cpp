@@ -1,6 +1,6 @@
-#include "gpu/sl_type.h"
 #include "core/type.h"
 #include "gpu/gpu.h"
+#include "gpu/sl_type.h"
 #include "gpu/type.h"
 #include "math/math.h"
 

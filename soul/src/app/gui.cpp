@@ -1,4 +1,3 @@
-#include "gpu/sl_type.h"
 #include "app/impl/codicon_symbol.embed.h"
 #include "core/type.h"
 #include <imgui/imgui.h>
@@ -23,6 +22,7 @@
 
 #include "gpu/gpu.h"
 #include "gpu/render_graph.h"
+#include "gpu/sl_type.h"
 
 #include "math/matrix.h"
 #include "runtime/scope_allocator.h"

@@ -1,6 +1,6 @@
-#include "gpu/sl_type.h"
 #include "core/type.h"
 #include "gpu/gpu.h"
+#include "gpu/sl_type.h"
 #include "math/math.h"
 
 #include "runtime/scope_allocator.h"
