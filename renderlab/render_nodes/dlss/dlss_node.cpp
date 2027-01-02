@@ -107,7 +107,8 @@ namespace renderlab
           return;
         }
 
-        DlssPC pc = {registry.get_srv_handle(p.color), registry.get_uav_handle(p.output)};
+        DlssFallbackPC pc = {registry.get_srv_handle(p.color), registry.get_uav_handle(p.output)};
+        static_assert(sizeof(pc) == 8);
         const gpu::ComputePipelineStateDesc desc = {.program_id = fallback_program_};
         commands.template push<gpu::RenderCommandDispatch>({
           .pipeline_state_id  = registry.get_pipeline_state(desc),
