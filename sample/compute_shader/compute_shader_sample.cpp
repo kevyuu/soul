@@ -54,10 +54,9 @@ class ComputeShaderSampleApp final : public App
         const std::chrono::duration<double> elapsed_seconds = end - start_;
         const auto elapsed_seconds_float  = static_cast<float>(elapsed_seconds.count());
         ComputePushConstant push_constant = {
-          .output_uav_gpu_handle =
-            gpu_system_->get_uav_descriptor_id(registry.get_texture(parameter.target_texture)),
-          .dimension = viewport,
-          .t         = elapsed_seconds_float,
+          .output_image = registry.get_uav_handle(parameter.target_texture),
+          .dimension    = viewport,
+          .t            = elapsed_seconds_float,
         };
 
         const auto pipeline_state_id = registry.get_pipeline_state(desc);

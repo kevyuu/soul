@@ -4,7 +4,7 @@
 
 [[vk::push_constant]] ProbeBorderUpdatePC push_constant;
 
-static const vec4i32 probe_border_offsets[68] = {
+static let probe_border_offsets : vec4i32[68] = {
   vec4i32(16, 1, 1, 0),   vec4i32(15, 1, 2, 0),   vec4i32(14, 1, 3, 0),   vec4i32(13, 1, 4, 0),
   vec4i32(12, 1, 5, 0),   vec4i32(11, 1, 6, 0),   vec4i32(10, 1, 7, 0),   vec4i32(9, 1, 8, 0),
   vec4i32(8, 1, 9, 0),    vec4i32(7, 1, 10, 0),   vec4i32(6, 1, 11, 0),   vec4i32(5, 1, 12, 0),
@@ -27,26 +27,24 @@ void copy_texel(
   vec2i32 probe_base_coord,
   u32 border_index,
   RWTexture2D<vec4f32> irradiance_probe_texture,
-  RWTexture2D<vec4f32> depth_probe_texture)
+  RWTexture2D<vec2f32> depth_probe_texture)
 {
-  const vec2i32 src_coord = probe_base_coord + probe_border_offsets[border_index].xy;
-  const vec2i32 dst_coord = probe_base_coord + probe_border_offsets[border_index].zw;
+  let offset = probe_border_offsets[border_index];
+  let src_coord = probe_base_coord + offset.xy;
+  let dst_coord = probe_base_coord + offset.zw;
 
   irradiance_probe_texture[dst_coord] = irradiance_probe_texture[src_coord];
-  depth_probe_texture[dst_coord]   = depth_probe_texture[src_coord];
+  depth_probe_texture[dst_coord]      = depth_probe_texture[src_coord];
 }
 
 [numthreads(PROBE_BORDER_UPDATE_WORK_GROUP_SIZE_X, PROBE_BORDER_UPDATE_WORK_GROUP_SIZE_Y, 1)] //
   void
   cs_main(ComputeSV sv)
 {
-  const vec2i32 probe_base_coord =
-    (vec2i32(sv.group_id.xy) * PROBE_OCT_SIZE_WITH_BORDER) + vec2i32(1, 1);
+  let probe_base_coord = (vec2i32(sv.group_id.xy) * PROBE_OCT_SIZE_WITH_BORDER) + vec2i32(1, 1);
 
-  RWTexture2D<vec4f32> irradiance_probe_texture =
-    get_rw_texture_2d_vec4f32(push_constant.irradiance_probe_texture);
-  RWTexture2D<vec4f32> depth_probe_texture =
-    get_rw_texture_2d_vec4f32(push_constant.depth_probe_texture);
+  let irradiance_probe_texture = *push_constant.irradiance_probe_texture.get();
+  let depth_probe_texture = *push_constant.depth_probe_texture.get();
 
   copy_texel(probe_base_coord, sv.local_index, irradiance_probe_texture, depth_probe_texture);
 

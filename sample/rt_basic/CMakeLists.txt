@@ -1,8 +1,10 @@
 set(SHADER_SOURCES
+    ../common/shaders/obj_vertex.shared.hlsl
     ../common/shaders/rt_type.hlsl
     ../common/shaders/wavefront_material.hlsl
     shaders/rt_basic_type.hlsl
     shaders/rt_basic_sample.hlsl)
+list(APPEND SHADER_SOURCES ../common/shaders/texture.shared.hlsl)
 
 create_shaders_target(rt_basic_shaders "${SHADER_SOURCES}")
 

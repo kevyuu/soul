@@ -28,6 +28,8 @@ find_package(slang ${SLANG_VERSION} EXACT CONFIG REQUIRED
 function(executable_add_slang_dependencies target_name)
   configure_file("${PROJECT_SOURCE_DIR}/soul/shaders/soul.slangh"
                  "${CMAKE_CURRENT_BINARY_DIR}/shaders/soul.slangh" COPYONLY)
+  configure_file("${PROJECT_SOURCE_DIR}/soul/shaders/gui.shared.hlsl"
+                 "${CMAKE_CURRENT_BINARY_DIR}/shaders/gui.shared.hlsl" COPYONLY)
   if(WIN32)
     add_custom_command(
       TARGET ${target_name} POST_BUILD

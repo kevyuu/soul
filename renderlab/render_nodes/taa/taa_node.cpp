@@ -70,12 +70,12 @@ namespace renderlab
         const gpu::ComputePipelineStateDesc desc = {.program_id = program_id_};
 
         TaaPC push_constant = {
-          .gpu_scene_buffer      = registry.get_ssbo_descriptor_id(parameter.scene_buffer),
-          .current_color_texture = registry.get_srv_descriptor_id(parameter.current_color_texture),
-          .history_color_texture = registry.get_srv_descriptor_id(parameter.history_color_texture),
-          .motion_curve_gbuffer  = registry.get_srv_descriptor_id(parameter.motion_curve_gbuffer),
-          .depth_gbuffer         = registry.get_srv_descriptor_id(parameter.depth_gbuffer),
-          .output_texture        = registry.get_uav_descriptor_id(parameter.output_texture),
+          .gpu_scene             = registry.get_gpu_address(parameter.scene_buffer),
+          .current_color_texture = registry.get_srv_handle(parameter.current_color_texture),
+          .history_color_texture = registry.get_srv_handle(parameter.history_color_texture),
+          .motion_curve_gbuffer  = registry.get_srv_handle(parameter.motion_curve_gbuffer),
+          .depth_gbuffer         = registry.get_srv_handle(parameter.depth_gbuffer),
+          .output_texture        = registry.get_uav_handle(parameter.output_texture),
           .sharpness             = sharpness_,
           .feedback_min          = feedback_min_,
           .feedback_max          = math::clamp(feedback_max_, feedback_min_, 1.0f),

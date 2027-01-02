@@ -44,7 +44,6 @@ namespace soul::gpu
     auto create_transient_buffer(String&& name, const BufferDesc& desc) -> BufferID;
     void flush_buffer(BufferID buffer_id);
     void read_buffer(BufferID buffer_id, void* dst, usize size) const;
-    void destroy_buffer_descriptor(BufferID buffer_id);
     void destroy_buffer(BufferID buffer_id);
     auto buffer_ref(BufferID buffer_id) -> impl::Buffer&;
     auto buffer_cref(BufferID buffer_id) const -> const impl::Buffer&;
@@ -110,13 +109,12 @@ namespace soul::gpu
 
     auto request_sampler(const SamplerDesc& desc) -> SamplerID;
 
-    auto get_ssbo_descriptor_id(BufferID buffer_id) const -> DescriptorID;
-    auto get_srv_descriptor_id(
-      TextureID texture_id, Option<SubresourceIndex> subresource_index = nilopt) -> DescriptorID;
-    auto get_uav_descriptor_id(
-      TextureID texture_id, Option<SubresourceIndex> subresource_index = nilopt) -> DescriptorID;
-    auto get_sampler_descriptor_id(SamplerID sampler_id) const -> DescriptorID;
-    auto get_as_descriptor_id(TlasID tlas_id) const -> DescriptorID;
+    auto get_srv_handle(TextureID texture_id, Option<SubresourceIndex> subresource_index = nilopt)
+      -> SampledImageHandle;
+    auto get_uav_handle(TextureID texture_id, Option<SubresourceIndex> subresource_index = nilopt)
+      -> StorageImageHandle;
+    auto get_sampler_handle(SamplerID sampler_id) const -> SamplerHandle;
+    auto get_tlas_handle(TlasID tlas_id) const -> TlasHandle;
 
     auto create_binary_semaphore() -> impl::BinarySemaphore;
     void destroy_binary_semaphore(impl::BinarySemaphore semaphore);

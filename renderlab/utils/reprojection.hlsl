@@ -11,8 +11,8 @@
 b8 plane_distance_disocclusion_check(
   vec3f32 current_pos, vec3f32 history_pos, vec3f32 current_normal)
 {
-  const vec3f32 to_current = current_pos - history_pos;
-  const f32 dist_to_plane  = abs(dot(to_current, current_normal));
+  let to_current = current_pos - history_pos;
+  let dist_to_plane = abs(dot(to_current, current_normal));
 
   return dist_to_plane > PLANE_DISTANCE;
 }
@@ -101,20 +101,19 @@ vec2f32 virtual_point_reprojection(
   mat4f32 inv_proj_view,
   mat4f32 prev_proj_view)
 {
-  const vec2f32 tex_coord  = current_coord / vec2f32(size);
-  const vec3f32 ray_origin = world_position_from_depth(tex_coord, depth, inv_proj_view);
+  let tex_coord = current_coord / vec2f32(size);
+  let ray_origin = world_position_from_depth(tex_coord, depth, inv_proj_view);
 
-  vec3f32 camera_ray = ray_origin - cam_pos.xyz;
+  var camera_ray = ray_origin - cam_pos.xyz;
 
-  const f32 camera_ray_length     = length(camera_ray);
-  const f32 reflection_ray_length = ray_length;
+  let camera_ray_length = length(camera_ray);
+  let reflection_ray_length = ray_length;
 
   camera_ray = normalize(camera_ray);
 
-  const vec3f32 parallax_hit_point =
-    cam_pos.xyz + camera_ray * (camera_ray_length + reflection_ray_length);
+  let parallax_hit_point = cam_pos.xyz + camera_ray * (camera_ray_length + reflection_ray_length);
 
-  vec4f32 reprojected_parallax_hit_point = mul(prev_proj_view, vec4f32(parallax_hit_point, 1.0f));
+  var reprojected_parallax_hit_point = mul(prev_proj_view, vec4f32(parallax_hit_point, 1.0f));
 
   reprojected_parallax_hit_point.xy /= reprojected_parallax_hit_point.w;
 
@@ -134,9 +133,9 @@ vec2f32 compute_history_coord(
   mat4f32 inv_proj_view,
   mat4f32 prev_proj_view)
 {
-  const vec2f32 surface_history_coord = surface_point_reprojection(current_coord, motion, size);
+  let surface_history_coord = surface_point_reprojection(current_coord, motion, size);
 
-  vec2f32 history_coord = surface_history_coord;
+  var history_coord = surface_history_coord;
 
   if (ray_length > 0.0f && curvature == 0.0f)
   {

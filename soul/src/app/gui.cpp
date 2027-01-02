@@ -22,6 +22,7 @@
 
 #include "gpu/gpu.h"
 #include "gpu/render_graph.h"
+#include "gpu/sl_type.h"
 
 #include "math/matrix.h"
 #include "runtime/scope_allocator.h"
@@ -32,15 +33,12 @@
 #include "impl/roboto_regular.embed.h"
 #include "impl/soul_imconfig.h"
 
+#include "gui.shared.hlsl"
+
 using namespace soul::literals;
 
 static constexpr soul::CompStr IMGUI_SLANG = R"SLANG(
-#include "soul.slangh"
-
-struct Transform {
-  float2 scale;
-  float2 translate;
-};
+#include "gui.shared.hlsl"
 
 struct VSInput {
   [[vk::location(0)]] float2 position: POSITION;
@@ -48,12 +46,7 @@ struct VSInput {
   [[vk::location(2)]] uint color: COLOR;
 };
 
-struct PushConstant {
-  soulsl::DescriptorID transform_descriptor_id;
-  soulsl::DescriptorID texture_descriptor_id;
-  soulsl::DescriptorID sampler_descriptor_id;
-};
-[[vk::push_constant]] PushConstant push_constant;
+[[vk::push_constant]] GuiPC push_constant;
 
 struct VSOutput
 {
@@ -65,28 +58,31 @@ struct VSOutput
 [shader("vertex")]
 VSOutput vs_main(VSInput input)
 {
-  Transform transform = get_buffer<Transform>(push_constant.transform_descriptor_id, 0);
-	VSOutput output;
-	output.position = float4((input.position * transform.scale) + transform.translate, 0.0, 1.0);
-	output.color = float4((input.color & 0xFF) / 255.0f, ((input.color >> 8) & 0xFF) / 255.0f, ((input.color >> 16) & 0xFF) / 255.0f, ((input.color >> 24) & 0xFF) / 255.0f);
-	output.tex_coord = input.tex_coord;
-	return output;
+  let transform = *push_constant.transforms;
+  var output : VSOutput;
+  output.position = float4((input.position * transform.scale) + transform.translate, 0.0, 1.0);
+  output.color = float4(
+    (input.color & 0xFF) / 255.0f,
+    ((input.color >> 8) & 0xFF) / 255.0f,
+    ((input.color >> 16) & 0xFF) / 255.0f,
+    ((input.color >> 24) & 0xFF) / 255.0f);
+  output.tex_coord = input.tex_coord;
+  return output;
 }
 
 struct PSOutput
 {
-	[[vk::location(0)]] float4 color: SV_Target;
+  [[vk::location(0)]] float4 color: SV_Target;
 };
 
 [shader("pixel")]
 PSOutput ps_main(VSOutput input)
 {
-	PSOutput output;
-	Texture2D render_texture = get_texture_2d(push_constant.texture_descriptor_id);
-	SamplerState render_sampler = get_sampler(push_constant.sampler_descriptor_id);
-  vec4f32 final_color = render_texture.Sample(render_sampler, input.tex_coord) * input.color;
-	output.color = vec4f32(final_color);
-	return output;
+  var output : PSOutput;
+  let render_texture = *push_constant.texture_handle.get();
+  let render_sampler = push_constant.sampler_handle.get();
+  output.color = render_texture.Sample(render_sampler, input.tex_coord) * input.color;
+  return output;
 }
 
 )SLANG"_str;
@@ -688,14 +684,8 @@ namespace soul::app
     const gpu::BufferNodeID index_buffer_node_id = render_graph->create_buffer(
       "ImGui Index"_str, {.size = sizeof(ImDrawIdx) * draw_data.TotalIdxCount});
 
-    struct Transform
-    {
-      f32 scale[2];
-      f32 translate[2];
-    };
-
     const gpu::BufferNodeID transform_buffer_node_id =
-      render_graph->create_buffer("ImGui Transform Buffer"_str, {.size = sizeof(Transform)});
+      render_graph->create_buffer("ImGui Transform Buffer"_str, {.size = sizeof(GuiTransform)});
 
     struct UpdatePassParameter
     {
@@ -761,7 +751,7 @@ namespace soul::app
 
             {
               // update transform buffer
-              Transform transform = {
+              GuiTransform transform = {
                 .scale = {2.0f / draw_data.DisplaySize.x, 2.0f / draw_data.DisplaySize.y},
                 .translate =
                   {
@@ -769,7 +759,7 @@ namespace soul::app
                     -1.0f - draw_data.DisplayPos.y * (2.0f / draw_data.DisplaySize.y),
                   },
               };
-              constexpr gpu::BufferRegionCopy region = {.size = sizeof(Transform)};
+              constexpr gpu::BufferRegionCopy region = {.size = sizeof(GuiTransform)};
               command_list.template push<Command>({
                 .dst_buffer = registry.get_buffer(parameter.transform_buffer),
                 .data       = &transform,
@@ -857,25 +847,17 @@ namespace soul::app
               }},
             },
         };
-        const auto transform_descriptor_id = impl_->gpu_system->get_ssbo_descriptor_id(
-          registry.get_buffer(parameter.transform_buffer));
+        const auto transforms =
+          registry.get_gpu_address(parameter.transform_buffer);
         const auto vertex_buffer_id = registry.get_buffer(parameter.vertex_buffer);
         const auto index_buffer_id  = registry.get_buffer(parameter.index_buffer);
-        const auto sampler_descriptor_id =
-          impl_->gpu_system->get_sampler_descriptor_id(impl_->font_sampler_id);
+        const auto sampler_handle   = impl_->gpu_system->get_sampler_handle(impl_->font_sampler_id);
 
         const ImVec2 clip_offset = draw_data.DisplayPos;
         const ImVec2 clip_scale  = draw_data.FramebufferScale;
 
         auto global_vtx_offset = 0;
         auto global_idx_offset = 0;
-
-        struct PushConstant
-        {
-          gpu::DescriptorID transform_descriptor_id;
-          gpu::DescriptorID texture_descriptor_id;
-          gpu::DescriptorID sampler_descriptor_id;
-        };
 
         auto command_count = 0;
         for (auto n = 0; n < draw_data.CmdListsCount; n++)
@@ -884,7 +866,7 @@ namespace soul::app
           command_count += cmd_list.CmdBuffer.Size;
         }
 
-        Vector<PushConstant> push_constants;
+        Vector<GuiPC> push_constants;
         push_constants.reserve(command_count);
         using Command = gpu::RenderCommandDrawIndex;
         Vector<Command> commands;
@@ -945,10 +927,10 @@ namespace soul::app
                     return registry.get_texture(gui_texture_id.get_texture_node_id());
                   }
                 }();
-                const PushConstant push_constant = {
-                  .transform_descriptor_id = transform_descriptor_id,
-                  .texture_descriptor_id   = impl_->gpu_system->get_srv_descriptor_id(texture_id),
-                  .sampler_descriptor_id   = sampler_descriptor_id,
+                const GuiPC push_constant = {
+                  .transforms     = transforms,
+                  .texture_handle = impl_->gpu_system->get_srv_handle(texture_id),
+                  .sampler_handle = sampler_handle,
                 };
                 push_constants.push_back(push_constant);
 
@@ -960,7 +942,7 @@ namespace soul::app
                 const Command command = {
                   .pipeline_state_id  = registry.get_pipeline_state(pipeline_desc),
                   .push_constant_data = &push_constants.back(),
-                  .push_constant_size = sizeof(PushConstant),
+                  .push_constant_size = sizeof(GuiPC),
                   .vertex_buffer_ids  = {vertex_buffer_id},
                   .vertex_offsets     = {cast<u16>(cmd.VtxOffset + global_vtx_offset)},
                   .index_buffer_id    = index_buffer_id,

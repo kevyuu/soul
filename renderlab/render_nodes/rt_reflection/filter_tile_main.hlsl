@@ -9,18 +9,18 @@
 
 f32 compute_variance_center(vec2i32 texel_coord, Texture2D color_texture)
 {
-  f32 sum = 0.0f;
+  var sum = 0.0f;
 
-  const f32 kernel[2][2] = {{1.0 / 4.0, 1.0 / 8.0}, {1.0 / 8.0, 1.0 / 16.0}};
+  let kernel : f32[2][2] = {{1.0 / 4.0, 1.0 / 8.0}, {1.0 / 8.0, 1.0 / 16.0}};
 
-  const i32 radius = 1;
-  for (i32 yy = -radius; yy <= radius; yy++)
+  let radius = 1;
+  for (var yy = -radius; yy <= radius; yy++)
   {
-    for (i32 xx = -radius; xx <= radius; xx++)
+    for (var xx = -radius; xx <= radius; xx++)
     {
-      vec2i32 p = texel_coord + vec2i32(xx, yy);
+      let p = texel_coord + vec2i32(xx, yy);
 
-      f32 k = kernel[abs(xx)][abs(yy)];
+      let k = kernel[abs(xx)][abs(yy)];
 
       sum += color_texture.Load(vec3i32(p, 0)).w * k;
     }
@@ -33,26 +33,25 @@ f32 compute_variance_center(vec2i32 texel_coord, Texture2D color_texture)
   void
   cs_main(ComputeSV sv)
 {
-  RWTexture2D<vec4f32> output_texture = get_rw_texture_2d_vec4f32(push_constant.output_texture);
+  let output_texture = *push_constant.output_texture.get();
 
-  Texture2D color_texture            = get_texture_2d(push_constant.color_texture);
-  Texture2D gbuffer_normal_roughness = get_texture_2d(push_constant.gbuffer_normal_roughness);
-  Texture2D gbuffer_depth            = get_texture_2d(push_constant.gbuffer_depth);
+  let color_texture = *push_constant.color_texture.get();
+  let gbuffer_normal_roughness = *push_constant.gbuffer_normal_roughness.get();
+  let gbuffer_depth = *push_constant.gbuffer_depth.get();
 
-  vec2i32 size = get_texture_dimension(gbuffer_depth);
-  vec2u32 texel_coord =
-    get_buffer<vec2u32>(push_constant.filter_coords_buffer, sv.group_id.x * sizeof(vec2u32)) +
+  let size = vec2i32(get_texture_dimension(gbuffer_depth));
+  let texel_coord =
+    push_constant.filter_coords_buffer[sv.group_id.x] +
     vec2u32(sv.local_id.xy);
-  vec3u32 load_coord = vec3u32(texel_coord, 0);
-
+  let load_coord = vec3u32(texel_coord, 0);
 
   // constant samplers to prevent the compiler from generating code which
   // fetches the sampler descriptor from memory for each texture access
-  const vec4f32 center_color  = color_texture.Load(load_coord);
-  const f32 center_color_luma = luminance(center_color.xyz);
+  let center_color = color_texture.Load(load_coord);
+  let center_color_luma = luminance(center_color.xyz);
 
-  vec3f32 center_normal = gbuffer_normal_roughness.Load(load_coord).xyz;
-  f32 center_depth      = gbuffer_depth.Load(load_coord).r;
+  let center_normal = gbuffer_normal_roughness.Load(load_coord).xyz;
+  let center_depth = gbuffer_depth.Load(load_coord).r;
 
   if (center_depth < 0)
   {
@@ -60,37 +59,37 @@ f32 compute_variance_center(vec2i32 texel_coord, Texture2D color_texture)
     return;
   }
 
-  const f32 eps_variance      = 1e-10;
-  const f32 kernel_weights[3] = {1.0, 2.0 / 3.0, 1.0 / 6.0};
+  let eps_variance = 1e-10;
+  let kernel_weights : f32[3] = {1.0, 2.0 / 3.0, 1.0 / 6.0};
 
   // variance for direct and indirect, filtered using 3x3 gaussin blur
-  const f32 var = compute_variance_center(texel_coord, color_texture);
-  const f32 phi_color = push_constant.phi_color * sqrt(max(0.0, eps_variance + var));
+  let variance = compute_variance_center(texel_coord, color_texture);
+  let phi_color = push_constant.phi_color * sqrt(max(0.0, eps_variance + variance));
 
   // explicitly store/accumulate center pixel with weight 1 to prevent issues
   // with the edge-stopping functions
-  f32 sum_weight   = 1.0;
-  vec4f32 sum_color = center_color;
+  var sum_weight = 1.0;
+  var sum_color = center_color;
 
-  for (i32 yy = -push_constant.radius; yy <= push_constant.radius; yy++)
+  for (var yy = -push_constant.radius; yy <= push_constant.radius; yy++)
   {
-    for (i32 xx = -push_constant.radius; xx <= push_constant.radius; xx++)
+    for (var xx = -push_constant.radius; xx <= push_constant.radius; xx++)
     {
-      const vec2i32 p                 = texel_coord + vec2i32(xx, yy) * push_constant.step_size;
-      const vec3i32 sample_load_coord = vec3i32(p, 0);
-      const b8 inside                 = all(p >= vec2i32(0, 0)) && all(p < size);
-      const f32 kernel                = kernel_weights[abs(xx)] * kernel_weights[abs(yy)];
+      let p : vec2i32 = texel_coord + vec2i32(xx, yy) * push_constant.step_size;
+      let sample_load_coord = vec3i32(p, 0);
+      let inside = all(p >= vec2i32(0, 0)) && all(p < size);
+      let kernel = kernel_weights[abs(xx)] * kernel_weights[abs(yy)];
 
       if (inside && (xx != 0 || yy != 0)) // skip center pixel, it is already accumulated
       {
-        const vec4f32 sample_color  = color_texture.Load(sample_load_coord);
-        const f32 sample_color_luma = luminance(sample_color.xyz);
+        let sample_color = color_texture.Load(sample_load_coord);
+        let sample_color_luma = luminance(sample_color.xyz);
 
-        const vec3f32 sample_normal = gbuffer_normal_roughness.Load(sample_load_coord).xyz;
-        const f32 sample_depth      = gbuffer_depth.Load(sample_load_coord).r;
+        let sample_normal = gbuffer_normal_roughness.Load(sample_load_coord).xyz;
+        let sample_depth = gbuffer_depth.Load(sample_load_coord).r;
 
         // compute the edge-stopping functions
-        const f32 edge_stopping_weight = compute_edge_stopping_weight(
+        let edge_stopping_weight = compute_edge_stopping_weight(
           center_depth,
           sample_depth,
           push_constant.sigma_depth,
@@ -101,7 +100,7 @@ f32 compute_variance_center(vec2i32 texel_coord, Texture2D color_texture)
           sample_color_luma,
           phi_color);
 
-        const f32 weight = edge_stopping_weight * kernel;
+        let weight = edge_stopping_weight * kernel;
 
         sum_weight += weight;
         sum_color +=
@@ -111,8 +110,7 @@ f32 compute_variance_center(vec2i32 texel_coord, Texture2D color_texture)
   }
 
   // renormalization is different for variance, check paper for the formula
-  vec4f32 out_color =
-    sum_color / vec4f32(sum_weight, sum_weight, sum_weight, sum_weight * sum_weight);
+  let out_color = sum_color / vec4f32(sum_weight, sum_weight, sum_weight, sum_weight * sum_weight);
 
   output_texture[texel_coord] = out_color;
 }

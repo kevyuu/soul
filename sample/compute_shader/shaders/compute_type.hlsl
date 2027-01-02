@@ -5,7 +5,7 @@
 
 struct ComputePushConstant
 {
-    soulsl::DescriptorID output_uav_gpu_handle;
+    soulsl::RWTexture2DHandle<vec4f32> output_image;
     vec2u32 dimension;
     f32 t;
 };

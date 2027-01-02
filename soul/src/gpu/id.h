@@ -11,8 +11,11 @@
 
 namespace soul::gpu
 {
-  using GPUAddress   = ID<struct gpu_address_tag, u64, 0>;
-  using DescriptorID = ID<struct descriptor_id_tag, u32>;
+  using GPUAddress         = ID<struct gpu_address_tag, u64, 0>;
+  using SampledImageHandle = ID<struct sampled_image_tag, u32>;
+  using StorageImageHandle = ID<struct storage_image_tag, u32>;
+  using SamplerHandle      = ID<struct sampler_tag, u32>;
+  using TlasHandle         = ID<struct tlas_handle_tag, u64, 0>;
 
   // ID
   using TextureID   = RID<struct texture_id_tag>;
@@ -29,7 +32,7 @@ namespace soul::gpu
   struct SamplerID
   {
     VkSampler vkHandle = VK_NULL_HANDLE;
-    DescriptorID descriptorID;
+    SamplerHandle handle;
 
     [[nodiscard]]
     auto is_null() const -> b8

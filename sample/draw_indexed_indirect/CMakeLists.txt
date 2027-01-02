@@ -3,6 +3,7 @@ set(SHADER_SOURCES
   shaders/draw_indexed_indirect_type.hlsl
   ../common/shaders/wavefront_material.hlsl
   ../common/shaders/raster_type.hlsl)
+list(APPEND SHADER_SOURCES ../common/shaders/texture.shared.hlsl)
 
 create_shaders_target(draw_indexed_indirect_shaders "${SHADER_SOURCES}")
 

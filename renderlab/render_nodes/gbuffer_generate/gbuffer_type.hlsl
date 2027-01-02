@@ -1,6 +1,6 @@
-#include "soul.slangh"
+#include "scene.hlsl"
 
 struct LightingPushConstant
 {
-  soulsl::DescriptorID gpu_scene_id;
+  soulsl::ReadPtr<GPUScene> gpu_scene;
 };

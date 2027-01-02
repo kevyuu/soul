@@ -15,7 +15,7 @@ struct WavefrontMaterial
 	f32 dissolve;
 
 	int illum;
-	soulsl::DescriptorID diffuse_texture_id;
+	soulsl::Texture2DHandle<vec4f32> diffuse_texture;
 };
 
 #ifndef SOUL_HOST_CODE

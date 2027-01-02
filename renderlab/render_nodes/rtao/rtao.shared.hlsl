@@ -1,56 +1,50 @@
-#include "soul.slangh"
+#include "scene.hlsl"
 
 #define RAY_QUERY_WORK_GROUP_SIZE_X 8
 #define RAY_QUERY_WORK_GROUP_SIZE_Y 4
 
 struct RayQueryPC
 {
-  soulsl::DescriptorID gpu_scene_id;
-  soulsl::DescriptorID normal_roughness_texture;
-  soulsl::DescriptorID depth_texture;
-  soulsl::DescriptorID output_texture;
-  soulsl::DescriptorID sobol_texture;
-  soulsl::DescriptorID scrambling_ranking_texture;
+  soulsl::ReadPtr<GPUScene> gpu_scene;
+  soulsl::Texture2DHandle<vec4f32> normal_roughness_texture;
+  soulsl::Texture2DHandle<vec4f32> depth_texture;
+  soulsl::RWTexture2DHandle<u32> output_texture;
+  soulsl::Texture2DHandle<vec4f32> sobol_texture;
+  soulsl::Texture2DHandle<vec4f32> scrambling_ranking_texture;
   f32 bias;
   f32 ray_min;
   f32 ray_max;
   u64 num_frames;
 };
 
-struct InitDispatchArgsPC
-{
-  soulsl::DescriptorID filter_dispatch_arg_buffer;
-  soulsl::DescriptorID copy_dispatch_arg_buffer;
-};
-
 #define TEMPORAL_ACCUMULATION_WORK_GROUP_SIZE_X 8
 #define TEMPORAL_ACCUMULATION_WORK_GROUP_SIZE_Y 8
 
 struct TemporalAccumulationPC {
-  soulsl::DescriptorID gpu_scene_id;
+  soulsl::ReadPtr<GPUScene> gpu_scene;
 
   // Current GBuffers
-  soulsl::DescriptorID current_normal_roughness_gbuffer;
-  soulsl::DescriptorID current_motion_curve_gbuffer;
-  soulsl::DescriptorID current_meshid_gbuffer;
-  soulsl::DescriptorID current_depth_gbuffer;
+  soulsl::Texture2DHandle<vec4f32> current_normal_roughness_gbuffer;
+  soulsl::Texture2DHandle<vec4f32> current_motion_curve_gbuffer;
+  soulsl::Texture2DHandle<u32> current_meshid_gbuffer;
+  soulsl::Texture2DHandle<vec4f32> current_depth_gbuffer;
 
   // Prev GBuffers
-  soulsl::DescriptorID prev_normal_roughness_gbuffer;
-  soulsl::DescriptorID prev_motion_curve_gbuffer;
-  soulsl::DescriptorID prev_meshid_gbuffer;
-  soulsl::DescriptorID prev_depth_gbuffer;
+  soulsl::Texture2DHandle<vec4f32> prev_normal_roughness_gbuffer;
+  soulsl::Texture2DHandle<vec4f32> prev_motion_curve_gbuffer;
+  soulsl::Texture2DHandle<u32> prev_meshid_gbuffer;
+  soulsl::Texture2DHandle<vec4f32> prev_depth_gbuffer;
 
-  soulsl::DescriptorID ray_query_result_texture;
+  soulsl::Texture2DHandle<u32> ray_query_result_texture;
 
-  soulsl::DescriptorID output_val_texture;
-  soulsl::DescriptorID output_history_length_texture;
+  soulsl::RWTexture2DHandle<f32> output_val_texture;
+  soulsl::RWTexture2DHandle<f32> output_history_length_texture;
 
-  soulsl::DescriptorID prev_val_texture;
-  soulsl::DescriptorID prev_history_length_texture;
+  soulsl::Texture2DHandle<vec4f32> prev_val_texture;
+  soulsl::Texture2DHandle<vec4f32> prev_history_length_texture;
 
-  soulsl::DescriptorID filter_dispatch_arg_buffer;
-  soulsl::DescriptorID filter_coords_buffer;
+  soulsl::RWPtr<DispatchArg> filter_dispatch_arg_buffer;
+  soulsl::RWPtr<vec2u32> filter_coords_buffer;
 
   f32 alpha;
 };
@@ -60,20 +54,13 @@ struct TemporalAccumulationPC {
 
 struct BilateralBlurPC
 {
-  soulsl::DescriptorID filter_coords_buffer;
-  soulsl::DescriptorID gbuffer_normal_roughness;
-  soulsl::DescriptorID gbuffer_depth;
-  soulsl::DescriptorID ao_input_texture;
+  soulsl::ReadPtr<vec2u32> filter_coords_buffer;
+  soulsl::Texture2DHandle<vec4f32> gbuffer_normal_roughness;
+  soulsl::Texture2DHandle<vec4f32> gbuffer_depth;
+  soulsl::Texture2DHandle<vec4f32> ao_input_texture;
 
-  soulsl::DescriptorID output_texture;
+  soulsl::RWTexture2DHandle<vec2f32> output_texture;
 
   i32 radius; 
   vec2i32 direction;
-};
-
-struct DispatchArg
-{
-  u32 x;
-  u32 y;
-  u32 z;
 };

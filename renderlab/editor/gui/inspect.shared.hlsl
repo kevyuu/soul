@@ -2,7 +2,9 @@
 
 struct InspectSource
 {
-  soulsl::DescriptorID texture_id;
+  soulsl::Texture2DHandle<vec4f32> texture;
+  soulsl::Texture2DHandle<u32> uint_texture;
+  soulsl::Texture2DArrayHandle<vec4f32> array_texture;
   u32 width;
   u32 height;
   u32 mip;
@@ -14,8 +16,8 @@ struct InspectPC
 {
   InspectSource a;
   InspectSource b;
-  soulsl::DescriptorID preview;
-  soulsl::DescriptorID readout;
+  soulsl::RWTexture2DHandle<vec4f32> preview;
+  soulsl::RWTexture2DHandle<vec4f32> readout;
   u32 width;
   u32 height;
   f32 left;

@@ -17,7 +17,7 @@ struct EnvMap
   static EnvMap New(EnvMapData data, SamplerState sampler)
   {
     EnvMap result;
-    result.texture = get_texture_2d(data.descriptor_id);
+    result.texture = data.texture.get();
     result.sampler = sampler;
     result.setting_data = data.setting_data;
     return result;

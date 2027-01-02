@@ -22,12 +22,10 @@ namespace soul::gpu
   constexpr u32 MAX_SIGNAL_SEMAPHORE = 4;
   constexpr u32 MAX_VERTEX_BINDING   = 16;
 
-  constexpr u32 PUSH_CONSTANT_SIZE                  = 256;
-  constexpr u32 BINDLESS_SET_COUNT                  = 5;
-  constexpr u32 STORAGE_BUFFER_DESCRIPTOR_SET_INDEX = 0;
-  constexpr u32 SAMPLER_DESCRIPTOR_SET_INDEX        = 1;
-  constexpr u32 SAMPLED_IMAGE_DESCRIPTOR_SET_INDEX  = 2;
-  constexpr u32 STORAGE_IMAGE_DESCRIPTOR_SET_INDEX  = 3;
-  constexpr u32 AS_DESCRIPTOR_SET_INDEX             = 4;
+  constexpr u32 PUSH_CONSTANT_SIZE                 = 256;
+  constexpr u32 BINDLESS_SET_COUNT                 = 3;
+  constexpr u32 SAMPLER_DESCRIPTOR_SET_INDEX       = 0;
+  constexpr u32 SAMPLED_IMAGE_DESCRIPTOR_SET_INDEX = 1;
+  constexpr u32 STORAGE_IMAGE_DESCRIPTOR_SET_INDEX = 2;
 
 } // namespace soul::gpu

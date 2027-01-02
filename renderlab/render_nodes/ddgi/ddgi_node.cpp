@@ -215,18 +215,17 @@ namespace renderlab
           math::rotate(mat4f32::Identity(), random_angle, math::normalize(random_axis));
 
         RayTracingPC push_constant = {
-          .rotation     = enable_random_probe_ray_rotation_ ? random_rotation : mat4f32::Identity(),
-          .ddgi_volume  = volume_,
-          .frame_idx    = frame_counter,
-          .gpu_scene_id = registry.get_ssbo_descriptor_id(parameter.scene_buffer),
-          .irradiance_output_texture =
-            registry.get_uav_descriptor_id(parameter.irradiance_output_texture),
+          .rotation    = enable_random_probe_ray_rotation_ ? random_rotation : mat4f32::Identity(),
+          .ddgi_volume = volume_,
+          .frame_idx   = frame_counter,
+          .gpu_scene   = registry.get_gpu_address(parameter.scene_buffer),
+          .irradiance_output_texture = registry.get_uav_handle(parameter.irradiance_output_texture),
           .direction_depth_output_texture =
-            registry.get_uav_descriptor_id(parameter.direction_depth_output_texture),
+            registry.get_uav_handle(parameter.direction_depth_output_texture),
           .history_irradiance_probe_texture =
-            registry.get_srv_descriptor_id(parameter.history_irradiance_probe_texture),
+            registry.get_srv_handle(parameter.history_irradiance_probe_texture),
           .history_depth_probe_texture =
-            registry.get_srv_descriptor_id(parameter.history_depth_probe_texture),
+            registry.get_srv_handle(parameter.history_depth_probe_texture),
         };
         using Command = gpu::RenderCommandRayTrace;
         command_list.template push<Command>({
@@ -269,15 +268,14 @@ namespace renderlab
         ProbeUpdatePC push_constant = {
           .ddgi_volume          = volume_,
           .frame_counter        = frame_counter,
-          .ray_radiance_texture = registry.get_srv_descriptor_id(parameter.irradiance_texture),
-          .ray_dir_dist_texture = registry.get_srv_descriptor_id(parameter.ray_dir_dist_texture),
+          .ray_radiance_texture = registry.get_srv_handle(parameter.irradiance_texture),
+          .ray_dir_dist_texture = registry.get_srv_handle(parameter.ray_dir_dist_texture),
           .history_irradiance_probe_texture =
-            registry.get_srv_descriptor_id(parameter.history_irradiance_probe_texture),
+            registry.get_srv_handle(parameter.history_irradiance_probe_texture),
           .history_depth_probe_texture =
-            registry.get_srv_descriptor_id(parameter.history_depth_probe_texture),
-          .irradiance_probe_texture =
-            registry.get_uav_descriptor_id(parameter.irradiance_probe_texture),
-          .depth_probe_texture = registry.get_uav_descriptor_id(parameter.depth_probe_texture),
+            registry.get_srv_handle(parameter.history_depth_probe_texture),
+          .irradiance_probe_texture = registry.get_uav_handle(parameter.irradiance_probe_texture),
+          .depth_probe_texture      = registry.get_uav_handle(parameter.depth_probe_texture),
         };
 
         const gpu::ComputePipelineStateDesc desc = {.program_id = probe_update_program_id_};
@@ -310,9 +308,8 @@ namespace renderlab
       [&](const auto& parameter, auto& registry, auto& command_list)
       {
         ProbeBorderUpdatePC push_constant = {
-          .irradiance_probe_texture =
-            registry.get_uav_descriptor_id(parameter.irradiance_probe_texture),
-          .depth_probe_texture = registry.get_uav_descriptor_id(parameter.depth_probe_texture),
+          .irradiance_probe_texture = registry.get_uav_handle(parameter.irradiance_probe_texture),
+          .depth_probe_texture      = registry.get_uav_handle(parameter.depth_probe_texture),
         };
 
         const gpu::ComputePipelineStateDesc desc = {.program_id = probe_border_update_program_id_};
@@ -358,15 +355,13 @@ namespace renderlab
       [this, viewport](const auto& parameter, auto& registry, auto& command_list)
       {
         SampleIrradiancePC push_constant = {
-          .ddgi_volume   = volume_,
-          .gpu_scene_id  = registry.get_ssbo_descriptor_id(parameter.scene_buffer),
-          .depth_texture = registry.get_srv_descriptor_id(parameter.depth_texture),
-          .normal_roughness_texture =
-            registry.get_srv_descriptor_id(parameter.normal_roughness_texture),
-          .irradiance_probe_texture =
-            registry.get_srv_descriptor_id(parameter.irradiance_probe_texture),
-          .depth_probe_texture = registry.get_srv_descriptor_id(parameter.depth_probe_texture),
-          .output_texture      = registry.get_uav_descriptor_id(parameter.output_texture),
+          .ddgi_volume              = volume_,
+          .gpu_scene                = registry.get_gpu_address(parameter.scene_buffer),
+          .depth_texture            = registry.get_srv_handle(parameter.depth_texture),
+          .normal_roughness_texture = registry.get_srv_handle(parameter.normal_roughness_texture),
+          .irradiance_probe_texture = registry.get_srv_handle(parameter.irradiance_probe_texture),
+          .depth_probe_texture      = registry.get_srv_handle(parameter.depth_probe_texture),
+          .output_texture           = registry.get_uav_handle(parameter.output_texture),
         };
 
         const gpu::ComputePipelineStateDesc desc = {.program_id = sample_irradiance_program_id_};
@@ -482,12 +477,11 @@ namespace renderlab
         using Command = gpu::RenderCommandDrawIndex;
 
         auto push_constant = ProbeOverlayPC{
-          .ddgi_volume  = volume_,
-          .probe_radius = probe_overlay_radius_,
-          .gpu_scene_id = registry.get_ssbo_descriptor_id(parameter.scene_buffer),
-          .irradiance_probe_texture =
-            registry.get_srv_descriptor_id(parameter.irradiance_probe_texture),
-          .depth_probe_texture = registry.get_srv_descriptor_id(parameter.depth_probe_texture),
+          .ddgi_volume              = volume_,
+          .probe_radius             = probe_overlay_radius_,
+          .gpu_scene                = registry.get_gpu_address(parameter.scene_buffer),
+          .irradiance_probe_texture = registry.get_srv_handle(parameter.irradiance_probe_texture),
+          .depth_probe_texture      = registry.get_srv_handle(parameter.depth_probe_texture),
         };
 
         command_list.template push<Command>({
@@ -576,9 +570,9 @@ namespace renderlab
         auto push_constant = RayOverlayPC{
           .ddgi_volume          = volume_,
           .probe_index          = cast<u32>(ray_overlay_probe_index_),
-          .gpu_scene_id         = registry.get_ssbo_descriptor_id(parameter.scene_buffer),
-          .irradiance_texture   = registry.get_srv_descriptor_id(parameter.irradiance_texture),
-          .ray_dir_dist_texture = registry.get_srv_descriptor_id(parameter.ray_dir_dist_texture),
+          .gpu_scene            = registry.get_gpu_address(parameter.scene_buffer),
+          .irradiance_texture   = registry.get_srv_handle(parameter.irradiance_texture),
+          .ray_dir_dist_texture = registry.get_srv_handle(parameter.ray_dir_dist_texture),
         };
 
         command_list.template push<Command>({

@@ -1,5 +1,6 @@
 #include "core/type.h"
 #include "gpu/gpu.h"
+#include "gpu/sl_type.h"
 #include "gpu/type.h"
 #include "math/math.h"
 
@@ -88,29 +89,23 @@ class StorageBufferSampleApp final : public App
           .color_attachment_count = 1,
         };
 
-        struct PushConstant
-        {
-          gpu::DescriptorID transform_descriptor_id = gpu::DescriptorID::null();
-          u32 offset                                = 0;
-        };
-
         using Command = gpu::RenderCommandDrawIndex;
 
-        auto transform_descriptor_id = gpu_system_->get_ssbo_descriptor_id(transform_buffer_id_);
+        auto transforms              = gpu_system_->get_gpu_address(transform_buffer_id_);
         auto pipeline_state_id       = registry.get_pipeline_state(pipeline_desc);
-        auto push_constants          = Vector<PushConstant>::WithSize(TRANSFORM_COUNT);
+        auto push_constants          = Vector<TransformPC>::WithSize(TRANSFORM_COUNT);
         command_list.template push<Command>(
           TRANSFORM_COUNT,
           [=, this, &push_constants](const usize index) -> Command
           {
             push_constants[index] = {
-              .transform_descriptor_id = transform_descriptor_id,
-              .offset                  = soul::cast<u32>(index * sizeof(Transform)),
+              .transforms = transforms,
+              .index      = soul::cast<u32>(index),
             };
             return {
               .pipeline_state_id  = pipeline_state_id,
               .push_constant_data = &push_constants[index],
-              .push_constant_size = sizeof(PushConstant),
+              .push_constant_size = sizeof(TransformPC),
               .vertex_buffer_ids  = {this->vertex_buffer_id_},
               .index_buffer_id    = index_buffer_id_,
               .first_index        = 0,

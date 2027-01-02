@@ -1,19 +1,19 @@
 #ifndef RENDERLAB_TAA_SHARED_HLSL
 #define RENDERLAB_TAA_SHARED_HLSL
 
-#include "soul.slangh"
+#include "scene.hlsl"
 
 #define WORK_GROUP_SIZE_X 8
 #define WORK_GROUP_SIZE_Y 8
 
 struct TaaPC {
-  soulsl::DescriptorID gpu_scene_buffer;
+  soulsl::ReadPtr<GPUScene> gpu_scene;
 
-  soulsl::DescriptorID current_color_texture;
-  soulsl::DescriptorID history_color_texture;
-  soulsl::DescriptorID motion_curve_gbuffer;
-  soulsl::DescriptorID depth_gbuffer;
-  soulsl::DescriptorID output_texture;
+  soulsl::Texture2DHandle<vec4f32> current_color_texture;
+  soulsl::Texture2DHandle<vec4f32> history_color_texture;
+  soulsl::Texture2DHandle<vec4f32> motion_curve_gbuffer;
+  soulsl::Texture2DHandle<vec4f32> depth_gbuffer;
+  soulsl::RWTexture2DHandle<vec4f32> output_texture;
 
   f32 sharpness;
   f32 feedback_min;

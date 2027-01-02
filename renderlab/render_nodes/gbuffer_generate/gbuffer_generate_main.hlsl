@@ -25,22 +25,21 @@ struct VSOutput
 
 VSOutput vs_main(VSInput input)
 {
-  VSOutput output;
+  var output : VSOutput;
 
-  GPUScene scene = get_buffer<GPUScene>(push_constant.gpu_scene_id, 0);
+  let scene = *push_constant.gpu_scene;
 
-  MeshInstance instance = scene.get_mesh_instance(input.instance_id);
+  let instance = scene.get_mesh_instance(input.instance_id);
 
-  mat4f32 world_matrix       = scene.get_world_matrix(instance.matrix_index);
-  mat4f32 normal_matrix      = scene.get_normal_matrix(instance.matrix_index);
-  mat4f32 prev_world_matrix  = scene.get_prev_world_matrix(instance.matrix_index);
-  mat4f32 prev_normal_matrix = scene.get_prev_normal_matrix(instance.matrix_index);
+  let world_matrix = scene.get_world_matrix(instance.matrix_index);
+  let normal_matrix = scene.get_normal_matrix(instance.matrix_index);
+  let prev_world_matrix = scene.get_prev_world_matrix(instance.matrix_index);
 
-  vec4f32 world_position      = mul(world_matrix, vec4f32(input.position, 1.0));
-  vec4f32 prev_world_position = mul(prev_world_matrix, vec4f32(input.position, 1.0));
-  vec3f32 world_normal        = normalize(mul(normal_matrix, vec4f32(input.normal, 0.0)).xyz);
-  vec3f32 world_tangent       = normalize(mul(normal_matrix, vec4f32(input.tangent.xyz, 0.0)).xyz);
-  vec3f32 world_bitangent     = cross(world_normal, world_tangent) * input.tangent.w;
+  let world_position = mul(world_matrix, vec4f32(input.position, 1.0));
+  let prev_world_position = mul(prev_world_matrix, vec4f32(input.position, 1.0));
+  let world_normal = normalize(mul(normal_matrix, vec4f32(input.normal, 0.0)).xyz);
+  let world_tangent = normalize(mul(normal_matrix, vec4f32(input.tangent.xyz, 0.0)).xyz);
+  let world_bitangent = cross(world_normal, world_tangent) * input.tangent.w;
 
   output.position       = mul(scene.camera_data.proj_view_mat, world_position);
   output.cs_position    = mul(scene.camera_data.proj_view_mat_no_jitter, world_position);
@@ -66,8 +65,8 @@ vec2f32 compute_motion_vector(
   vec4f32 prev_pos, vec4f32 current_pos, vec2f32 prev_jitter, vec2f32 current_jitter)
 {
   // Perspective division, covert clip space positions to NDC.
-  vec2f32 current = (current_pos.xy / current_pos.w);
-  vec2f32 prev    = (prev_pos.xy / prev_pos.w);
+  var current = (current_pos.xy / current_pos.w);
+  var prev = (prev_pos.xy / prev_pos.w);
 
   // Remap to [0, 1] range
   current = current * 0.5 + 0.5;
@@ -79,11 +78,11 @@ vec2f32 compute_motion_vector(
 
 f32 compute_curvature(vec3f32 normal)
 {
-  vec3f32 dx = ddx(normal);
-  vec3f32 dy = ddy(normal);
+  let dx = ddx(normal);
+  let dy = ddy(normal);
 
-  f32 x = dot(dx, dx);
-  f32 y = dot(dy, dy);
+  let x = dot(dx, dx);
+  let y = dot(dy, dy);
 
   return pow(max(x, y), 0.5f);
 }
@@ -91,20 +90,19 @@ f32 compute_curvature(vec3f32 normal)
 [shader("pixel")] PSOutput ps_main(VSOutput input, uint primitive_id
                                    : SV_PrimitiveId)
 {
-  GPUScene scene = get_buffer<GPUScene>(push_constant.gpu_scene_id, 0);
+  let scene = *push_constant.gpu_scene;
 
-  MeshInstance instance = scene.get_mesh_instance(input.instance_id);
-  MaterialInstance material_instance =
+  let instance = scene.get_mesh_instance(input.instance_id);
+  let material_instance =
     scene.get_material_instance_ps(instance.material_index, input.tex_coord, input.tbn_matrix);
 
-  vec2f32 motion_vector = compute_motion_vector(
+  let motion_vector = compute_motion_vector(
     input.prev_cs_position,
     input.cs_position,
     scene.prev_camera_data.jitter,
     scene.camera_data.jitter);
-  f32 linearz = input.position.z / input.position.w;
 
-  PSOutput output;
+  var output : PSOutput;
   output.albedo_metal = vec4f32(material_instance.albedo.xyz, material_instance.metallic);
   output.normal_roughness =
     vec4f32(material_instance.normal * 0.5 + 0.5, material_instance.roughness);

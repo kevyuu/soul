@@ -11,10 +11,10 @@ inline vec3f32 RGB_to_YCoCg(vec3f32 c)
 
 inline vec3f32 YCoCg_to_RGB(vec3f32 c)
 {
-  f32 tmp = c.x - c.z;
-  f32 r = tmp + c.y;
-  f32 g = c.x + c.z;
-  f32 b = tmp - c.y;
+  let tmp = c.x - c.z;
+  let r = tmp + c.y;
+  let g = c.x + c.z;
+  let b = tmp - c.y;
   return vec3f32(r, g, b);
 }
 

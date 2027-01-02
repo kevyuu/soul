@@ -6,10 +6,10 @@
 
 vec4f32 clip_aabb(vec3f32 aabb_min, vec3f32 aabb_max, vec4f32 clip_origin, vec4f32 clip_input)
 {
-  vec4f32 r     = clip_input - clip_origin;
-  vec3f32 rmax  = aabb_max - clip_origin.xyz;
-  vec3f32 rmin  = aabb_min - clip_origin.xyz;
-  const f32 eps = FLT_EPSILON;
+  var r = clip_input - clip_origin;
+  let rmax = aabb_max - clip_origin.xyz;
+  let rmin = aabb_min - clip_origin.xyz;
+  let eps = FLT_EPSILON;
   if (r.x > rmax.x + eps)
   {
     r *= (rmax.x / r.x);
@@ -40,16 +40,16 @@ vec4f32 clip_aabb(vec3f32 aabb_min, vec3f32 aabb_max, vec4f32 clip_origin, vec4f
 vec3f32 clip_aabb(vec3f32 aabb_min, vec3f32 aabb_max, vec3f32 clip_input)
 {
   // Note: only clips towards aabb center
-  vec3f32 aabb_center = 0.5f * (aabb_max + aabb_min);
-  vec3f32 extent_clip = 0.5f * (aabb_max - aabb_min) + 0.001f; // avoid division by zero
+  let aabb_center = 0.5f * (aabb_max + aabb_min);
+  let extent_clip = 0.5f * (aabb_max - aabb_min) + 0.001f; // avoid division by zero
 
   // Find color vector
-  vec3f32 color_vector      = clip_input - aabb_center;
+  let color_vector = clip_input - aabb_center;
   // Transform into clip space
-  vec3f32 color_vector_clip = color_vector / extent_clip;
+  var color_vector_clip = color_vector / extent_clip;
   // Find max absolute component
   color_vector_clip         = abs(color_vector_clip);
-  f32 max_abs_unit = max(max(color_vector_clip.x, color_vector_clip.y), color_vector_clip.z);
+  let max_abs_unit = max(max(color_vector_clip.x, color_vector_clip.y), color_vector_clip.z);
 
   if (max_abs_unit > 1.0)
   {

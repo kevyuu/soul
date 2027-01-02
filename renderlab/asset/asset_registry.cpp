@@ -106,27 +106,27 @@ namespace renderlab
     return textures_.cref(id).gpu_texture;
   }
 
-  auto AssetRegistry::get_srv_descriptor_id(TextureAssetId id) const -> gpu::DescriptorID
+  auto AssetRegistry::get_srv_handle(TextureAssetId id) const -> gpu::SampledImageHandle
   {
     if (!textures_.is_exist(id))
     {
-      return gpu::DescriptorID();
+      return gpu::SampledImageHandle();
     }
     const auto tex = textures_.cref(id).gpu_texture;
-    return tex.is_null() ? gpu::DescriptorID() : gpu_system_->get_srv_descriptor_id(tex);
+    return tex.is_null() ? gpu::SampledImageHandle() : gpu_system_->get_srv_handle(tex);
   }
 
   auto AssetRegistry::pack_gpu_material(const MaterialAsset& asset) const -> Material
   {
     return Material{
-      .base_color_texture_id         = get_srv_descriptor_id(asset.base_color_texture),
-      .metallic_roughness_texture_id = get_srv_descriptor_id(asset.metallic_roughness_texture),
-      .normal_texture_id             = get_srv_descriptor_id(asset.normal_texture),
-      .emissive_texture_id           = get_srv_descriptor_id(asset.emissive_texture),
-      .base_color_factor             = asset.base_color_factor,
-      .metallic_factor               = asset.metallic_factor,
-      .roughness_factor              = asset.roughness_factor,
-      .emissive_factor               = asset.emissive_factor,
+      .base_color_texture         = get_srv_handle(asset.base_color_texture),
+      .metallic_roughness_texture = get_srv_handle(asset.metallic_roughness_texture),
+      .normal_texture             = get_srv_handle(asset.normal_texture),
+      .emissive_texture           = get_srv_handle(asset.emissive_texture),
+      .base_color_factor          = asset.base_color_factor,
+      .metallic_factor            = asset.metallic_factor,
+      .roughness_factor           = asset.roughness_factor,
+      .emissive_factor            = asset.emissive_factor,
     };
   }
 

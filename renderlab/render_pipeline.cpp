@@ -267,9 +267,9 @@ namespace renderlab
         [this, output_dim](const auto& parameter, auto& registry, auto& command_list)
         {
           RenderPipelinePC push_constant = {
-            .input_texture      = registry.get_srv_descriptor_id(parameter.input_texture),
-            .overlay_texture    = registry.get_srv_descriptor_id(parameter.overlay_texture),
-            .output_texture     = registry.get_uav_descriptor_id(parameter.output_texture),
+            .input_texture      = registry.get_srv_handle(parameter.input_texture),
+            .overlay_texture    = registry.get_srv_handle(parameter.overlay_texture),
+            .output_texture     = registry.get_uav_handle(parameter.output_texture),
             .postprocess_option = PostProcessOption::ACES,
             .value_options =
               {

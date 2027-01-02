@@ -1,15 +1,14 @@
-static const float2 positions[3] = {
+static let positions : float2[3] = {
     float2(0.0, -0.5),
     float2(0.5, 0.5),
     float2(-0.5, 0.5)
 };
 
-static const float3 colors[3] = {
+static let colors : float3[3] = {
     float3(1.0, 0.0, 0.0),
     float3(0.0, 1.0, 0.0),
     float3(0.0, 0.0, 1.0)
 };
-
 
 struct VSOutput
 {
@@ -20,7 +19,7 @@ struct VSOutput
 [shader("vertex")]
 VSOutput vs_main(uint vertex_id : SV_VulkanVertexID)
 {
-	VSOutput output;
+	var output : VSOutput;
 	output.position = float4(positions[vertex_id], 0.0, 1.0);
 	output.color = colors[vertex_id];
     return output;
@@ -34,7 +33,7 @@ struct PSOutput
 [shader("pixel")]
 PSOutput fs_main(VSOutput input)
 {
-    PSOutput output;
+    var output : PSOutput;
     output.color = float4(input.color, 1.0);
     return output;
 }

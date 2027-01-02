@@ -11,8 +11,7 @@
 
 [[vk::push_constant]] TemporalAccumulationPC push_constant;
 
-groupshared u32 g_should_denoise;
-
+groupshared var g_should_denoise : u32;
 
 struct NeighborhoodStatistic
 {
@@ -22,29 +21,29 @@ struct NeighborhoodStatistic
 
 NeighborhoodStatistic calculate_neighborhood_statistic(vec2i32 coord, ComputeSV sv)
 {
-  NeighborhoodStatistic statistic;
-  Texture2D ray_trace_result_texture = get_texture_2d(push_constant.ray_trace_result_texture);
+  var statistic : NeighborhoodStatistic;
+  let ray_trace_result_texture = *push_constant.ray_trace_result_texture.get();
 
-  vec3f32 m1 = 0.0f;
-  vec3f32 m2 = 0.0f;
+  var m1 : vec3f32 = 0.0f;
+  var m2 : vec3f32 = 0.0f;
 
-  i32 radius = 8;
-  f32 weight = (f32(radius) * 2.0f + 1.0f) * (f32(radius) * 2.0f + 1.0f);
+  let radius = 8;
+  let weight = (f32(radius) * 2.0f + 1.0f) * (f32(radius) * 2.0f + 1.0f);
 
-  for (i32 dx = -radius; dx <= radius; dx++)
+  for (var dx = -radius; dx <= radius; dx++)
   {
-    for (i32 dy = -radius; dy <= radius; dy++)
+    for (var dy = -radius; dy <= radius; dy++)
     {
-      vec2i32 sample_coord = coord + vec2i32(dx, dy);
-      vec3f32 sample_color = ray_trace_result_texture.Load(vec3u32(sample_coord, 0)).xyz;
+      let sample_coord = coord + vec2i32(dx, dy);
+      let sample_color = ray_trace_result_texture.Load(vec3u32(sample_coord, 0)).xyz;
 
       m1 += sample_color;
       m2 += sample_color * sample_color;
     }
   }
 
-  vec3f32 mean     = m1 / weight;
-  vec3f32 variance = (m2 / weight) - (mean * mean);
+  let mean = m1 / weight;
+  let variance = (m2 / weight) - (mean * mean);
 
   statistic.mean    = mean;
   statistic.std_dev = sqrt(max(variance, 0.01f));
@@ -80,24 +79,22 @@ ReprojectResult reproject(
   Texture2D history_color_variance_texture,
   Texture2D history_moments_texture)
 {
-  const vec2f32 image_dim    = vec2f32(get_texture_dimension(history_color_variance_texture));
-  const vec2f32 pixel_center = vec2f32(texel_coord) + vec2f32(0.5f, 0.5f);
-  const vec2f32 uv           = pixel_center / vec2f32(image_dim);
+  let image_dim = vec2f32(get_texture_dimension(history_color_variance_texture));
+  let pixel_center = vec2f32(texel_coord) + vec2f32(0.5f, 0.5f);
+  let uv = pixel_center / vec2f32(image_dim);
 
-  const vec4f32 center_normal_roughness =
-    current_gbuffers.normal_roughness.Load(vec3i32(texel_coord, 0));
-  const vec4f32 center_motion_curve = current_gbuffers.motion_curve.Load(vec3i32(texel_coord, 0));
-  const u32 center_meshid           = current_gbuffers.meshid.Load(vec3i32(texel_coord, 0));
+  let center_normal_roughness = current_gbuffers.normal_roughness.Load(vec3i32(texel_coord, 0));
+  let center_motion_curve = current_gbuffers.motion_curve.Load(vec3i32(texel_coord, 0));
+  let current_mesh_id = current_gbuffers.meshid.Load(vec3i32(texel_coord, 0));
 
-  const vec2f32 current_motion = center_motion_curve.xy;
-  const vec3f32 current_normal = center_normal_roughness.xyz * 2.0 - 1.0;
-  const u32 current_mesh_id    = center_meshid;
+  let current_motion = center_motion_curve.xy;
+  let current_normal = center_normal_roughness.xyz * 2.0 - 1.0;
 
-  const vec3f32 current_pos = world_position_from_depth(uv, depth, inv_proj_view_mat);
+  let current_pos = world_position_from_depth(uv, depth, inv_proj_view_mat);
 
-  const f32 curvature             = center_motion_curve.z;
-  const vec2f32 history_uv        = uv + current_motion;
-  const vec2f32 reprojected_coord = compute_history_coord(
+  let curvature = center_motion_curve.z;
+  let history_uv = uv + current_motion;
+  let reprojected_coord = compute_history_coord(
     texel_coord,
     vec2i32(image_dim),
     depth,
@@ -107,30 +104,28 @@ ReprojectResult reproject(
     camera_pos,
     inv_proj_view_mat,
     prev_proj_view_mat);
-  const vec2i32 history_coord       = vec2i32(reprojected_coord);
-  const vec2f32 history_coord_floor = reprojected_coord;
+  let history_coord = vec2i32(reprojected_coord);
 
-  vec3f32 history_output  = 0.0f;
-  vec2f32 history_moments = 0.0f;
-  f32 history_length      = 0.0f;
+  var history_output : vec3f32 = 0.0f;
+  var history_moments : vec2f32 = 0.0f;
+  var history_length = 0.0f;
 
-  b8 v[4];
-  const vec2i32 offset[4] = {vec2i32(0, 0), vec2i32(1, 0), vec2i32(0, 1), vec2i32(1, 1)};
+  var v : b8[4];
+  let offset : vec2i32[4] = {vec2i32(0, 0), vec2i32(1, 0), vec2i32(0, 1), vec2i32(1, 1)};
 
   // check for all 4 taps of the bilinear filter for validity
-  b8 valid = false;
-  for (i32 sample_idx = 0; sample_idx < 4; sample_idx++)
+  var valid = false;
+  for (var sample_idx = 0; sample_idx < 4; sample_idx++)
   {
-    vec2i32 loc = vec2i32(history_coord_floor) + offset[sample_idx];
+    let loc = history_coord + offset[sample_idx];
 
-    vec4f32 prev_normal_roughness = prev_gbuffers.normal_roughness.Load(vec3i32(loc, 0));
-    u32 prev_meshid               = prev_gbuffers.meshid.Load(vec3i32(loc, 0));
-    f32 prev_depth                = prev_gbuffers.depth.Load(vec3i32(loc, 0)).r;
+    let prev_normal_roughness = prev_gbuffers.normal_roughness.Load(vec3i32(loc, 0));
+    let history_mesh_id = prev_gbuffers.meshid.Load(vec3i32(loc, 0));
+    let prev_depth = prev_gbuffers.depth.Load(vec3i32(loc, 0)).r;
 
-    vec3f32 history_normal = prev_normal_roughness.xyz * 2.0 - 1.0;
-    u32 history_mesh_id    = prev_meshid;
+    let history_normal = prev_normal_roughness.xyz * 2.0 - 1.0;
 
-    vec3f32 history_pos = world_position_from_depth(history_uv, prev_depth, inv_proj_view_mat);
+    let history_pos = world_position_from_depth(history_uv, prev_depth, inv_proj_view_mat);
 
     v[sample_idx] = is_reprojection_valid(
       history_coord,
@@ -147,20 +142,20 @@ ReprojectResult reproject(
 
   if (valid)
   {
-    f32 sumw = 0;
-    f32 x    = frac(history_coord_floor.x);
-    f32 y    = frac(history_coord_floor.y);
+    var sumw = 0.0f;
+    let x = frac(reprojected_coord.x);
+    let y = frac(reprojected_coord.y);
 
     // bilinear weights
-    f32 w[4] = {(1 - x) * (1 - y), x * (1 - y), (1 - x) * y, x * y};
+    let w : f32[4] = {(1 - x) * (1 - y), x * (1 - y), (1 - x) * y, x * y};
 
     history_output  = 0.0f;
     history_moments = vec2f32(0.0f, 0.0f);
 
     // perform the actual bilinear interpolation
-    for (i32 sample_idx = 0; sample_idx < 4; sample_idx++)
+    for (var sample_idx = 0; sample_idx < 4; sample_idx++)
     {
-      vec2i32 loc = vec2i32(history_coord_floor) + offset[sample_idx];
+      let loc = history_coord + offset[sample_idx];
 
       if (v[sample_idx])
       {
@@ -178,22 +173,22 @@ ReprojectResult reproject(
 
   if (!valid) // perform cross-bilateral filter in the hope to find some suitable samples somewhere
   {
-    f32 cnt = 0.0;
+    var cnt = 0.0;
 
     // this code performs a binary descision for each tap of the cross-bilateral filter
-    const i32 radius = 1;
-    for (i32 yy = -radius; yy <= radius; yy++)
+    let radius = 1;
+    for (var yy = -radius; yy <= radius; yy++)
     {
-      for (i32 xx = -radius; xx <= radius; xx++)
+      for (var xx = -radius; xx <= radius; xx++)
       {
-        vec2i32 p = history_coord + vec2i32(xx, yy);
+        let p = history_coord + vec2i32(xx, yy);
 
-        vec4f32 prev_normal_roughness = prev_gbuffers.normal_roughness.Load(vec3i32(p, 0));
-        u32 history_mesh_id           = prev_gbuffers.meshid.Load(vec3i32(p, 0));
-        f32 sample_depth              = prev_gbuffers.depth.Load(vec3i32(p, 0)).r;
+        let prev_normal_roughness = prev_gbuffers.normal_roughness.Load(vec3i32(p, 0));
+        let history_mesh_id = prev_gbuffers.meshid.Load(vec3i32(p, 0));
+        let sample_depth = prev_gbuffers.depth.Load(vec3i32(p, 0)).r;
 
-        vec3f32 history_normal = prev_normal_roughness.xyz;
-        vec3f32 sample_pos = world_position_from_depth(history_uv, sample_depth, inv_proj_view_mat);
+        let history_normal = prev_normal_roughness.xyz;
+        let sample_pos = world_position_from_depth(history_uv, sample_depth, inv_proj_view_mat);
 
         if (is_reprojection_valid(
               history_coord,
@@ -229,7 +224,7 @@ ReprojectResult reproject(
     history_length  = 0.0f;
   }
 
-  ReprojectResult result;
+  var result : ReprojectResult;
   result.history_output  = history_output;
   result.history_moments = history_moments;
   result.history_length  = history_length;
@@ -240,61 +235,47 @@ ReprojectResult reproject(
 [numthreads(TEMPORAL_ACCUMULATION_WORK_GROUP_SIZE_X, TEMPORAL_ACCUMULATION_WORK_GROUP_SIZE_Y, 1)] void cs_main(
   ComputeSV sv)
 {
-  const GPUScene scene                 = get_buffer<GPUScene>(push_constant.gpu_scene_id, 0);
-  const GPUCameraData camera_data      = scene.camera_data;
-  const GPUCameraData prev_camera_data = scene.prev_camera_data;
+  let scene = *push_constant.gpu_scene;
+  let camera_data = scene.camera_data;
+  let prev_camera_data = scene.prev_camera_data;
 
-  Texture2D ray_trace_result_texture = get_texture_2d(push_constant.ray_trace_result_texture);
-
-  TemporalGBuffers current_gbuffers;
+  var current_gbuffers : TemporalGBuffers;
   current_gbuffers.normal_roughness =
-    get_texture_2d(push_constant.current_normal_roughness_gbuffer);
-  current_gbuffers.motion_curve = get_texture_2d(push_constant.current_motion_curve_gbuffer);
-  current_gbuffers.meshid       = get_texture_2d_u32(push_constant.current_meshid_gbuffer);
-  current_gbuffers.depth        = get_texture_2d(push_constant.current_depth_gbuffer);
+    push_constant.current_normal_roughness_gbuffer.get();
+  current_gbuffers.motion_curve = push_constant.current_motion_curve_gbuffer.get();
+  current_gbuffers.meshid       = push_constant.current_meshid_gbuffer.get();
+  current_gbuffers.depth        = push_constant.current_depth_gbuffer.get();
 
-  TemporalGBuffers prev_gbuffers;
-  prev_gbuffers.normal_roughness = get_texture_2d(push_constant.prev_normal_roughness_gbuffer);
-  prev_gbuffers.motion_curve     = get_texture_2d(push_constant.prev_motion_curve_gbuffer);
-  prev_gbuffers.meshid           = get_texture_2d_u32(push_constant.prev_meshid_gbuffer);
-  prev_gbuffers.depth            = get_texture_2d(push_constant.prev_depth_gbuffer);
+  var prev_gbuffers : TemporalGBuffers;
+  prev_gbuffers.normal_roughness = push_constant.prev_normal_roughness_gbuffer.get();
+  prev_gbuffers.motion_curve     = push_constant.prev_motion_curve_gbuffer.get();
+  prev_gbuffers.meshid           = push_constant.prev_meshid_gbuffer.get();
+  prev_gbuffers.depth            = push_constant.prev_depth_gbuffer.get();
 
-  RWTexture2D<vec4f32> output_color_variance_texture =
-    get_rw_texture_2d_vec4f32(push_constant.output_color_variance_texture);
-  RWTexture2D<vec4f32> output_moments_texture =
-    get_rw_texture_2d_vec4f32(push_constant.output_moments_texture);
-
-  Texture2D prev_color_variance_texture = get_texture_2d(push_constant.prev_color_variance_texture);
-  Texture2D prev_moments_texture        = get_texture_2d(push_constant.prev_moments_texture);
-
-  RWByteAddressBuffer filter_dispatch_arg = get_rw_buffer(push_constant.filter_dispatch_arg_buffer);
-  RWByteAddressBuffer copy_dispatch_arg   = get_rw_buffer(push_constant.copy_dispatch_arg_buffer);
-  RWByteAddressBuffer filter_coords_buffer = get_rw_buffer(push_constant.filter_coords_buffer);
-  RWByteAddressBuffer copy_coords_buffer   = get_rw_buffer(push_constant.copy_coords_buffer);
-
-  vec2u32 texel_coord = sv.global_id.xy;
+  let texel_coord = sv.global_id.xy;
 
   g_should_denoise = 0;
 
   AllMemoryBarrierWithGroupSync();
 
-  const f32 depth = current_gbuffers.depth.Load(vec3u32(texel_coord, 0)).r;
+  let depth = current_gbuffers.depth.Load(vec3u32(texel_coord, 0)).r;
 
-  vec4f32 output_color_variance = 0.0f;
-  vec4f32 output_moments        = 0.0f;
+  var output_color_variance : vec4f32 = 0.0f;
+  var output_moments : vec4f32 = 0.0f;
 
   if (depth != 1.0f)
   {
-    const vec4f32 color_ray_length = ray_trace_result_texture.Load(vec3u32(texel_coord, 0));
-    const vec3f32 color            = color_ray_length.xyz;
-    const f32 luma                 = luminance(color);
-    vec3f32 accumulated_color      = color;
-    vec2f32 moments                = vec2f32(luma, luma * luma);
-    f32 history_length             = 1.0f;
+    let color_ray_length =
+      push_constant.ray_trace_result_texture.get().Load(vec3u32(texel_coord, 0));
+    let color = color_ray_length.xyz;
+    let luma = luminance(color);
+    var accumulated_color = color;
+    var moments = vec2f32(luma, luma * luma);
+    var history_length = 1.0f;
 
     if (scene.history_valid != 0)
     {
-      const ReprojectResult result = reproject(
+      let result = reproject(
         texel_coord,
         depth,
         camera_data.position,
@@ -303,34 +284,34 @@ ReprojectResult reproject(
         color_ray_length.w,
         current_gbuffers,
         prev_gbuffers,
-        prev_color_variance_texture,
-        prev_moments_texture);
+        push_constant.prev_color_variance_texture.get(),
+        push_constant.prev_moments_texture.get());
 
       if (result.success)
       {
-        const NeighborhoodStatistic statistic = calculate_neighborhood_statistic(texel_coord, sv);
-        const vec3f32 radiance_min = statistic.mean - statistic.std_dev;
-        const vec3f32 radiance_max = statistic.mean + statistic.std_dev;
-        vec3f32 history_color = clip_aabb(radiance_min, radiance_max, result.history_output);
+        let statistic = calculate_neighborhood_statistic(texel_coord, sv);
+        let radiance_min = statistic.mean - statistic.std_dev;
+        let radiance_max = statistic.mean + statistic.std_dev;
+        var history_color = clip_aabb(radiance_min, radiance_max, result.history_output);
         history_color.x = isnan(history_color.x) ? color.x : history_color.x;
         history_color.y = isnan(history_color.y) ? color.y : history_color.y;
         history_color.z = isnan(history_color.z) ? color.z : history_color.z;
 
         history_length = min(32.0f, result.history_length + 1.0f);
-        const f32 alpha = max(push_constant.alpha, 1.0f / history_length);
-        const f32 alpha_moments = max(push_constant.moments_alpha, 1.0f / history_length);
+        let alpha = max(push_constant.alpha, 1.0f / history_length);
+        let alpha_moments = max(push_constant.moments_alpha, 1.0f / history_length);
         accumulated_color = lerp(history_color, color, alpha);
         moments = lerp(result.history_moments, moments, alpha_moments);
       }
     }
 
-    const f32 variance    = max(0.0f, moments.g - moments.r * moments.r);
+    let variance = max(0.0f, moments.g - moments.r * moments.r);
     output_moments        = vec4f32(moments, history_length, 0.0f);
     output_color_variance = vec4f32(accumulated_color, variance);
   }
 
-  output_moments_texture[texel_coord]        = output_moments;
-  output_color_variance_texture[texel_coord] = output_color_variance;
+  push_constant.output_moments_texture.get()[texel_coord] = output_moments;
+  push_constant.output_color_variance_texture.get()[texel_coord] = output_color_variance;
 
   const vec4f32 normal_roughness =
     current_gbuffers.normal_roughness.Load(vec3i32(texel_coord, 0));
@@ -345,14 +326,14 @@ ReprojectResult reproject(
   {
     if (g_should_denoise == 1)
     {
-      u32 original_index;
-      filter_dispatch_arg.InterlockedAdd(0, 1, original_index);
-      filter_coords_buffer.Store(original_index * sizeof(vec2u32), texel_coord);
+      var original_index : u32;
+      InterlockedAdd(push_constant.filter_dispatch_arg_buffer.x, 1, original_index);
+      push_constant.filter_coords_buffer[original_index] = texel_coord;
     } else
     {
-      u32 original_index;
-      copy_dispatch_arg.InterlockedAdd(0, 1, original_index);
-      copy_coords_buffer.Store(original_index * sizeof(vec2u32), texel_coord);
+      var original_index : u32;
+      InterlockedAdd(push_constant.copy_dispatch_arg_buffer.x, 1, original_index);
+      push_constant.copy_coords_buffer[original_index] = texel_coord;
     }
   }
 }

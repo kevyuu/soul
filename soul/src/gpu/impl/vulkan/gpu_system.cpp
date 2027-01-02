@@ -379,8 +379,8 @@ namespace soul::gpu
           .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_ACCELERATION_STRUCTURE_FEATURES_KHR,
           .pNext = nullptr,
         };
-        VkPhysicalDeviceDescriptorIndexingFeatures indexing_features = {
-          .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_DESCRIPTOR_INDEXING_FEATURES_EXT,
+        VkPhysicalDeviceVulkan12Features indexing_features = {
+          .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_2_FEATURES,
           .pNext = &accel_features,
         };
         VkPhysicalDeviceVulkan11Features device_1_1_features = {
@@ -392,9 +392,16 @@ namespace soul::gpu
           .pNext = &device_1_1_features,
         };
         vkGetPhysicalDeviceFeatures2(device, &device_features);
-        const auto bindless_supported = indexing_features.descriptorBindingPartiallyBound &&
-                                        indexing_features.runtimeDescriptorArray;
-        if (!bindless_supported || !device_1_1_features.shaderDrawParameters)
+        const auto bindless_supported =
+          indexing_features.descriptorBindingPartiallyBound &&
+          indexing_features.runtimeDescriptorArray && indexing_features.scalarBlockLayout &&
+          indexing_features.bufferDeviceAddress &&
+          indexing_features.shaderSampledImageArrayNonUniformIndexing &&
+          indexing_features.shaderStorageImageArrayNonUniformIndexing;
+        if (
+          !bindless_supported || !device_1_1_features.shaderDrawParameters ||
+          !device_features.features.shaderStorageImageReadWithoutFormat ||
+          !device_features.features.shaderStorageImageWriteWithoutFormat)
         {
           continue;
         }
@@ -671,13 +678,15 @@ namespace soul::gpu
       queue_create_info[2] = queue_create_info[3];
 
       VkPhysicalDeviceFeatures device_features = {
-        .geometryShader           = VK_TRUE,
-        .multiDrawIndirect        = VK_TRUE,
-        .fillModeNonSolid         = VK_TRUE,
-        .samplerAnisotropy        = VK_TRUE,
-        .fragmentStoresAndAtomics = VK_TRUE,
-        .shaderInt64              = VK_TRUE,
-        .shaderInt16              = VK_TRUE,
+        .geometryShader                       = VK_TRUE,
+        .multiDrawIndirect                    = VK_TRUE,
+        .fillModeNonSolid                     = VK_TRUE,
+        .samplerAnisotropy                    = VK_TRUE,
+        .fragmentStoresAndAtomics             = VK_TRUE,
+        .shaderStorageImageReadWithoutFormat  = VK_TRUE,
+        .shaderStorageImageWriteWithoutFormat = VK_TRUE,
+        .shaderInt64                          = VK_TRUE,
+        .shaderInt16                          = VK_TRUE,
       };
 
       VkPhysicalDeviceRayQueryFeaturesKHR ray_query_features = {
@@ -695,8 +704,7 @@ namespace soul::gpu
       VkPhysicalDeviceAccelerationStructureFeaturesKHR as_features = {
         .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_ACCELERATION_STRUCTURE_FEATURES_KHR,
         .pNext = &rt_pipeline_features,
-        .accelerationStructure                                 = VK_TRUE,
-        .descriptorBindingAccelerationStructureUpdateAfterBind = VK_TRUE,
+        .accelerationStructure = VK_TRUE,
       };
 
       VkPhysicalDeviceVulkan13Features device_1_3_features = {
@@ -710,13 +718,15 @@ namespace soul::gpu
         .sType              = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_2_FEATURES,
         .pNext              = &device_1_3_features,
         .descriptorIndexing = VK_TRUE,
+        .shaderSampledImageArrayNonUniformIndexing     = VK_TRUE,
+        .shaderStorageImageArrayNonUniformIndexing     = VK_TRUE,
         .descriptorBindingSampledImageUpdateAfterBind  = VK_TRUE,
         .descriptorBindingStorageImageUpdateAfterBind  = VK_TRUE,
-        .descriptorBindingStorageBufferUpdateAfterBind = VK_TRUE,
         .descriptorBindingUpdateUnusedWhilePending     = VK_TRUE,
         .descriptorBindingPartiallyBound               = VK_TRUE,
         .descriptorBindingVariableDescriptorCount      = VK_TRUE,
         .runtimeDescriptorArray                        = VK_TRUE,
+        .scalarBlockLayout                             = VK_TRUE,
         .timelineSemaphore                             = VK_TRUE,
         .bufferDeviceAddress                           = VK_TRUE,
         .vulkanMemoryModel                             = VK_TRUE,
@@ -1477,16 +1487,14 @@ namespace soul::gpu
     VkAccelerationStructureKHR vk_handle;
     vkCreateAccelerationStructureKHR(_db.device, &create_info, nullptr, &vk_handle);
 
-    const auto descriptor_id = _db.descriptor_allocator.create_as_descriptor(vk_handle);
-
-    const auto tlas_id = TlasID(_db.tlas_pool.create(Tlas{
-      .name          = std::move(name),
-      .desc          = desc,
-      .vk_handle     = vk_handle,
-      .buffer        = as_storage_buffer_id,
-      .descriptor_id = descriptor_id,
-      .cache_state   = ResourceCacheState(),
-    }));
+    const auto tlas_id = TlasID(_db.tlas_pool.create(
+      Tlas{
+        .name        = std::move(name),
+        .desc        = desc,
+        .vk_handle   = vk_handle,
+        .buffer      = as_storage_buffer_id,
+        .cache_state = ResourceCacheState(),
+      }));
     return tlas_id;
   }
 
@@ -1495,7 +1503,6 @@ namespace soul::gpu
     auto& tlas          = tlas_ref(tlas_id);
     auto& frame_context = get_frame_context();
     frame_context.garbages.as_vk_handles.push_back(tlas.vk_handle);
-    frame_context.garbages.as_descriptors.push_back(tlas.descriptor_id);
     destroy_buffer(tlas.buffer);
     _db.tlas_pool.destroy(tlas_id);
   }
@@ -1630,11 +1637,6 @@ namespace soul::gpu
     }));
     Buffer& buffer       = buffer_ref(buffer_id);
 
-    if (buffer.desc.usage_flags.test(BufferUsage::STORAGE))
-    {
-      buffer.storage_buffer_gpu_handle =
-        _db.descriptor_allocator.create_storage_buffer_descriptor(buffer.vk_handle);
-    }
     vmaGetAllocationMemoryProperties(
       _db.gpu_allocator, buffer.allocation, &buffer.memory_property_flags);
 
@@ -1731,12 +1733,6 @@ namespace soul::gpu
     vmaUnmapMemory(_db.gpu_allocator, buffer.allocation);
   }
 
-  auto System::destroy_buffer_descriptor(BufferID buffer_id) -> void
-  {
-    _db.descriptor_allocator.destroy_storage_buffer_descriptor(
-      buffer_ref(buffer_id).storage_buffer_gpu_handle);
-  }
-
   auto System::destroy_buffer(BufferID id) -> void
   {
     SOUL_ASSERT_MAIN_THREAD();
@@ -1761,6 +1757,10 @@ namespace soul::gpu
 
   auto System::get_gpu_address(BufferID buffer_id, usize offset) const -> GPUAddress
   {
+    if (buffer_id.is_null())
+    {
+      return GPUAddress::null();
+    }
     const VkBufferDeviceAddressInfo addr_info = {
       .sType  = VK_STRUCTURE_TYPE_BUFFER_DEVICE_ADDRESS_INFO,
       .buffer = buffer_cref(buffer_id).vk_handle,
@@ -2294,8 +2294,9 @@ namespace soul::gpu
     SOUL_VK_CHECK(
       vkCreateSampler(_db.device, &sampler_create_info, nullptr, &sampler),
       "Fail to create sampler");
-    const DescriptorID descriptor_id = _db.descriptor_allocator.create_sampler_descriptor(sampler);
-    const SamplerID sampler_id       = {sampler, descriptor_id};
+    const SamplerHandle sampler_handle =
+      _db.descriptor_allocator.create_sampler_descriptor(sampler);
+    const SamplerID sampler_id = {sampler, sampler_handle};
     _db.sampler_map.add(hash_key, sampler_id);
 
     return sampler_id;
@@ -3013,21 +3014,11 @@ namespace soul::gpu
       SOUL_PROFILE_ZONE_WITH_NAME("Destroy buffers");
       for (const BufferID buffer_id : garbages.buffers)
       {
-        destroy_buffer_descriptor(buffer_id);
         const auto& buffer = buffer_ref(buffer_id);
         vmaDestroyBuffer(_db.gpu_allocator, buffer.vk_handle, buffer.allocation);
         _db.buffer_pool.destroy(buffer_id);
       }
       garbages.buffers.clear();
-    }
-
-    {
-      SOUL_PROFILE_ZONE_WITH_NAME("Destroy as descriptors");
-      for (const auto as_descriptor_id : garbages.as_descriptors)
-      {
-        _db.descriptor_allocator.destroy_as_descriptor(as_descriptor_id);
-      }
-      garbages.as_descriptors.clear();
     }
 
     {
@@ -3277,51 +3268,46 @@ namespace soul::gpu
     return _db.swapchain.textures[get_frame_context().swapchain_index];
   }
 
-  auto System::get_ssbo_descriptor_id(BufferID buffer_id) const -> DescriptorID
-  {
-    if (buffer_id.is_null())
-    {
-      return DescriptorID::null();
-    }
-    return buffer_cref(buffer_id).storage_buffer_gpu_handle;
-  }
-
-  auto System::get_srv_descriptor_id(
-    TextureID texture_id, Option<SubresourceIndex> subresource_index) -> DescriptorID
+  auto System::get_srv_handle(TextureID texture_id, Option<SubresourceIndex> subresource_index)
+    -> SampledImageHandle
   {
     if (texture_id.is_null())
     {
-      return DescriptorID::null();
+      return SampledImageHandle::null();
     }
     return get_texture_view(texture_id, subresource_index).sampled_image_gpu_handle;
   }
 
-  auto System::get_uav_descriptor_id(
-    TextureID texture_id, Option<SubresourceIndex> subresource_index) -> DescriptorID
+  auto System::get_uav_handle(TextureID texture_id, Option<SubresourceIndex> subresource_index)
+    -> StorageImageHandle
   {
     if (texture_id.is_null())
     {
-      return DescriptorID::null();
+      return StorageImageHandle::null();
     }
     return get_texture_view(texture_id, subresource_index).storage_image_gpu_handle;
   }
 
-  auto System::get_sampler_descriptor_id(SamplerID sampler_id) const -> DescriptorID
+  auto System::get_sampler_handle(SamplerID sampler_id) const -> SamplerHandle
   {
     if (sampler_id.is_null())
     {
-      return DescriptorID::null();
+      return SamplerHandle::null();
     }
-    return sampler_id.descriptorID;
+    return sampler_id.handle;
   }
 
-  auto System::get_as_descriptor_id(TlasID tlas_id) const -> DescriptorID
+  auto System::get_tlas_handle(TlasID tlas_id) const -> TlasHandle
   {
     if (tlas_id.is_null())
     {
-      return DescriptorID::null();
+      return TlasHandle::null();
     }
-    return tlas_cref(tlas_id).descriptor_id;
+    const VkAccelerationStructureDeviceAddressInfoKHR info = {
+      .sType                 = VK_STRUCTURE_TYPE_ACCELERATION_STRUCTURE_DEVICE_ADDRESS_INFO_KHR,
+      .accelerationStructure = tlas_cref(tlas_id).vk_handle,
+    };
+    return TlasHandle(vkGetAccelerationStructureDeviceAddressKHR(_db.device, &info));
   }
 
   auto SecondaryCommandBuffer::end() -> void

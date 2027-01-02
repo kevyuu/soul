@@ -31,7 +31,7 @@ Soul abstracts Vulkan 1.3 behind a compile-and-execute frame graph so render pas
   - Performs backwards reachability analysis from external outputs to cull unused passes (`compute_active_passes`), then schedules active passes by dependency level (`compute_pass_order`).
   - Automatically derives resource usage flags, manages transient internal buffers/textures, transitions image layouts per subresource, and emits minimal pipeline barriers, intra-queue `VkEvent` waits/signals, and cross-queue timeline semaphores across graphics, compute, and transfer queues.
 - **Global Bindless Descriptor Tables** ([`bindless_descriptor_allocator.h`](soul/src/gpu/impl/vulkan/bindless_descriptor_allocator.h)):
-  - Uses `VK_EXT_descriptor_indexing` with global arrays (512K storage buffers, 512K sampled images, 512K storage images, 4K samplers, and 512 acceleration structures) indexed by typed `DescriptorID` handles passed via push constants.
+  - Uses typed 32-bit texture and sampler handles with bindless Vulkan arrays. Shared C++ and Slang records use 64-bit GPU addresses for buffers and top-level acceleration structures.
 - **Runtime Slang Compilation & Shared Host/Device Types** ([`shader_compiler.cpp`](soul/src/gpu/impl/vulkan/shader_compiler.cpp), [`sl_type.h`](soul/src/gpu/sl_type.h)):
   - Compiles each program with the Slang API and emits SPIR-V 1.6 directly for Vulkan 1.3. Shaders include [`soul.slangh`](soul/shaders/soul.slangh) for Soul types and bindless resource helpers. Existing `.hlsl` files are included as Slang source to preserve asset paths.
   - Push constants, workgroup dimensions, and GPU structs live in `*.shared.hlsl` headers included by both C++ and Slang. Raw buffer matrices use row-major storage. Use `SOULSL_COLUMN_MAJOR` on push constant matrices to preserve the existing layout.
@@ -53,8 +53,8 @@ const auto& pass = render_graph->add_compute_pass<ToneMapParameter>(
   [this, viewport](const auto& param, auto& registry, auto& command_list)
   {
     ToneMapPC pc = {
-      .input_texture  = registry.get_srv_descriptor_id(param.input_texture),
-      .output_texture = registry.get_uav_descriptor_id(param.output_texture),
+      .input_texture  = registry.get_srv_handle(param.input_texture),
+      .output_texture = registry.get_uav_handle(param.output_texture),
     };
     command_list.template push<gpu::RenderCommandDispatch>({
       .pipeline_state_id  = registry.get_pipeline_state({.program_id = program_id_}),
